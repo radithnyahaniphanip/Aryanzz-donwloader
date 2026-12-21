@@ -181,3 +181,344 @@
  #motionStudio .ams-embedded-heading{align-items:flex-start;flex-direction:column;gap:4px}
 }
 @media(prefers-reduced-motion:reduce){#motionStudio .ams-app-tabs button{transition:none!important}#motionStudio .ams-app-tabs button:hover{transform:none}}
+
+
+/* Mobile-first Creator Studio repair: keep every control inside the viewport
+   and put the timeline directly after the preview, before clip properties. */
+@media (max-width: 760px) {
+  #motionStudio .ams-shell {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    box-shadow: 0 12px 34px #0005;
+  }
+  #motionStudio .ams-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  #motionStudio .ams-brand {
+    order: 0;
+    width: 100%;
+    min-width: 0;
+  }
+  #motionStudio .ams-brand-mark {
+    flex: 0 0 38px;
+  }
+  #motionStudio .ams-brand b {
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+  #motionStudio .ams-brand small {
+    font-size: 8px;
+    letter-spacing: 1.2px;
+  }
+  #motionStudio .ams-top-actions {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #motionStudio .ams-top-actions button {
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  #motionStudio .ams-top-actions .ams-export {
+    padding: 8px 5px;
+  }
+  #motionStudio .ams-project-name {
+    order: 2;
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    flex-basis: auto;
+    font-size: 9px;
+  }
+  #motionStudio .ams-project-name input {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 38px;
+    font-size: 12px;
+  }
+  #motionStudio .ams-app-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+  }
+  #motionStudio .ams-app-tabs button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  #motionStudio .ams-workspace-view {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  #motionStudio .ams-workspace {
+    display: contents;
+  }
+  #motionStudio .ams-commandbar {
+    order: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 7px;
+    padding: 10px;
+  }
+  #motionStudio .ams-commandbar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #motionStudio .ams-commandbar .ams-import {
+    grid-column: 1 / -1;
+    justify-content: center;
+    min-height: 44px;
+    font-size: 12px;
+  }
+  #motionStudio .ams-commandbar .ams-tool-btn,
+  #motionStudio .ams-commandbar .ams-mini-import {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 5px;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  #motionStudio .ams-commandbar .ams-command-hint,
+  #motionStudio .ams-commandbar .ams-spacer {
+    display: none;
+  }
+  #motionStudio .ams-commandbar .ams-compact-select {
+    display: flex;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 9px;
+    border: 1px solid #304456;
+    border-radius: 8px;
+    background: #121e2a;
+    font-size: 9px !important;
+  }
+  #motionStudio .ams-commandbar .ams-compact-select select {
+    min-width: 0;
+    max-width: 62%;
+    padding: 4px 5px;
+    font-size: 10px;
+  }
+  #motionStudio .ams-preview-column {
+    order: 1;
+    min-width: 0;
+    padding: 10px;
+    border-right: 0;
+  }
+  #motionStudio .ams-preview-head {
+    margin-bottom: 8px;
+  }
+  #motionStudio .ams-preview-head b {
+    font-size: 13px;
+  }
+  #motionStudio .ams-preview-stage {
+    width: 100%;
+    max-width: 100%;
+    max-height: 235px;
+    aspect-ratio: 16 / 9;
+    border-radius: 10px;
+  }
+  #motionStudio .ams-preview-stage[data-ratio="9:16"] {
+    width: min(100%, 210px);
+    max-height: 330px;
+  }
+  #motionStudio .ams-preview-stage[data-ratio="1:1"] {
+    width: min(100%, 250px);
+    max-height: 250px;
+  }
+  #motionStudio .ams-preview-stage[data-ratio="4:5"] {
+    width: min(100%, 225px);
+    max-height: 280px;
+  }
+  #motionStudio .ams-preview-empty b {
+    font-size: 12px;
+  }
+  #motionStudio .ams-preview-empty small {
+    max-width: 230px;
+    font-size: 9px;
+    line-height: 1.45;
+  }
+  #motionStudio .ams-transport {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 0 12px;
+  }
+  #motionStudio .ams-transport-group {
+    width: 100%;
+    justify-content: center;
+  }
+  #motionStudio .ams-transport button {
+    min-width: 38px;
+    height: 36px;
+    font-size: 10px;
+  }
+  #motionStudio .ams-time-readout {
+    font-size: 11px;
+  }
+  #motionStudio .ams-transport-volume {
+    font-size: 9px;
+  }
+  #motionStudio .ams-transport-volume input {
+    width: 100px;
+  }
+  #motionStudio .ams-asset-panel {
+    padding-top: 10px;
+  }
+  #motionStudio .ams-asset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #motionStudio .ams-timeline-panel {
+    order: 2;
+    min-width: 0;
+    padding: 11px 8px;
+  }
+  #motionStudio .ams-timeline-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+  #motionStudio .ams-timeline-tools {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #motionStudio .ams-timeline-tools button {
+    min-height: 34px;
+    padding: 7px 8px;
+  }
+  #motionStudio .ams-timeline-tools input {
+    flex: 1 1 70px;
+    min-width: 70px;
+  }
+  #motionStudio .ams-timeline-scroll {
+    max-height: 270px;
+    border-radius: 8px;
+  }
+  #motionStudio .ams-track-label {
+    min-width: 92px;
+    padding: 0 7px;
+    font-size: 8px;
+  }
+  #motionStudio .ams-ruler-row {
+    grid-template-columns: 92px 1fr;
+  }
+  #motionStudio .ams-track-row {
+    grid-template-columns: 92px auto;
+  }
+  #motionStudio .ams-playhead {
+    left: 92px;
+  }
+  #motionStudio .ams-inspector {
+    order: 3;
+    max-height: none;
+    min-width: 0;
+    padding: 12px;
+    border-top: 1px solid var(--ams-line);
+  }
+  #motionStudio .ams-inspector-empty {
+    padding: 18px 12px;
+  }
+  #motionStudio .ams-inspector-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #motionStudio .ams-inspector-section > b {
+    grid-column: 1 / -1;
+  }
+  #motionStudio .ams-field {
+    min-width: 0;
+    font-size: 9px;
+  }
+  #motionStudio .ams-field input:not([type=range]),
+  #motionStudio .ams-field select,
+  #motionStudio .ams-field textarea {
+    min-height: 36px;
+    font-size: 11px;
+  }
+  #motionStudio .ams-inspector-foot {
+    margin-top: 12px;
+  }
+  #motionStudio .ams-export-footer {
+    order: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  #motionStudio .ams-export-footer > div:first-child {
+    min-width: 0;
+  }
+  #motionStudio .ams-export-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  #motionStudio .ams-export-settings label {
+    min-width: 0;
+    font-size: 8px;
+  }
+  #motionStudio .ams-export-settings select {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    font-size: 10px;
+  }
+  #motionStudio .ams-embedded-workspace {
+    min-height: 0;
+  }
+  #motionStudio .ams-embedded-workspace iframe {
+    height: 72vh;
+    min-height: 460px;
+  }
+}
+@media (max-width: 380px) {
+  #motionStudio .ams-top-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #motionStudio .ams-app-tabs button {
+    font-size: 9px;
+  }
+  #motionStudio .ams-commandbar .ams-compact-select {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #motionStudio .ams-inspector-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
