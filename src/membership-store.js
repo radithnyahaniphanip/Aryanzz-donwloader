@@ -152,7 +152,7 @@ function publicOrder(order) {
     paymentProvider: order.paymentProvider || "airpay",
     amount: order.amount,
     totalAmount: order.totalAmount || order.amount,
-    feeAmount: order.feeAmount || 0,
+    feeAmount: order.paymentProvider==="trakteer" ? null : order.feeAmount || 0,
     status: order.status,
     createdAt: order.createdAt,
     paidAt: order.paidAt || null,
@@ -1024,7 +1024,7 @@ export class MembershipStore {
           await this.saveOrderList(session.id,candidate);
           continue;
         }
-        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada kode dukungan Trakteer yang belum selesai. Gunakan kode pesanan yang sama agar tidak terjadi pembayaran ganda.",order:publicOrder(candidate),payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference:candidate.supportReference,totalAmount:candidate.amount,feeAmount:0}},409);
+        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada kode dukungan Trakteer yang belum selesai. Gunakan kode pesanan yang sama agar tidak terjadi pembayaran ganda.",order:publicOrder(candidate),payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference:candidate.supportReference,totalAmount:candidate.amount}},409);
       }
       if(candidate.transactionId){
         try{await this.checkOrderStatus(candidate);}catch(error){console.warn("[ARYANZZ_MEMBERSHIP] prior_gateway_reconcile_failed",error?.name||"unknown");}
@@ -1047,7 +1047,7 @@ export class MembershipStore {
     const order={
       id,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
       billingPeriod,durationDays,paymentMethod:"trakteer",
-      amount,totalAmount:amount,feeAmount:0,status:"pending",paymentProvider:"trakteer",
+      amount,totalAmount:amount,feeAmount:null,status:"pending",paymentProvider:"trakteer",
       customerName:"",customerEmail:"",createdAt:now,checkoutExpiresAt:now+24*60*60*1000,
       transactionId:null,providerTransactionId:null,qrUrl:null,payUrl:creatorUrl,
       expiryAt:null,supportReference,
@@ -1059,7 +1059,7 @@ export class MembershipStore {
     await this.scheduleStatusCheck();
     return json({
       ok:true,order:publicOrder(order),
-      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,feeAmount:0,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"]},
+      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank","UOB EZPAY"]},
       message:"Buka halaman kreator Trakteer, pilih nominal sesuai periode paket, lalu tempel kode pesanan pada pesan dukungan. Membership aktif selama "+durationDays+" hari setelah webhook memverifikasi transaksi."
     },201);
   }
