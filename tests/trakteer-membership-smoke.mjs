@@ -46,6 +46,7 @@ const config=await configResponse.json();
 assert.equal(config.provider,"Trakteer");
 assert.equal(config.checkoutEnabled,true);
 assert.equal(config.webhookReady,true);
+assert.ok(config.creatorUrl.endsWith("/aryanzz/gift"),"Creator URL should be normalized to the direct-amount Stream Gift page.");
 assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
 const methodsResponse=await store.fetch(request("/api/membership/payment-methods"));
@@ -63,7 +64,7 @@ assert.equal(created.order.durationDays,30);
 assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
 assert.equal(created.order.supportReference,created.payment.supportReference);
-assert.ok(created.payment.payUrl.startsWith("https://trakteer.id/"));
+assert.ok(created.payment.payUrl.endsWith("/aryanzz/gift"));
 assert.equal(created.order.status,"pending");
 
 const invalidTokenResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
