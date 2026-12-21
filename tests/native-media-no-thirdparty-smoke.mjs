@@ -46,3 +46,5 @@ assert.doesNotMatch(packageJson,/self-hosted-youtube-proxy-smoke/);
 assert.doesNotMatch(packageJson,/self-hosted-downloader-server-smoke/);
 
 console.log("ARYANZZ free media architecture: public social providers, YouTube InnerTube/Piped/Invidious, local MP3 conversion, and no external downloader service.");
+
+// Isolated CI trigger for the current V2 public-provider branch; no runtime behavior changes.
