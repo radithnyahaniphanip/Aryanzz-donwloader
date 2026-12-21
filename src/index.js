@@ -15,7 +15,7 @@ import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
-import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute,mediaEngineOrigin} from "./self-hosted-youtube.js";
+import {mediaEngineOrigin} from "./self-hosted-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -515,47 +515,6 @@ async function platformMediaInfo(request,env){
     }
   }
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
-  if(key==="youtube"&&platformBackendConfigured(env)){
-    const youtubeInfo=await selfHostedYoutubeInfo(parsed.href,env,request.headers.get("cf-connecting-ip")||"");
-    if(youtubeInfo?.providerReady)return json(youtubeInfo);
-  }
-  if(key==="aio"){
-    return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-  }
-  if(platformBackendConfigured(env)){
-    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
-    if(response&&response.ok){
-      const data=await response.json().catch(()=>({}));
-      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
-      const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
-      if(heights.length||audioAvailable){
-        const makeDownloadUrl=(mode,height=0)=>{
-          const target=new URL("/api/download",request.url);
-          target.searchParams.set("url",parsed.href);target.searchParams.set("mode",mode);
-          if(height)target.searchParams.set("quality",String(height));
-          if(data.title)target.searchParams.set("title",String(data.title).slice(0,120));
-          return target.href;
-        };
-        const formats=[
-          ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p",videoOnly:false,verified:true,url:makeDownloadUrl("video",height),downloadUrl:makeDownloadUrl("video",height)})),
-          ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
-        ];
-        return json({
-          ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
-          duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
-          webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",
-          providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,
-          serverMp4Heights:heights,serverMp3Available:audioAvailable,formats,
-          message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
-        });
-      }
-    }
-    // If yt-dlp cannot handle a specific site or is temporarily unavailable,
-    // continue into the public provider cascade instead of blocking downloads.
-    if(key==="aio"){
-      return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-    }
-  }
   if(key==="aio"){
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
@@ -1276,48 +1235,9 @@ async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
-  if(!platformBackendConfigured(env)){
-    if(path==="/api/download")return json({error:"Tautan platform harus melalui pemeriksaan provider publik gratis di halaman utama. Endpoint ini hanya untuk URL file media langsung."},400);
-    if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-    return freePublicMediaInfo(body.url,request.url);
-  }
-  if(path==="/api/info"){
-    const youtubeInfo=await selfHostedYoutubeInfo(body.url,env,request.headers.get("cf-connecting-ip")||"");
-    if(youtubeInfo?.providerReady)return json(youtubeInfo);
-  }
-  const response=await platformBackendRequest(env,path,body,300000,request.headers.get("cf-connecting-ip")||"");
-  if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
-  if(path==="/api/info"&&response.ok){
-    const data=await response.clone().json().catch(()=>null);
-    if(data&&typeof data==="object")return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
-  }
-  const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
-  for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
-  return new Response(response.body,{status:response.status,headers});
-}
-async function proxyPlatformDownload(request,env){
-  const url=new URL(request.url),raw=String(url.searchParams.get("url")||"").trim();
-  if(!isPlatformLink(raw))return null;
-  try{parseMediaUrl(raw);return null}catch{}
-  if(!platformBackendConfigured(env))return json({error:"Jalur ekstraksi server tidak aktif pada rilis gratis. Gunakan hasil pemeriksaan provider publik yang sudah diverifikasi."},503);
-  const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
-  const quality=String(url.searchParams.get("quality")||"720");
-  const title=String(url.searchParams.get("title")||"").slice(0,120);
-  const requestedBitrate=Number(url.searchParams.get("bitrate"));
-  const bitrate=String([128,192,256,320].includes(requestedBitrate)?requestedBitrate:192);
-  const params=new URLSearchParams({url:raw,mode,quality});
-  if(mode==="audio")params.set("bitrate",bitrate);
-  if(title)params.set("title",title);
-  const origin=platformBackendOrigin(env);
-  try{
-    const response=await fetch(origin+"/api/download?"+params.toString(),{
-      method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim(),"x-forwarded-for":request.headers.get("cf-connecting-ip")||"","x-aryanzz-ip":request.headers.get("cf-connecting-ip")||""},
-      signal:AbortSignal.timeout(300000),cache:"no-store"
-    });
-    const headers=new Headers({"cache-control":"no-store","x-content-type-options":"nosniff"});
-    for(const name of ["content-type","content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
-    return new Response(response.body,{status:response.status,headers});
-  }catch{return json({error:"Backend unduhan tidak dapat dijangkau. Coba lagi setelah layanan aktif."},502)}
+  if(path==="/api/download")return json({error:"Tautan platform harus memakai URL media yang sudah lolos pemeriksaan provider publik. Endpoint ini hanya menerima file media langsung."},400);
+  if(socialRateLimited(request))return json({error:"Batas pemeriksaan provider gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+  return freePublicMediaInfo(body.url,request.url);
 }
 async function platformStatus(env){
   const platforms=PLATFORM_CATALOG.map(platform=>{
@@ -1331,14 +1251,14 @@ async function platformStatus(env){
     };
   });
   const dedicated=platforms.filter(platform=>platform.extractorStatus==="dedicated").length;
-  const configured=platformBackendConfigured(env);
+  const configured=false;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":"public-community-api",
-    mode:configured?"self-hosted":"community-fallback",
-    engine:configured?"ARYANZZ Media Engine · yt-dlp + FFmpeg":"Cloudflare Worker + public community fallback",
-    selfHostedDownloader:configured,platformBackendConfigured:configured,
-    youtubeServerBackendConfigured:configured,
-    mediaEngine:{configured,search:configured,mp4:configured,mp3:configured,progressJobs:configured},
+    ok:true,configured,backend:"public-community-api",
+    mode:"community-fallback",
+    engine:"Cloudflare Worker + public community providers",
+    selfHostedDownloader:false,platformBackendConfigured:false,
+    youtubeServerBackendConfigured:false,
+    mediaEngine:{configured:false,search:false,mp4:false,mp3:false,progressJobs:false},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
@@ -6792,26 +6712,14 @@ const workerHandler = {async fetch(request,env){
       startsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_STARTS_AT||"").slice(0,40):"",
       endsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ENDS_AT||"").slice(0,40):""
     };
-    const downloaderBackendReady=platformBackendConfigured(env);
-    return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:downloaderBackendReady,platformBackendConfigured:downloaderBackendReady,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api",maintenance});
+    return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,platformBackendConfigured:false,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api",maintenance});
   }
   if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
-  if(url.pathname.startsWith("/api/youtube/server/")){
-    if(!platformBackendConfigured(env))return json({ok:false,error:"ARYANZZ Media Engine belum dikonfigurasi."},503);
-    const proxied=await handleSelfHostedYoutubeRoute(request,env,url.pathname);
-    if(proxied)return proxied;
-    return json({ok:false,error:"Rute pekerjaan YouTube tidak ditemukan."},404);
-  }
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
-  if(url.pathname==="/api/download"&&request.method==="GET"){
-    const proxied=await proxyPlatformDownload(request,env);
-    if(proxied)return proxied;
-    return download(request);
-  }
-  if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
+  if(url.pathname==="/api/download"&&(request.method==="GET"||request.method==="POST"))return download(request);
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
   const assetResponse=await env.ASSETS.fetch(request);
