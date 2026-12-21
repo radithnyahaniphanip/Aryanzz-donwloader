@@ -266,14 +266,15 @@ try{
       return {
        preview:top("#motionStudio .ams-preview-column"),
        timeline:top("#motionStudio .ams-timeline-panel"),
+       media:top("#motionStudio .ams-media-library"),
        inspector:top("#motionStudio .ams-inspector"),
        viewport:innerWidth,
        document:document.documentElement.scrollWidth,
        tabsInside:tabs.every(rect=>rect.left>=0&&rect.right<=innerWidth+2)
       };
      });
-     assert.ok(flow.preview>=0&&flow.timeline>flow.preview&&flow.inspector>flow.timeline,
-      "Mobile Creator Studio must show preview, then timeline, then inspector: "+JSON.stringify(flow));
+     assert.ok(flow.preview>=0&&flow.timeline>flow.preview&&flow.media>flow.timeline&&flow.inspector>flow.media,
+      "Mobile Creator Studio must show preview, timeline, media library, then clip inspector: "+JSON.stringify(flow));
      assert.ok(flow.document<=flow.viewport+2&&flow.tabsInside,
       "Mobile Creator Studio must not clip tabs or overflow horizontally: "+JSON.stringify(flow));
     }
