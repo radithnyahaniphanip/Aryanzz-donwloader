@@ -46,12 +46,19 @@ const config=await configResponse.json();
 assert.equal(config.provider,"Trakteer");
 assert.equal(config.checkoutEnabled,true);
 assert.equal(config.webhookReady,true);
-assert.ok(config.creatorUrl.endsWith("/aryanzz/gift"),"Creator URL should be normalized to the direct-amount Stream Gift page.");
+assert.ok(config.creatorUrl.endsWith("/aryanzz/tip"),"Creator URL should default to the membership-compatible Simple Page.");
 assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
 const tipStore=new MembershipStore({storage:new MemoryStorage()},{...env,TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz/tip"});
 const tipConfig=await (await tipStore.fetch(request("/api/membership/payment-config"))).json();
 assert.equal(tipConfig.creatorUrl,"https://trakteer.id/aryanzz/tip","Explicit Trakteer Simple Page URLs must be preserved.");
+
+const giftStore=new MembershipStore({storage:new MemoryStorage()},{...env,TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz/gift"});
+const giftConfig=await (await giftStore.fetch(request("/api/membership/payment-config"))).json();
+assert.equal(giftConfig.checkoutEnabled,false,"Stream Gift must not be offered for membership rewards.");
+assert.equal(giftConfig.creatorUrl,"","Stream Gift is not an allowed membership checkout page.");
+
+assert.ok(catalog.plans.every(plan=>[plan.weeklyPrice,plan.monthlyPrice,plan.yearlyPrice].every(price=>Number.isSafeInteger(price)&&price%1000===0)),"Every package price must be payable as an exact number of Rp1,000 Trakteer units.");
 
 const methodsResponse=await store.fetch(request("/api/membership/payment-methods"));
 const methods=await methodsResponse.json();
@@ -69,7 +76,7 @@ assert.equal(created.order.durationDays,30);
 assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
 assert.equal(created.order.supportReference,created.payment.supportReference);
-assert.ok(created.payment.payUrl.endsWith("/aryanzz/gift"));
+assert.ok(created.payment.payUrl.endsWith("/aryanzz/tip"));
 assert.equal(created.order.status,"pending");
 assert.equal(await store.ctx.storage.getAlarm(),created.order.checkoutExpiresAt,"Trakteer expiry should schedule one alarm at checkout expiry, not frequent status polling.");
 
