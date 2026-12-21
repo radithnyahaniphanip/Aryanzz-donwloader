@@ -10,10 +10,10 @@ function normalizeWorkspaceLayout(){
       if(panel.parentElement===document.body)toolsArea.appendChild(panel);
     });
   }
-  if(toolsArea&&colorPanel&&colorPanel.parentElement!==toolsArea)toolsArea.insertBefore(colorPanel,profilePanel||null);
-  if(toolsArea&&mediaStudio&&mediaStudio.parentElement!==toolsArea)toolsArea.insertBefore(mediaStudio,libraryPanel||null);
+  if(toolsArea&&colorPanel&&profilePanel)toolsArea.insertBefore(colorPanel,profilePanel);
+  if(toolsArea&&mediaStudio&&libraryPanel)toolsArea.insertBefore(mediaStudio,libraryPanel);
   /* WA Quote used to sit outside #toolsArea, so navigation rejected it and fell back to the tool catalog. */
-  if(toolsArea&&waQuotePanel&&waQuotePanel.parentElement!==toolsArea)toolsArea.insertBefore(waQuotePanel,profilePanel||null);
+  if(toolsArea&&waQuotePanel&&profilePanel)toolsArea.insertBefore(waQuotePanel,profilePanel);
   if(profilePanel){
     const oldBackup=profilePanel.querySelector('.v25-backup-card');
     if(oldBackup&&libraryPanel){
