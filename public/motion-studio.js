@@ -200,7 +200,7 @@ function init(){
   if(!ctx)return;const w=canvas.width,h=canvas.height;ctx.save();ctx.filter="none";ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle="#080d14";ctx.fillRect(0,0,w,h);
   const order={V1:0,V2:1,V3:2};const visuals=activeClips(time).filter(c=>Object.prototype.hasOwnProperty.call(order,c.track)).sort((a,b)=>order[a.track]-order[b.track]);
   visuals.forEach(c=>drawVisual(c,time));activeClips(time,"FX1").forEach(c=>drawEffect(c,time));activeClips(time,"T1").concat(activeClips(time,"T2")).forEach(clip=>drawText(clip,time));ctx.restore();
-  $("amsPreviewEmpty").hidden=!state.clips.some(c=>["V1","V2","V3","T1","T2","FX1"].includes(c.track));
+  $("amsPreviewEmpty").hidden=state.clips.some(c=>["V1","V2","V3","T1","T2","FX1"].includes(c.track));
   $("amsCurrentTime").textContent=fmt(time);$("amsTotalTime").textContent=fmt(projectDuration());$("amsPreviewTime").textContent=frames(time);$("amsPlayheadLabel").textContent=fmt(time);
   const ph=$("amsPlayhead");ph.style.left=(112+time*state.scale)+"px";
  }
