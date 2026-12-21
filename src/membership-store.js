@@ -169,6 +169,7 @@ function publicOrder(order) {
     awaitingFinalSettlement: replacementAllowed(order),
     transactionId: order.transactionId || null,
     qrUrl: order.qrUrl || null,
+    qrString: order.qrString || null,
     payUrl: order.payUrl || null,
     supportReference: order.supportReference || null,
     note: order.note || ""
@@ -1023,9 +1024,9 @@ export class MembershipStore {
     try {
       const url=new URL(String(value||""));
       const host=url.hostname.toLowerCase();
+      const gatewayDomains=["midtrans.com","xendit.co","xendit.com","gopay.co.id","dana.id","ovo.id","ipay88.com"];
       const allowed=host==="trakteer.id"||host.endsWith(".trakteer.id")||
-        ["app.midtrans.com","checkout.xendit.co","checkout.xendit.com","pay.xendit.co","pay.xendit.com",
-         "checkout.gopay.co.id","app.dana.id","link.dana.id","pay.ovo.id","checkout.ipay88.com","pay.ipay88.com"].includes(host);
+        gatewayDomains.some(domain=>host===domain||host.endsWith("."+domain));
       return url.protocol==="https:"&&allowed?url.href:"";
     } catch { return ""; }
   }
@@ -1045,9 +1046,9 @@ export class MembershipStore {
         label:String(item.label||({dana:"DANA",gopay:"GoPay",ovo:"OVO",qris:"QRIS"}[id])),
         description:String(item.description||""),
         status:String(item.status||"disabled").toLowerCase(),
-        min_price:Number.isFinite(Number(item.min_price))?Number(item.min_price):null,
-        max_price:Number.isFinite(Number(item.max_price))?Number(item.max_price):null,
-        ppn:Number.isFinite(Number(item.ppn))?Number(item.ppn):null,
+        min_price:item.min_price!=null&&Number.isFinite(Number(item.min_price))?Number(item.min_price):null,
+        max_price:item.max_price!=null&&Number.isFinite(Number(item.max_price))?Number(item.max_price):null,
+        ppn:item.ppn!=null&&Number.isFinite(Number(item.ppn))?Number(item.ppn):null,
         login_required:item.login_required===true,
         gateway:item.gateway==null?null:String(item.gateway),
         message:String(item.message||"")
@@ -1181,7 +1182,7 @@ export class MembershipStore {
     try{quote=await this.trakteerPaymentQuote(paymentMethod,amount);}
     catch(error){return json({ok:false,code:"TRAKTEER_QUOTE_FAILED",error:error?.message||"Rincian biaya Trakteer belum tersedia."},502);}
     const localThrottle=await this.localCheckoutRateStatus(session.id);
-    if(localThrottle.retryAfterSeconds>0)return json({ok:false,code:"ARYANZZ_CHECKOUT_COOLDOWN",error:"Batas percobaan checkout ARYANZZ tercapai. Coba kembali setelah jeda keamanan.",retryAfterSeconds:localThrottle.retryAfterSeconds,rateLimitUntil:localThrottle.until,rateLimitSource:"aryanzz"},{headers:{"retry-after":String(localThrottle.retryAfterSeconds)}});
+    if(localThrottle.retryAfterSeconds>0)return json({ok:false,code:"ARYANZZ_CHECKOUT_COOLDOWN",error:"Batas percobaan checkout ARYANZZ tercapai. Coba kembali setelah jeda keamanan.",retryAfterSeconds:localThrottle.retryAfterSeconds,rateLimitUntil:localThrottle.until,rateLimitSource:"aryanzz"},429,{"retry-after":String(localThrottle.retryAfterSeconds)});
     await this.recordLocalCheckoutAttempt(session.id);
 
     const now=Date.now();
