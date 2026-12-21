@@ -160,4 +160,20 @@ const duplicateResponse=await store.fetch(new Request(base+"/api/membership/trak
 }));
 assert.equal((await duplicateResponse.json()).duplicate,true);
 
-console.log("Trakteer membership checkout/webhook smoke test passed.");
+// A Trakteer order has no payment-status API to poll. At expiry, its single
+// scheduled alarm must mark it expired and clear itself instead of polling.
+const expiryStore=new MembershipStore({storage:new MemoryStorage()},env);
+const expiryResponse=await expiryStore.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"starter",billingPeriod:"monthly"}
+}));
+assert.equal(expiryResponse.status,201);
+const expiryCreated=await expiryResponse.json();
+const storedExpiryOrder=await expiryStore.ctx.storage.get("order:"+expiryCreated.order.id);
+storedExpiryOrder.checkoutExpiresAt=Date.now()-1000;
+await expiryStore.ctx.storage.put("order:"+storedExpiryOrder.id,storedExpiryOrder);
+await expiryStore.alarm();
+const expiredOrder=await expiryStore.ctx.storage.get("order:"+storedExpiryOrder.id);
+assert.equal(expiredOrder.status,"expired","The expiry alarm must expire a Trakteer order without an API poll.");
+assert.equal(await expiryStore.ctx.storage.getAlarm(),null,"The expiry alarm must clear after all Trakteer orders are final.");
+
+console.log("Trakteer membership checkout/webhook and expiry alarm smoke tests passed.");
