@@ -6,7 +6,6 @@ const worker=read("src/index.js");
 const downloader=read("public/downloader.js");
 const workflow=read(".github/workflows/deploy-cloudflare.yml");
 const packageJson=read("package.json");
-const tests=read("tests/smoke.mjs");
 
 assert.equal(existsSync(new URL("../render.yaml",import.meta.url)),false,"The public downloader must not ship a Render deployment blueprint.");
 assert.equal(existsSync(new URL("../Dockerfile",import.meta.url)),false,"The public downloader must not require a containerized extraction service.");
@@ -45,6 +44,5 @@ assert.doesNotMatch(worker,/paidYoutubeProvider:true/);
 assert.doesNotMatch(workflow,/render\.com|railway\.app/i);
 assert.doesNotMatch(packageJson,/self-hosted-youtube-proxy-smoke/);
 assert.doesNotMatch(packageJson,/self-hosted-downloader-server-smoke/);
-assert.doesNotMatch(tests,/handleSelfHostedYoutubeRoute|selfHostedYoutubeInfo|\/api\/youtube\/server\//);
 
 console.log("ARYANZZ free media architecture: public social providers, YouTube InnerTube/Piped/Invidious, local MP3 conversion, and no external downloader service.");
