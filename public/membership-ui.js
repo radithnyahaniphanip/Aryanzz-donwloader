@@ -796,6 +796,7 @@
     state.checkoutBusy = true;
     const button = byId("membershipCreateInvoice");
     button.disabled = true;
+    byId("membershipTrakteerStart").disabled = true;
     const methodButtons = [...document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]")];
     methodButtons.forEach(item => item.disabled = true);
     button.textContent = trakteerMode ? "Menyiapkan kode Trakteer…" : "Membuat invoice…";
@@ -816,7 +817,7 @@
       if (result.response.status === 409 && result.data.order) {
         clearCart();
         showPayment(result.data.order, result.data.payment || {});
-        setMessage("Masih ada invoice sebelumnya. ARYANZZ menampilkan status pesanan yang sama agar tidak membuat tagihan ganda.", "pending");
+        setMessage("Masih ada pesanan sebelumnya. ARYANZZ menampilkan kode dan status pesanan yang sama agar tidak membuat pembayaran ganda.", "pending");
         return;
       }
       if (!result.response.ok || !result.data.ok) {
@@ -847,8 +848,9 @@
       state.checkoutBusy = false;
       button.disabled = false;
       methodButtons.forEach(item => item.disabled = false);
-      button.textContent = "Buat invoice QRIS";
-      syncAirPayCooldownUI();
+      button.textContent = trakteerMode ? "Buat kode dukungan" : "Buat invoice QRIS";
+      byId("membershipTrakteerStart").disabled = false;
+      if (!trakteerMode) syncAirPayCooldownUI();
     }
   }
 
@@ -934,6 +936,7 @@
       renderAutoReceipt(order);
       byId("membershipPaymentExpiry").textContent = "Membership aktif sampai " + formatDate(state.membership.expiresAt);
       byId("membershipPaymentCountdown").textContent = "LUNAS";
+      if(order.paymentProvider==="trakteer")byId("membershipPayment").hidden=true;
       state.activeOrderId = "";
       byId("membershipPaymentBack").hidden = false;
       renderCart();
