@@ -1218,28 +1218,6 @@ async function socialMediaFile(request){
   if(responseIsPartial&&rangeHeader)headers.set("content-range",rangeHeader);
   return new Response(body,{status:responseIsPartial?206:200,headers});
 }
-function mediaEngineOrigin(env){
-  try{
-    const url=new URL(String(env?.PLATFORM_API_ORIGIN||"").trim());
-    if(url.protocol!=="https:"||url.username||url.password||url.port||url.pathname!=="/"||url.search||url.hash)return "";
-    const host=url.hostname.toLowerCase().replace(/\.$/,"");
-    if(/(?:^|\.)(?:railway\.(?:app|internal)|onrender\.com|render\.com)$/.test(host))return "";
-    return url.origin;
-  }catch{return ""}
-}
-function platformBackendOrigin(env){return mediaEngineOrigin(env);}
-function platformBackendConfigured(env){
-  return !!(platformBackendOrigin(env)&&String(env?.PLATFORM_API_TOKEN||"").trim());
-}
-async function platformBackendRequest(env,path,body,timeout=300000,clientIp=""){
-  const origin=platformBackendOrigin(env),token=String(env?.PLATFORM_API_TOKEN||"").trim();
-  if(!origin||!token)return null;
-  const headers={"content-type":"application/json","authorization":"Bearer "+token};
-  if(clientIp){headers["x-forwarded-for"]=String(clientIp).slice(0,80);headers["x-aryanzz-ip"]=String(clientIp).slice(0,80);}
-  try{
-    return await fetch(origin+path,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
-  }catch{return null}
-}
 async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
   if(!isPlatformLink(body?.url))return null;
@@ -1757,30 +1735,7 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-  if(canonicalPlatform==="youtube"&&platformBackendConfigured(env)){
-    const engineResponse=await platformBackendRequest(env,"/api/search",{query},95000,request.headers.get("cf-connecting-ip")||"");
-    if(engineResponse?.ok){
-      const engineData=await engineResponse.json().catch(()=>({}));
-      const results=(Array.isArray(engineData.results)?engineData.results:[]).filter(item=>item&&isYouTubeUrl(item.url)).map(item=>({
-        title:String(item.title||"Video YouTube").slice(0,300),url:String(item.url),
-        thumbnail:typeof item.thumbnail==="string"?item.thumbnail:null,
-        duration:Number(item.duration)||null,platform:"youtube",mediaMode:desiredMode,
-        verified:false,downloadable:false,searchOnly:true,
-        channel:String(item.channel||"YouTube").slice(0,180),
-        snippet:String(item.channel||"Video YouTube").slice(0,180),
-        searchProvider:"ARYANZZ Media Engine"
-      }));
-      return json({ok:true,platform,query,mediaType:desiredMode,results,
-        candidateCount:results.length,ddgCandidateCount:0,bingCandidateCount:0,relevantCount:results.length,
-        thumbnailCount:results.filter(item=>item.thumbnail).length,verifiedCount:0,searchOnlyCount:results.length,
-        unavailableCount:0,unsupportedCandidateCount:0,verificationFailedCount:0,fallbackUsed:false,
-        youtubeFallbackAttempted:false,youtubeFallbackCandidateCount:0,youtubeDataApiCandidateCount:0,
-        platformSearchTargetCount:1,searchEngineQueryCount:1,candidateSamples:[],
-        providerDiagnostics:{engine:"ARYANZZ Media Engine · yt-dlp",results:results.length},
-        searchVariants:[query],verification:"verify-on-selection",verificationLimit:0,
-        searchScope:"self-hosted-youtube-search",returnedPublicResults:results.length,verifiedChecks:0});
-    }
-  }
+  
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
