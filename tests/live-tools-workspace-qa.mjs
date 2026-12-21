@@ -284,6 +284,12 @@ try{
     assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka search must filter history.");
     await page.locator("#aryLibrarySearch").fill("");
     await page.locator("#aryLibraryMediaFilter").selectOption("image");
+    const libraryFilterDiagnostics=await page.evaluate(()=>({
+     selected:document.getElementById("aryLibraryMediaFilter")?.value,
+     history:window.ARYANZZLibrary?.readHistory?.().map(item=>({url:item.url,type:item.type,mediaType:item.mediaType,ext:item.ext,name:item.name,title:item.title})),
+     rows:[...document.querySelectorAll("#historyList .ary-library-item")].map(row=>({mediaType:row.dataset.mediaType,text:row.textContent}))
+    }));
+    console.log("LIBRARY_FILTER_DIAGNOSTICS",viewport.name,JSON.stringify(libraryFilterDiagnostics));
     assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka media filter must isolate images.");
     await page.locator("#aryLibraryClearSearch").click();
     await page.locator("#aryLibraryFavoriteTab").click();
