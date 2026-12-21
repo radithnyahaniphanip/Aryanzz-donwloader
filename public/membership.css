@@ -365,7 +365,6 @@ body .nav button span:last-child{font-size:9px}
 #membership .ary-membership-plan ul{padding-left:17px;line-height:1.6}
 #membership .ary-membership-select{width:100%;min-height:43px;border-radius:12px;font-weight:850}
 #membership .ary-membership-rail-controls{display:none!important}
-#membership.is-trakteer .ary-membership-period{display:none!important}
 #membership .ary-membership-trakteer-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0 0;border:1px solid rgba(94,211,225,.55);border-radius:13px;background:linear-gradient(135deg,#087e91,#135c8c);color:#f4fdff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.2)}
 #membership .ary-membership-trakteer-start[hidden]{display:none!important}
 #membership.is-trakteer .ary-pay-method-grid{display:none!important}
@@ -387,3 +386,8 @@ body .nav button span:last-child{font-size:9px}
 @media(prefers-reduced-motion:reduce){#membership .ary-membership-plan{transition:none}#membership .ary-membership-plan:hover{transform:none}}
 
 #membership.is-trakteer .ary-pay-buyer-details,#membership.is-trakteer .ary-airpay-diagnostic,#membership.is-trakteer .ary-checkout-support{display:none!important}
+
+#membership .ary-membership-period{display:flex;gap:7px;padding:5px;border:1px solid rgba(104,169,209,.22);border-radius:14px;background:rgba(7,20,34,.72);width:max-content;max-width:100%;overflow:auto}
+#membership .ary-membership-period button{min-height:40px;padding:9px 16px;border:1px solid transparent;border-radius:10px;background:transparent;color:#a8c2d7;font-size:12px;font-weight:850;white-space:nowrap}
+#membership .ary-membership-period button.active{background:linear-gradient(135deg,#174d6c,#17677b);border-color:rgba(104,211,223,.35);color:#f1fcff;box-shadow:0 5px 14px rgba(0,0,0,.16)}
+@media(max-width:420px){#membership .ary-membership-period{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#membership .ary-membership-period button{padding:8px 5px}}
