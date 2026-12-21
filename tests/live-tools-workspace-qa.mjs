@@ -35,7 +35,7 @@ const viewports=[
  {name:"desktop",width:1440,height:960,mobile:false,scale:1},
  {name:"mobile",width:390,height:844,mobile:true,scale:2}
 ];
-const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-creator-studio"]);
+const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-creator-studio","library","membership-aryanzz"]);
 
 try{
   const localContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
