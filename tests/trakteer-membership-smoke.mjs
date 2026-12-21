@@ -60,6 +60,7 @@ assert.equal(orderResponse.status,201);
 const created=await orderResponse.json();
 assert.equal(created.ok,true);
 assert.equal(created.order.paymentProvider,"trakteer");
+assert.equal(created.order.feeAmount,null,"Do not invent a zero Trakteer payment fee.");
 assert.equal(created.order.durationDays,30);
 assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
