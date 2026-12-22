@@ -299,7 +299,7 @@ public final class MusicCatalogRepository {
                 for (MusicTrack candidate : candidates) {
                     if (candidate == null) continue;
                     int score = BuildConfig.VELORA_STANDALONE
-                            ? VeloraSearchEdition.score(VeloraSearchEdition.parse(clean),clean,candidate.title,candidate.artist)
+                            ? VeloraSearchEdition.scoreTrack(VeloraSearchEdition.parse(clean),clean,candidate)
                             : MusicSearchRelevance.score(clean,candidate.title,candidate.artist);
                     if(score < 0 || !seen.add(candidate.key())) continue;
                     results.add(candidate);
@@ -337,7 +337,9 @@ public final class MusicCatalogRepository {
         // contract here for these presets while the catalog lacks real genre metadata.
         List<MusicTrack> relevant = new ArrayList<>();
         for (MusicTrack track : tracks) if (track != null
-                && MusicSearchRelevance.score(query, track.title, track.artist) >= 0) relevant.add(track);
+                && (BuildConfig.VELORA_STANDALONE
+                ? VeloraSearchEdition.scoreTrack(VeloraSearchEdition.parse(query),query,track)>=0
+                : MusicSearchRelevance.score(query,track.title,track.artist)>=0)) relevant.add(track);
         return relevant;
     }
 

@@ -232,7 +232,7 @@ public final class AudiusSource {
                 : licenseUrl.contains("/by-sa/") ? "CC BY-SA" : "CC BY";
         return new MusicTrack(id, title, artist, item.optString("album", ""),
                 artwork, "", "audius", site, duration * 1000L, false, "Audius", label, licenseUrl,
-                title + " · " + artist + " · " + site + " · " + licenseUrl);
+                title + " · " + artist + " · " + site + " · " + licenseUrl,discoveryEvidence(item));
     }
 
     // Audius's Open Music License allows creator-authorized public streaming via its API.
@@ -270,7 +270,19 @@ public final class AudiusSource {
         String cover = chooseArtwork(art);
         return new MusicTrack(id,title,artist,item.optString("album",""),cover,"","audius",
                 site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",
-                title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL);
+                title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL,discoveryEvidence(item));
+    }
+
+    static String discoveryEvidence(JSONObject item) {
+        if(item==null)return "";
+        JSONObject user=item.optJSONObject("user");
+        // Country/language tags are creator labels, not inferred from a display name.
+        // Use them only for a verified creator's broad discovery, not exact-title identity.
+        if(user==null||!user.optBoolean("is_verified",false))return "";
+        String tags=item.optString("tags",""), genre=item.optString("genre","");
+        if(tags.length()>400)tags=tags.substring(0,400);
+        if(genre.length()>80)genre=genre.substring(0,80);
+        return MusicSearchRelevance.normalize(tags+" "+genre);
     }
 
     static String chooseArtwork(JSONObject artwork) {

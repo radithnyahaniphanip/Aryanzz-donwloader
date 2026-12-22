@@ -106,6 +106,11 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "commercial-indo":
+    QUERY = "Pop Indonesia"
+    TITLE = "Gila"
+    ARTIST = "Euphoryn"
+    STREAM_ID = "audius:V5ZymOa"
 elif CASE == "indonesia-audius":
     QUERY = "Reikko"
     TITLE = "notice me"
@@ -271,7 +276,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -526,12 +531,12 @@ if CASE == "funkwhale-page2":
         scans+=1
     raise AssertionError("Exact additional recording absent from automatic paging")
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
                                     or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · "))
-                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
+                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
                          "live result " + TITLE, timeout=75)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],
@@ -540,6 +545,21 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
     adb("logcat", "-c")
     tap(result)
     check_playing()
+    if CASE == "commercial-indo":
+        seek,_=by("content-desc","Posisi putar")
+        x,y,x2,y2=[int(value) for value in re.findall(r"\d+",seek.get("bounds",""))]
+        assert x2>x and y2>y
+        adb("shell","input","tap",str(int(x+(x2-x)*.70)),str((y+y2)//2))
+        adb("shell","cmd","media_session","dispatch","play")
+        time.sleep(3)
+        adb("shell","cmd","media_session","dispatch","pause")
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline:
+            state,position=media_sample()
+            if position>60000:break
+            time.sleep(.5)
+        else:raise AssertionError("Commercial full audio failed to seek beyond 30s")
+        print("PASS actual commercial Indonesian pop track continued beyond 60 seconds at",position,"ms",flush=True)
     if CASE == "elemusic":
         _, credit = find(lambda n: "Music streamed via eleMusic.fm" in (n.get("text") or ""), "visible FM attribution")
         assert any("Info" in (n.get("text") or "") for n in credit.iter("node"))

@@ -2026,7 +2026,7 @@ public final class MainActivity extends ComponentActivity {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
                         && (!compactSearch || isVeloraAuthorizedSearchAudio(track)
-                        && (serviceLink || VeloraSearchEdition.permitsDisplay(edition, searchQuery, track.title, track.artist))
+                        && (serviceLink || VeloraSearchEdition.permitsDisplayTrack(edition, searchQuery, track))
                         && (serviceLink || VeloraTitleDirectory.matchesKnownIntent(searchQuery,track.title,track.artist)))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
@@ -5338,7 +5338,7 @@ public final class MainActivity extends ComponentActivity {
         // A recording's audio license does not separately license a remote cover.
         return new MusicTrack(track.id, track.title, track.artist, track.album, "",
                 track.streamUrl, track.source, track.sourceUrl, track.durationMs,
-                track.downloadable, track.provider, track.license, track.licenseUrl, track.attribution);
+                track.downloadable, track.provider, track.license, track.licenseUrl, track.attribution,track.discoveryEvidence);
     }
 
     private boolean isVeloraAuthorizedSearchAudio(MusicTrack track) {
@@ -5379,7 +5379,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private int deviceTitleScore(VeloraSearchEdition.Search edition, String query, MusicTrack track) {
-        return BuildConfig.VELORA_STANDALONE ? VeloraSearchEdition.score(edition, query, track.title, track.artist)
+        return BuildConfig.VELORA_STANDALONE ? VeloraSearchEdition.scoreTrack(edition, query, track)
                 : MusicSearchRelevance.score(query, track.title, track.artist);
     }
 
@@ -6186,7 +6186,7 @@ public final class MainActivity extends ComponentActivity {
         VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
         if (BuildConfig.VELORA_STANDALONE && !verifyServiceLink) {
             tracks.removeIf(track -> track == null
-                    || VeloraSearchEdition.score(edition, query, track.title, track.artist) < 0
+                    || VeloraSearchEdition.scoreTrack(edition, query, track) < 0
                     || !VeloraTitleDirectory.matchesKnownIntent(query,track.title,track.artist));
         } else if (!discoveryMode) {
             tracks.removeIf(track -> track == null || MusicSearchRelevance.score(query, track.title, track.artist) < 0);

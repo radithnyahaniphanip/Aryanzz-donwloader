@@ -55,7 +55,7 @@ final class VeloraSearchEdition {
 
     static Search parse(String value) {
         String raw = value == null ? "" : value.replaceAll("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$", "");
-        String title = norm(raw);
+        String title = MusicSearchRelevance.normalizeEdition(raw);
         if (raw.length() > 1 && (raw.startsWith("\"") && raw.endsWith("\"")
                 || raw.startsWith("“") && raw.endsWith("”"))) return new Search(title, "", PLAIN, false, "");
         if (MusicSearchRelevance.isBroadRemixQuery(title)) return new Search("", requestedStyle(title), DJ, true, "");
@@ -64,7 +64,7 @@ final class VeloraSearchEdition {
             return new Search(norm(pair[1]), "", DJ, false, norm(pair[0]));
         }
         boolean operator = RAW_DJ_PREFIX.matcher(raw).find() || RAW_DJ_SUFFIX.matcher(raw).find();
-        String core = operator ? norm(RAW_DJ_SUFFIX.matcher(RAW_DJ_PREFIX.matcher(raw).replaceFirst("")).replaceFirst("")) : title;
+        String core = operator ? MusicSearchRelevance.normalizeEdition(RAW_DJ_SUFFIX.matcher(RAW_DJ_PREFIX.matcher(raw).replaceFirst("")).replaceFirst("")) : title;
         Matcher trailing = BARE_EDITION_SUFFIX.matcher(core);
         if (trailing.matches() && !trailing.group(1).isEmpty()) {
             if (!isOriginalCredit(core)) {
@@ -108,6 +108,25 @@ final class VeloraSearchEdition {
         if (!performer.isEmpty() && (query.core.equals(performer + " " + recording.core)
                 || query.core.equals(recording.core + " " + performer))) return 106;
         return general == 70 || general == 80 ? -1 : general;
+    }
+
+    static int scoreTrack(Search query,String typed,MusicTrack t) {
+        if(t==null)return -1;
+        int direct=score(query,typed,t.title,t.artist);
+        if(direct>=0)return direct;
+        if(!MusicSearchRelevance.isEvidencePreset(typed))return -1;
+        int metadata=MusicSearchRelevance.metadataScore(typed,t.discoveryEvidence);
+        if(metadata<0)return -1;
+        Recording recording=describe(t.title,t.artist,null);
+        if(query.kind==DJ)return recording.dj&&styleMatches(query,recording)?metadata:-1;
+        if(query.kind==PLAIN)return recording.dj?-1:metadata;
+        return -1;
+    }
+
+    static boolean permitsDisplayTrack(Search query,String typed,MusicTrack t) {
+        if(t==null)return false;
+        if(MusicSearchRelevance.isEvidencePreset(typed))return scoreTrack(query,typed,t)>=0;
+        return permitsDisplay(query,typed,t.title,t.artist);
     }
 
     static boolean permitsDisplay(Search query, String typed, String title, String artist) {
@@ -189,14 +208,14 @@ final class VeloraSearchEdition {
 
     private static Recording describe(String title, String artist, String edition) {
         String raw = title == null ? "" : title.trim();
-        String core = norm(raw);
-        String credit = norm(edition);
+        String core = MusicSearchRelevance.normalizeEdition(raw);
+        String credit = MusicSearchRelevance.normalizeEdition(edition);
         boolean dj = !credit.isEmpty() && !NEGATED.matcher(credit).find() && !isOriginalCredit(credit)
                 && (STRONG_TOKEN.matcher(credit).find() || containsTokenPhrase(credit, "dj"));
         String evidence = dj ? credit : "";
         Matcher tail = TRAILING_CREDIT.matcher(raw);
         if (tail.matches()) {
-            String suffix = norm(tail.group(2) != null ? tail.group(2) : tail.group(3));
+            String suffix = MusicSearchRelevance.normalizeEdition(tail.group(2) != null ? tail.group(2) : tail.group(3));
             if (isOriginalCredit(suffix)) core = norm(tail.group(1));
             else if (isDjCredit(suffix) || suffix.startsWith("dj ") && !NEGATED.matcher(suffix).find()) {
                 core = norm(tail.group(1));
@@ -227,6 +246,13 @@ final class VeloraSearchEdition {
                 }
             }
         }
+        // A DJ-prefixed title containing an explicit remix cue is a version, not a stage-name guess.
+        if(!dj&&RAW_DJ_PREFIX.matcher(raw).find()&&isDjCredit(MusicSearchRelevance.normalizeEdition(raw))) {
+            dj=true;
+            evidence+=" "+MusicSearchRelevance.normalizeEdition(raw);
+        }
+        if(dj&&isDjCredit(MusicSearchRelevance.normalizeEdition(raw)))
+            evidence+=" "+MusicSearchRelevance.normalizeEdition(raw);
         // A bare 'DJ' in a stage name or a hyphenated title code is not a remix credit.
         if (dj && RAW_DJ_PREFIX.matcher(raw).find() && core.startsWith("dj ")) core = core.substring(3);
         return new Recording(core, dj, (evidence + " " + credit).trim().replaceAll(" +", " "));

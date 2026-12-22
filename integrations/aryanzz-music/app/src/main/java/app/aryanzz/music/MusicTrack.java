@@ -20,6 +20,8 @@ public final class MusicTrack {
     public final String license;
     public final String licenseUrl;
     public final String attribution;
+    /** Creator-supplied discovery metadata, never a displayed identity or proof of rights. */
+    public final String discoveryEvidence;
 
     public MusicTrack(String id, String title, String artist, String album,
                       String artworkUrl, String streamUrl, String source,
@@ -33,6 +35,13 @@ public final class MusicTrack {
                       String sourceUrl, long durationMs, boolean downloadable,
                       String provider, String license, String licenseUrl,
                       String attribution) {
+        this(id,title,artist,album,artworkUrl,streamUrl,source,sourceUrl,durationMs,downloadable,provider,license,licenseUrl,attribution,"");
+    }
+
+    public MusicTrack(String id, String title, String artist, String album,
+                      String artworkUrl, String streamUrl, String source,
+                      String sourceUrl, long durationMs, boolean downloadable,
+                      String provider, String license, String licenseUrl, String attribution, String evidence) {
         this.id = clean(id, "unknown");
         this.title = clean(title, "Untitled");
         this.artist = clean(artist, "Unknown artist");
@@ -47,6 +56,8 @@ public final class MusicTrack {
         this.license = clean(license, "");
         this.licenseUrl = clean(licenseUrl, "");
         this.attribution = clean(attribution, "");
+        String value=clean(evidence,"");
+        this.discoveryEvidence=value.length()>512?value.substring(0,512):value;
     }
 
     private static String clean(String value, String fallback) {
@@ -96,6 +107,7 @@ public final class MusicTrack {
             o.put("downloadable", downloadable);
             o.put("provider", provider); o.put("license", license);
             o.put("licenseUrl", licenseUrl); o.put("attribution", attribution);
+            o.put("discoveryEvidence", discoveryEvidence);
         } catch (Exception ignored) {}
         return o;
     }
@@ -108,6 +120,6 @@ public final class MusicTrack {
                 o.optString("sourceUrl"), o.optLong("durationMs", 0L),
                 o.optBoolean("downloadable", false), o.optString("provider"),
                 o.optString("license"), o.optString("licenseUrl"),
-                o.optString("attribution"));
+                o.optString("attribution"), o.optString("discoveryEvidence"));
     }
 }
