@@ -24,7 +24,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class MusicUpdateManager {
-    static final String RELEASE_PAGE = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases";
+    static final String RELEASE_PAGE = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases?q=velora-lirava";
+    private static final String DIRECT_MANIFEST =
+            "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/velora-lirava-channel/velora-lirava-update.json";
     private static final String RELEASES_API =
             "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=100";
     private static final String TAG_PREFIX = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-" : "aryanzz-music-";
@@ -60,6 +62,17 @@ public final class MusicUpdateManager {
 
     public static UpdateInfo checkForUpdate() throws Exception {
         if (BuildConfig.VELORA_STANDALONE && !BuildConfig.VELORA_LIRAVA_PREVIEW) return null;
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            try {
+                UpdateInfo direct = parseDirectManifest(fetchManifest(DIRECT_MANIFEST + "?v=" + System.currentTimeMillis()/60000L), BuildConfig.APPLICATION_ID);
+                android.util.Log.i("VeloraUpdate","Verified direct release manifest version="+direct.versionCode);
+                return direct.versionCode > BuildConfig.VERSION_CODE ? direct : null;
+            } catch(Exception directFailure) {
+                // An older distribution can still use the official release index if
+                // the dedicated published manifest has not been created yet.
+                android.util.Log.w("VeloraUpdate","Direct release manifest unavailable.",directFailure);
+            }
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
@@ -139,6 +152,22 @@ public final class MusicUpdateManager {
         }
     }
 
+    static UpdateInfo parseDirectManifest(JSONObject manifest,String applicationId)throws IOException {
+        int code=manifest.optInt("versionCode",0);
+        String name=manifest.optString("versionName","");
+        String tag="velora-lirava-"+code;
+        String url=manifest.optString("apkUrl","");
+        String hash=manifest.optString("sha256","").toLowerCase(java.util.Locale.ROOT);
+        String cert=manifest.optString("signerSha256","").toLowerCase(java.util.Locale.ROOT);
+        if(!manifest.optBoolean("ok",false) || !"velora-lirava".equals(manifest.optString("product",""))
+                || !applicationId.equals(manifest.optString("packageName","")) || code<300000 || name.isEmpty()
+                || !url.equals("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+tag+"/velora-lirava.apk")
+                || !hash.matches("[a-f0-9]{64}") || !cert.matches("[a-f0-9]{64}")) {
+            throw new IOException("Manifest rilis langsung tidak valid.");
+        }
+        return new UpdateInfo(code,name,url,hash,manifest.optString("releaseNotes",""),tag,cert);
+    }
+
     static java.util.List<JSONObject> newerReleases(JSONArray releases,String prefix,int installedVersion) {
         java.util.List<JSONObject> candidates=new java.util.ArrayList<>();
         for(int i=0;i<releases.length();i++){
@@ -168,7 +197,7 @@ public final class MusicUpdateManager {
         connection.setReadTimeout(15000);
         connection.setRequestProperty("User-Agent", "Velora-Android-Updater/2.0");
         try {
-            if (connection.getResponseCode() != 200) {
+            if (connection.getResponseCode() != 200 || !"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
                 throw new IOException("Manifest pembaruan tidak tersedia.");
             }
             return new JSONObject(readLimited(connection.getInputStream(), MAX_MANIFEST_BYTES));

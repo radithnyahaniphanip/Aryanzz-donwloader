@@ -75,4 +75,5 @@ absent(r,{"Unduh otomatis"})
 snap("pembaruan")
 tap("Periksa pembaruan")
 find("Versi ini sudah terbaru.",timeout=60)
-print("PASS manual real GitHub update check returns latest-version status without automatic download",flush=True)
+assert b"Verified direct release manifest version=" in adb("logcat","-d","-s","VeloraUpdate:I"), "Direct manifest channel was not used"
+print("PASS manual direct manifest update check returns latest-version status without automatic download",flush=True)

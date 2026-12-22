@@ -25,6 +25,15 @@ public class MusicUpdateReleaseOrderTest {
         assertEquals("velora-lirava-300017",next.get(1).optString("tag_name"));
         assertTrue(MusicUpdateManager.newerReleases(releases,"velora-lirava-",300018).isEmpty());
     }
+    @Test public void directManifestMustKeepImmutablePackageAndSigner() throws Exception {
+        JSONObject m=new JSONObject().put("ok",true).put("product","velora-lirava")
+                .put("packageName","app.aryanzz.velora.preview.lirava").put("versionCode",300018)
+                .put("versionName","2.0.18").put("apkUrl","https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/velora-lirava-300018/velora-lirava.apk")
+                .put("sha256","a".repeat(64)).put("signerSha256","b".repeat(64));
+        assertEquals("velora-lirava-300018",MusicUpdateManager.parseDirectManifest(m,"app.aryanzz.velora.preview.lirava").tag);
+        try{MusicUpdateManager.parseDirectManifest(m.put("apkUrl","https://example.test/wrong.apk"),"app.aryanzz.velora.preview.lirava");fail("Wrong origin accepted");}
+        catch(java.io.IOException expected){}
+    }
     @Test public void rejectsNonNumericAndOverflowTags() {
         assertEquals(-1,MusicUpdateManager.versionFromTag("velora-lirava-300018-preview","velora-lirava-"));
         assertEquals(-1,MusicUpdateManager.versionFromTag("velora-lirava-9999999999","velora-lirava-"));

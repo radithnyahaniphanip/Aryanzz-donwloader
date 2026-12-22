@@ -921,7 +921,7 @@ public final class MainActivity extends ComponentActivity {
                     : "stats".equals(target) ? "Statistik"
                     : "settings".equals(target) ? "Pengaturan"
                     : "now".equals(target) ? "Sedang diputar" : "Beranda";
-            headerTitle.setText(BuildConfig.VELORA_STANDALONE && "home".equals(target) ? "" : title);
+            headerTitle.setText(BuildConfig.VELORA_STANDALONE && "home".equals(target) ? "Velora" : title);
         }
         if (bottomNav != null) {
             bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
@@ -1300,7 +1300,7 @@ public final class MainActivity extends ComponentActivity {
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         String hello = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 19 ? "Selamat sore" : "Selamat malam";
         TextView greeting = serifText(hello, 27, TEXT, false);
-        greeting.setPadding(0, dp(4), 0, dp(14)); view.addView(greeting);
+        greeting.setPadding(0, dp(12), 0, dp(16)); view.addView(greeting);
         List<MusicTrack> tracks = veloraHomeFeed();
         if (!tracks.isEmpty()) {
             MusicTrack hero = tracks.get(0);
@@ -1308,7 +1308,7 @@ public final class MainActivity extends ComponentActivity {
             final MusicTrack selected = hero;
             LinearLayout feature = veloraSurface(view, Color.rgb(43, 44, 66), BG, 26);
             LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
-            ImageView cover = coverView(126); cover.setClipToOutline(true);
+            ImageView cover = coverView(116); cover.setClipToOutline(true);
             loadArtwork(cover, selected); top.addView(cover);
             LinearLayout meta = column(); meta.setPadding(dp(15),0,0,0);
             veloraEyebrow(meta, "PILIHAN HARI INI");
@@ -1337,7 +1337,14 @@ public final class MainActivity extends ComponentActivity {
         }
         if(showLikedShelf){List<MusicTrack> liked=new ArrayList<>();for(MusicTrack t:library)if(favorites.contains(t.key())&&isNativePlayableTrack(t)&&(VeloraNetworkTest.hasConnection(this)||isVeloraDeviceTrack(t))&&liked.size()<8)liked.add(t);
             if(!liked.isEmpty()){addSection(view,"Favorit","",null);addTrackShelf(view,liked);}}
-        if(showChartsShelf){TextView charts=pill("Tangga lagu  ›",PANEL_ALT,TEXT);charts.setOnClickListener(v->{veloraDiscoveryPanel="chart";showPage("browse");});view.addView(charts,new LinearLayout.LayoutParams(-1,dp(44)));}
+        if(showChartsShelf){
+            TextView charts=pill("Tangga lagu  ›",PANEL_ALT,TEXT);
+            charts.setBackground(outlined(PANEL_ALT,LINE,18));
+            charts.setOnClickListener(v->{veloraDiscoveryPanel="chart";showPage("browse");});
+            LinearLayout.LayoutParams chartsSize=new LinearLayout.LayoutParams(-1,dp(52));
+            chartsSize.setMargins(0,dp(22),0,dp(22));view.addView(charts,chartsSize);
+            installPressFeedback(charts);
+        }
         HorizontalScrollView quick = new HorizontalScrollView(this); quick.setHorizontalScrollBarEnabled(false);
         LinearLayout tiles = row();
         for (String label : new String[]{"Pop Indonesia","DJ","Global","Santai","K-Pop","Radio"}) {
@@ -1347,7 +1354,8 @@ public final class MainActivity extends ComponentActivity {
             chip.setOnClickListener(v -> { if ("Radio".equals(label) && BuildConfig.VELORA_LIRAVA_PREVIEW) showLiravaRadio();
                 else if ("Global".equals(label)) searchPreset("english pop"); else searchPreset(label); });
         }
-        quick.addView(tiles); view.addView(quick);
+        quick.addView(tiles); LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(-1,-2);
+        quickParams.setMargins(0,showChartsShelf?0:dp(22),0,dp(12));view.addView(quick,quickParams);
         addSection(view,"Untuk kamu","",null);
         int count = Math.min(tracks.size(), veloraHomeVisible);
         if (count > 0) addTrackRows(view,tracks,count);
@@ -4985,7 +4993,7 @@ public final class MainActivity extends ComponentActivity {
         }
         shelf.addView(cards);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, dp(11), 0, 0);
+        params.setMargins(0, dp(11), 0, BuildConfig.VELORA_STANDALONE ? dp(12) : 0);
         target.addView(shelf, params);
     }
 
@@ -5012,9 +5020,10 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue, boolean localArtworkOnly) {
         LinearLayout card = column();
-        card.setPadding(dp(9), dp(9), dp(9), dp(9));
-        card.setBackground(outlined(PANEL, LINE, 16));
-        int artSize = gridCellSize == 0 ? 112 : gridCellSize == 2 ? 142 : 126;
+        int shelfPadding=BuildConfig.VELORA_STANDALONE?11:9;
+        card.setPadding(dp(shelfPadding), dp(shelfPadding), dp(shelfPadding), dp(shelfPadding));
+        card.setBackground(outlined(PANEL, LINE, 20));
+        int artSize = gridCellSize == 0 ? 108 : gridCellSize == 2 ? 138 : 120;
         ImageView art = coverView(artSize);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art);
@@ -5022,16 +5031,19 @@ public final class MainActivity extends ComponentActivity {
         if (!localArtworkOnly || "file".equals(artScheme) || "content".equals(artScheme)) loadArtwork(art, track);
         TextView title = text(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(track.title) : track.title, 12, TEXT, true);
         title.setMaxLines(2);
-        title.setPadding(0, dp(7), 0, 0);
+        title.setPadding(0, dp(10), 0, dp(3));
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if(BuildConfig.VELORA_STANDALONE) title.setMinLines(2);
         card.addView(title);
         String details = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track) : track.artist;
-        if (track.durationMs > 0) details += (details.isEmpty() ? "" : " · ") + formatDuration(track.durationMs);
-        TextView artist = text(details, 10, MUTED, false);
+        if (!BuildConfig.VELORA_STANDALONE && track.durationMs > 0) details += (details.isEmpty() ? "" : " · ") + formatDuration(track.durationMs);
+        TextView artist = text(details, 11, MUTED, false);
         artist.setMaxLines(1);
+        artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(artist);
-        int cardWidth = gridCellSize == 0 ? 132 : gridCellSize == 2 ? 164 : 145;
+        int cardWidth = artSize+2*shelfPadding;
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(cardWidth), -2);
-        cp.setMargins(0, 0, dp(9), 0);
+        cp.setMargins(0, 0, dp(13), 0);
         card.setOnClickListener(v -> handleTrackTap(track, queue));
         card.setLayoutParams(cp);
         return card;
@@ -9942,8 +9954,14 @@ public final class MainActivity extends ComponentActivity {
         target.setBackground(gradient(Color.rgb(78, 55, 42), Color.rgb(25, 22, 19), 16));
         if (fallback != null) setArtworkBitmap(target, fallback);
         else if(BuildConfig.VELORA_STANDALONE) {
-            // Real covers may take time; show the recognizable app mark while loading.
-            target.setImageResource(R.drawable.ic_velora);
+            // Distinct local placeholder, never a giant logo mistaken for song artwork.
+            if(sourceTrack!=null){
+                String key="placeholder:"+sourceTrack.key();
+                Bitmap placeholder=artworkCache.get(key);
+                if(placeholder==null){placeholder=MusicArtwork.create(sourceTrack,160);if(placeholder!=null)artworkCache.put(key,placeholder);}
+                if(placeholder!=null)setArtworkBitmap(target,placeholder);
+                else target.setImageDrawable(null);
+            }else target.setImageDrawable(null);
         } else target.setImageDrawable(null);
         if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
 
@@ -10130,6 +10148,7 @@ public final class MainActivity extends ComponentActivity {
         image.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         image.setBackground(gradient(Color.rgb(78, 55, 42), Color.rgb(25, 22, 19), 14));
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setClipToOutline(true);
         return image;
     }
 

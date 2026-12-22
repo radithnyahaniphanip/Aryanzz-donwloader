@@ -141,6 +141,26 @@ jobs:
             echo "::error::Pin the initial dedicated signer in VELORA_SIGNER_SHA256 before first publication."
             exit 1
           fi
+      - name: Seed direct update manifest from verified prior release
+        if: success() && vars.VELORA_PUBLIC_UPDATE_CHANNEL != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prior=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,isPrerelease --jq '[.[] | select(.isDraft == false and .isPrerelease == false and (.tagName | test("^velora-lirava-[0-9]+$")))] | sort_by(.tagName | sub("velora-lirava-";"") | tonumber) | last | .tagName // ""')
+          if [ -n "$prior" ] && [ -f "$RUNNER_TEMP/previous-velora.apk" ]; then
+            mkdir -p "$RUNNER_TEMP/direct-manifest"
+            gh release download "$prior" --repo "$GITHUB_REPOSITORY" --pattern velora-lirava-update.json --dir "$RUNNER_TEMP/direct-manifest"
+            manifest="$RUNNER_TEMP/direct-manifest/velora-lirava-update.json"
+            test "$(jq -r .sha256 "$manifest")" = "$(sha256sum "$RUNNER_TEMP/previous-velora.apk" | cut -d ' ' -f 1)"
+            test "$(jq -r .versionCode "$manifest")" = "${prior#velora-lirava-}"
+            test "$(jq -r .signerSha256 "$manifest")" = "$(jq -r .signerSha256 velora-signed/velora-lirava-update.json)"
+            if gh release view velora-lirava-channel --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload velora-lirava-channel "$manifest" --clobber --repo "$GITHUB_REPOSITORY"
+            else
+              gh release create velora-lirava-channel "$manifest" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Velora update manifest' --notes 'Pointer only; signed APKs remain immutable versioned releases.' --prerelease --latest=false
+            fi
+          fi
       - name: Enable emulator acceleration
         run: |
           test -e /dev/kvm
@@ -184,3 +204,6 @@ jobs:
             exit 1
           fi
           gh release create "$tag" velora-signed/velora-lirava.apk "$manifest" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velora Lirava $code" --notes "Signed update; build, unit tests and native playback emulator QA passed. Coverage of every commercial track is not implied." --latest=false
+          gh release upload velora-lirava-channel "$manifest" --clobber --repo "$GITHUB_REPOSITORY"
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 30 "https://github.com/${GITHUB_REPOSITORY}/releases/download/velora-lirava-channel/velora-lirava-update.json?v=$code" -o "$RUNNER_TEMP/public-velora-manifest.json"
+          cmp "$manifest" "$RUNNER_TEMP/public-velora-manifest.json"
