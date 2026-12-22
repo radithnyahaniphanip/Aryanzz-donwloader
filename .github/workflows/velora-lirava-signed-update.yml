@@ -102,7 +102,7 @@ jobs:
           const v = Number(process.env.VERSION_CODE);
           if (!Number.isSafeInteger(v) || v < 200000 || !process.env.VERSION_NAME || !/^[a-f0-9]{64}$/.test(process.env.SHA256) || !/^[a-f0-9]{64}$/.test(process.env.CERT_SHA)) throw Error('Invalid APK identity');
           const tag = 'velora-lirava-' + v;
-          fs.writeFileSync('velora-signed/velora-lirava-update.json',JSON.stringify({ok:true,product:'velora-lirava',packageName:'app.aryanzz.velora.preview.lirava',versionCode:v,versionName:process.env.VERSION_NAME,apkUrl:'https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/'+tag+'/velora-lirava.apk',sha256:process.env.SHA256,signerSha256:process.env.CERT_SHA,releaseNotes:'Sampul original sesuai judul, pencarian lebih responsif, perbaikan Beranda, syarat dan privasi.',commit:process.env.GITHUB_SHA},null,2));
+          fs.writeFileSync('velora-signed/velora-lirava-update.json',JSON.stringify({ok:true,product:'velora-lirava',packageName:'app.aryanzz.velora.preview.lirava',versionCode:v,versionName:process.env.VERSION_NAME,apkUrl:'https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/'+tag+'/velora-lirava.apk',sha256:process.env.SHA256,signerSha256:process.env.CERT_SHA,releaseNotes:'Sampul original di panel Android, kontrol pemutar, waktu tersisa, pencarian dan Beranda.',commit:process.env.GITHUB_SHA},null,2));
           NODE
       - uses: actions/upload-artifact@v4
         with:

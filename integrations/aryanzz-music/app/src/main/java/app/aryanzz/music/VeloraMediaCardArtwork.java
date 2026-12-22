@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaMetadata;
@@ -44,7 +45,27 @@ final class VeloraMediaCardArtwork implements BitmapLoader {
         return withLogo(delegate.decodeBitmap(data));
     }
 
+    static Uri originalUri(MusicTrack track) {
+        return new Uri.Builder().scheme("velora-cover").authority("original")
+            .appendQueryParameter("source",track.source).appendQueryParameter("id",track.id)
+            .appendQueryParameter("title",track.title).appendQueryParameter("artist",track.artist).build();
+    }
+
+    private ListenableFuture<Bitmap> originalArtwork(Uri uri) {
+        return Futures.submit(()->{
+            String source=uri.getQueryParameter("source"),id=uri.getQueryParameter("id");
+            String title=uri.getQueryParameter("title"),artist=uri.getQueryParameter("artist");
+            MusicTrack track=new MusicTrack(id,title,artist,"","","",source,"",0,false);
+            Bitmap art=MusicArtwork.create(track,384);
+            if(art==null)return logo;
+            Log.i("VeloraMediaCard","Rendered original cover mediaId="+track.key()+" size="+art.getWidth());
+            return art;
+        },DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get());
+    }
+
     @Override public ListenableFuture<Bitmap> loadBitmap(Uri uri) {
+        if ("velora-cover".equals(uri.getScheme()) && "original".equals(uri.getAuthority()))
+            return withLogo(originalArtwork(uri));
         String address=uri.toString();
         boolean provider=AudiusSource.isSafeArtwork(address) || address.matches("https://api\\.openverse\\.org/v1/audio/[0-9a-f-]{36}/thumb/");
         if(!provider) return withLogo(delegate.loadBitmap(uri));
@@ -62,7 +83,11 @@ final class VeloraMediaCardArtwork implements BitmapLoader {
 
     @Override public ListenableFuture<Bitmap> loadBitmapFromMetadata(MediaMetadata metadata) {
         @Nullable ListenableFuture<Bitmap> result = BitmapLoader.super.loadBitmapFromMetadata(metadata);
-        return result != null ? result : Futures.immediateFuture(logo);
+        if(result!=null)return result;
+        String title=metadata.title==null?"":metadata.title.toString();
+        if(!title.isEmpty())return withLogo(originalArtwork(originalUri(new MusicTrack(
+            title,String.valueOf(metadata.title),String.valueOf(metadata.artist),"","","","local","",0,false))));
+        return Futures.immediateFuture(logo);
     }
 
     private ListenableFuture<Bitmap> withLogo(ListenableFuture<Bitmap> result) {

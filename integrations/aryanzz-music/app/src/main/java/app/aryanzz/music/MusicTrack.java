@@ -94,7 +94,13 @@ public final class MusicTrack {
                 .setArtist(BuildConfig.VELORA_STANDALONE
                         ? VeloraDisplayMetadata.artist(artist,source,provider,title,license) : artist)
                 .setAlbumTitle(BuildConfig.VELORA_STANDALONE ? "" : album);
-        if (!artworkUrl.isEmpty()) {
+        boolean local="local".equals(source)||"offline".equals(source);
+        // The MediaSession loads the same original illustration as the Velora UI.
+        // A local pseudo-URI keeps queues small; the custom BitmapLoader resolves it
+        // on demand without network or album art from another recording.
+        if (BuildConfig.VELORA_STANDALONE && (!local || artworkUrl.isEmpty())) {
+            metadata.setArtworkUri(VeloraMediaCardArtwork.originalUri(this));
+        } else if (!artworkUrl.isEmpty()) {
             try {
                 Uri cover=Uri.parse(artworkUrl);
                 if (!BuildConfig.VELORA_STANDALONE || VeloraDisplayMetadata.providerCover(source,id,artworkUrl)

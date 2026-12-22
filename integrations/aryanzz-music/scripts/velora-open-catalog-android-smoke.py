@@ -250,6 +250,26 @@ def check_playing(stream_id=STREAM_ID):
         state, position = media_sample()
         if state in ("PAUSED(2)", "2") and position >= 500:
             print("Verified exact open recording", stream_id, "played to", position, "ms in Velora", flush=True)
+            if CASE == "commercial-indo":
+                # Ask the actual Android notification shade to show its media card.
+                # The MediaSession BitmapLoader, not a fake in-app preview, must resolve the recording.
+                adb("shell","cmd","statusbar","expand-notifications")
+                cover_deadline=time.monotonic()+12
+                try:
+                    while time.monotonic()<cover_deadline:
+                        rendered=adb("logcat","-d","-s","VeloraMediaCard:I").decode(errors="replace")
+                        if "Rendered original cover mediaId="+stream_id+" size=384" in rendered:
+                            print("PASS MediaSession notification loads the exact original recording cover",flush=True)
+                            break
+                        time.sleep(.5)
+                    else: raise AssertionError("Android media card did not generate song-specific artwork")
+                    try:
+                        from pathlib import Path
+                        out=Path("velora-editorial-results");out.mkdir(exist_ok=True)
+                        (out/"media-notification.png").write_bytes(adb("exec-out","screencap","-p"))
+                    except OSError: pass
+                finally:
+                    adb("shell","cmd","statusbar","collapse")
             return
         if not sent_fallback and time.monotonic() > deadline - 8:
             adb("shell", "input", "keyevent", "127")

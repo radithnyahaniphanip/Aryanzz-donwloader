@@ -131,6 +131,7 @@ public final class MainActivity extends ComponentActivity {
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
     private boolean veloraInterfaceMotion = true;
+    private boolean veloraPlayerAmbient = true, veloraRemainingTime = false;
     private android.animation.ValueAnimator veloraPageMotion;
     private String renderedVeloraRoute = "";
     private int gridCellSize = 1;
@@ -834,6 +835,8 @@ public final class MainActivity extends ComponentActivity {
         equalizerPreset = prefs.getString("audio_eq_preset", "Flat");
         miniWaveformEnabled = prefs.getBoolean("mini_waveform", !BuildConfig.VELORA_STANDALONE);
         veloraInterfaceMotion = prefs.getBoolean("velora_interface_motion", true);
+        veloraPlayerAmbient=prefs.getBoolean("velora_player_ambient",true);
+        veloraRemainingTime=prefs.getBoolean("velora_remaining_time",false);
         gridCellSize = Math.max(0, Math.min(2, prefs.getInt("grid_cell_size", 1)));
         displayScale = Math.max(0.9f, Math.min(1.1f, prefs.getFloat("display_scale", 1.0f)));
         showLikedShelf = prefs.getBoolean("home_show_liked", true);
@@ -874,6 +877,8 @@ public final class MainActivity extends ComponentActivity {
                 .putString("audio_eq_preset", equalizerPreset)
                 .putBoolean("mini_waveform", miniWaveformEnabled)
                 .putBoolean("velora_interface_motion", veloraInterfaceMotion)
+                .putBoolean("velora_player_ambient",veloraPlayerAmbient)
+                .putBoolean("velora_remaining_time",veloraRemainingTime)
                 .putInt("grid_cell_size", gridCellSize)
                 .putFloat("display_scale", displayScale)
                 .putBoolean("home_show_liked", showLikedShelf)
@@ -3221,7 +3226,14 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "♫", "Tampilan lirik",
                         "Sinkronisasi dan ukuran teks", this::showLyricsSettingsDialog);
                 break;
+            case "Pemutar layar penuh":
+                addVeloraSettingsToggle(view,"Animasi ambient sampul",veloraPlayerAmbient,v->{veloraPlayerAmbient=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Tampilkan waktu tersisa",veloraRemainingTime,v->{veloraRemainingTime=v;persistAppearance();});
+                veloraSettingsAction(view,"◷","Timer tidur","Atur kapan musik berhenti",this::showSleepTimerDialog);
+                veloraSettingsAction(view,"♫","Audio","Equalizer, stereo, vokal",this::showEqualizer);
+                break;
             case "Tampilan":
+                veloraSettingsAction(view,"▶","Pemutar layar penuh","Animasi, waktu tersisa, audio",()->openVeloraSettingsGroup("Pemutar layar penuh"));
                 veloraSettingsAction(view, "▤", "Atur Beranda", "Pilih rak musik yang ditampilkan",
                         this::showVeloraHomeSettingsDialog);
                 veloraSettingsAction(view, "◐", "Tema & Warna", "Palet dan aksen", this::showThemeDialog);
@@ -4633,13 +4645,20 @@ public final class MainActivity extends ComponentActivity {
         TextView back = text("‹", 24, accentColor, true);
         back.setContentDescription(BuildConfig.VELORA_STANDALONE ? "Kembali ke halaman sebelumnya" : "Kembali ke beranda");
         back.setFocusable(true);
-        view.addView(back);
         back.setOnClickListener(v -> closeNowPlaying());
         if (BuildConfig.VELORA_STANDALONE) {
+            LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
             back.setGravity(Gravity.CENTER);
-            back.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
             back.setBackground(outlined(PANEL, LINE, 16));
-        }
+            header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            TextView heading=text("Sedang diputar",13,MUTED,true);heading.setGravity(Gravity.CENTER);
+            header.addView(heading,new LinearLayout.LayoutParams(0,dp(48),1));
+            TextView favorite=pill(currentTrack!=null&&favorites.contains(currentTrack.key())?"♥":"♡",PANEL_ALT,accentColor);
+            favorite.setTextSize(22);favorite.setContentDescription("Favorit lagu");
+            favorite.setOnClickListener(v->{if(currentTrack!=null){toggleFavorite(currentTrack);favorite.setText(favorites.contains(currentTrack.key())?"♥":"♡");}});
+            header.addView(favorite,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            view.addView(header);
+        }else view.addView(back);
         if (currentTrack == null) {
             view.addView(emptyCard("Pilih lagu dari Beranda, Cari, atau Pustaka."));
             return view;
@@ -4673,7 +4692,7 @@ public final class MainActivity extends ComponentActivity {
                 -1, -1, Gravity.CENTER);
         artParams.setMargins(dp(2), dp(2), dp(2), dp(2));
         artFrame.addView(art, artParams);
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraMotionEnabled()) {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraMotionEnabled() && veloraPlayerAmbient) {
             nowPlayingAura = new VeloraAuraView(this, accentColor);
             artFrame.addView(nowPlayingAura, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -4758,6 +4777,10 @@ public final class MainActivity extends ComponentActivity {
         nowDuration = text("--:--", 10, MUTED, false);
         timeRow.addView(nowTime, new LinearLayout.LayoutParams(0, -2, 1));
         nowDuration.setGravity(Gravity.RIGHT);
+        if(BuildConfig.VELORA_STANDALONE){
+            nowDuration.setContentDescription("Durasi atau waktu tersisa");nowDuration.setMinHeight(dp(32));
+            nowDuration.setOnClickListener(v->{veloraRemainingTime=!veloraRemainingTime;persistAppearance();updateNowPlayingProgress();});
+        }
         timeRow.addView(nowDuration);
         view.addView(timeRow);
         bindPlaybackSeekBar(nowSeek);
@@ -7158,7 +7181,7 @@ public final class MainActivity extends ComponentActivity {
                 nowSeek.setProgress(progress);
                 updatingSeek = false;
             }
-            String length = known ? formatDuration(duration) : "--:--";
+            String length = known ? (veloraRemainingTime?"−"+formatDuration(Math.max(0,duration-position)):formatDuration(duration)) : "--:--";
             String elapsed = formatDuration(position);
             if (!length.contentEquals(nowDuration.getText())) nowDuration.setText(length);
             if (!elapsed.contentEquals(nowTime.getText())) nowTime.setText(elapsed);
