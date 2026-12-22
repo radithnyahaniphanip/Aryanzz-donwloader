@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Verify the redesigned Velora navigation and native network dashboard."""
+import os, re, subprocess, time, xml.etree.ElementTree as ET
+from pathlib import Path
+APP=os.environ.get('VELORA_QA_PACKAGE','app.aryanzz.velora.preview.lirava')
+ACTIVITY=APP+'/app.aryanzz.music.MainActivity'
+OUTPUT=Path('velora-editorial-results');OUTPUT.mkdir(exist_ok=True)
+def adb(*args):
+    return subprocess.check_output(['adb',*args],timeout=35)
+def tree():
+    adb('shell','uiautomator','dump','/sdcard/velora-editorial.xml')
+    return ET.fromstring(adb('exec-out','cat','/sdcard/velora-editorial.xml'))
+def find(label,timeout=35):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        root=tree()
+        for n in root.iter('node'):
+            if label in (n.get('text'),n.get('content-desc')) or (n.get('content-desc') or '').startswith(label+'. '):
+                return n,root
+        time.sleep(.5)
+    raise AssertionError('Missing '+label)
+def tap(label):
+    node,_=find(label)
+    x,y,x2,y2=map(int,re.findall(r'\d+',node.get('bounds','')))
+    adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2))
+def find_scroll(label):
+    for _ in range(7):
+        try: return find(label,timeout=5)
+        except AssertionError: adb('shell','input','swipe','350','1100','350','500','350')
+    raise AssertionError('Could not scroll to '+label)
+def snap(name):
+    (OUTPUT/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+def absent(root,labels):
+    values={n.get('text') for n in root.iter('node')}
+    assert not values.intersection(labels), values.intersection(labels)
+adb('shell','am','force-stop',APP)
+adb('shell','am','start','-W','-n',ACTIVITY)
+tap('Beranda')
+_,r=find_scroll('Untuk kamu')
+absent(r,{'Tambah musik','＋ Tambah musik','URL stream','Katalog lagu'})
+snap('beranda')
+tap('Pustaka')
+_,r=find('KOLEKSI PRIBADI')
+absent(r,{'Tambah musik','＋ Tambah musik','Tambah URL','URL stream'})
+snap('pustaka')
+tap('Pengaturan')
+# Scroll through settings until network is visible.
+for _ in range(6):
+    try:
+        n,_=find('Wi-Fi & data',timeout=4)
+        break
+    except AssertionError:
+        adb('shell','input','swipe','340','1100','340','500','350')
+else: raise AssertionError('Network setting unreachable')
+tap('Wi-Fi & data')
+find_scroll('Pengukur kecepatan')
+snap('jaringan')
+find_scroll('Mulai uji jaringan')
+print('PASS editorial Home, compact Library and Wi-Fi/data dashboard reachable',flush=True)

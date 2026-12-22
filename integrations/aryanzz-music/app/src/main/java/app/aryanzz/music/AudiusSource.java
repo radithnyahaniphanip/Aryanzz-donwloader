@@ -130,7 +130,7 @@ public final class AudiusSource {
         if (user == null) return null;
         String artist = user.optString("name", "").trim();
         String title = item.optString("title", "").trim();
-        if (VeloraFullTrackPolicy.isClip(title)) return null;
+        if (VeloraFullTrackPolicy.isClip(title) || VeloraFullTrackPolicy.isUnreliableUpload(title,artist)) return null;
         String id = item.optString("id", "");
         String path = item.optString("permalink", "");
         long duration = item.optLong("duration", 0L);
@@ -186,7 +186,7 @@ public final class AudiusSource {
         if (user == null) return null;
         String artist = user.optString("name", "").trim();
         String title = item.optString("title", "").trim();
-        if (VeloraFullTrackPolicy.isClip(title)) return null;
+        if (VeloraFullTrackPolicy.isClip(title) || VeloraFullTrackPolicy.isUnreliableUpload(title,artist)) return null;
         String id = item.optString("id", "");
         String path = item.optString("permalink", "");
         long duration = item.optLong("duration", 0L);

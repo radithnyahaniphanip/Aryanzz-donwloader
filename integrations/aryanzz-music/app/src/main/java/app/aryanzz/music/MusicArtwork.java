@@ -33,6 +33,16 @@ public final class MusicArtwork {
         int accent = Color.HSVToColor(new float[]{(hue + 158f) % 360f, 0.48f, 1.0f});
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // Neutral album-art placeholder, deliberately not presented as an actual cover.
+            paint.setShader(new LinearGradient(0,0,384,384,Color.rgb(24,25,31),Color.rgb(45,43,55),Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,384,384,paint); paint.setShader(null);
+            paint.setColor(Color.argb(140,190,187,205)); paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(5); canvas.drawCircle(192,192,91,paint); paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(106);
+            canvas.drawText("♫",192,229,paint); canvas.restore(); return bitmap;
+        }
+
         paint.setShader(new LinearGradient(0, 0, 384, 384, first, second, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, 384, 384, paint);
         paint.setShader(null);
