@@ -649,12 +649,12 @@ if CASE == "funkwhale-page2":
         scans+=1
     raise AssertionError("Exact additional recording absent from automatic paging")
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
                                     or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · "))
-                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
+                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
                          "live result " + TITLE, timeout=75)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],
