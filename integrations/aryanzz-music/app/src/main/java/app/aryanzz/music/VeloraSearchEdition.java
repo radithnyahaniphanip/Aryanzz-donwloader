@@ -100,7 +100,7 @@ final class VeloraSearchEdition {
         if (query.kind == ORIGINAL) return query.core.equals(recording.core) ? 112 : -1;
         int qualified = qualifiedPlainScore(typed, recording.core, artist);
         if (qualified != Integer.MIN_VALUE) return qualified;
-        if (query.core.equals(recording.core)) return 110;
+        if (query.core.equals(recording.core) || query.core.equals(MusicSearchRelevance.normalizeEdition(title))) return 110;
         int general = MusicSearchRelevance.score(typed, title, artist);
         // Token bags alone can surface unrelated recordings when the user reverses title
         // and artist. Accept exact credits+title in either order before general phrase matching.
@@ -218,7 +218,8 @@ final class VeloraSearchEdition {
         Matcher tail = TRAILING_CREDIT.matcher(raw);
         if (tail.matches()) {
             String suffix = MusicSearchRelevance.normalizeEdition(tail.group(2) != null ? tail.group(2) : tail.group(3));
-            if (isOriginalCredit(suffix)) core = norm(tail.group(1));
+            if (suffix.matches("(?:feat|ft|featuring) .+") && !norm(tail.group(1)).isEmpty()) core = norm(tail.group(1));
+            else if (isOriginalCredit(suffix)) core = norm(tail.group(1));
             else if (isDjCredit(suffix) || suffix.startsWith("dj ") && !NEGATED.matcher(suffix).find()) {
                 core = norm(tail.group(1));
                 evidence += " " + suffix;
