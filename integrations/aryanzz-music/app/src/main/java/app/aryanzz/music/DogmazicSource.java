@@ -70,7 +70,8 @@ final class DogmazicSource {
             if(title.isEmpty()||artist.isEmpty()||duration<=0||VeloraFullTrackPolicy.isClip(title)
                     || VeloraFullTrackPolicy.isUnreliableUpload(title,artist)
                     || VeloraSearchEdition.score(intention,query,title,artist)<0
-                    ||!VeloraTitleDirectory.matchesKnownIntent(query,title,artist))continue;
+                    ||(!VeloraTitleDirectory.matchesKnownIntent(query,title,artist)
+                        &&!VeloraTitleDirectory.licensedAlternate(query,title,artist,license)))continue;
             out.add(new Candidate(id,title,artist,album,page,license,duration));
             seen.add(id);
             if(out.size()>=MAX_DETAILS)break;

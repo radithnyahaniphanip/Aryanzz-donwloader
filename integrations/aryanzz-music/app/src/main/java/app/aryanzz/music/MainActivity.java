@@ -2132,7 +2132,7 @@ public final class MainActivity extends ComponentActivity {
                 if (isDisplayableTrack(track)
                         && (!compactSearch || isVeloraAuthorizedSearchAudio(track)
                         && (serviceLink || VeloraSearchEdition.permitsDisplayTrack(edition, searchQuery, track))
-                        && (serviceLink || VeloraTitleDirectory.matchesKnownIntent(searchQuery,track.title,track.artist)))
+                        && (serviceLink || VeloraTitleDirectory.matchesKnownTrack(searchQuery,track)))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
                         && !track.license.isEmpty() && !AudiusSource.isPublicStream(track)) || VeloraIncompetech.match(track) != null)
@@ -6138,12 +6138,15 @@ public final class MainActivity extends ComponentActivity {
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
         final boolean remixVariants = MusicSearchRelevance.requestsRemix(query);
         final boolean allowFm = !"open".equals(searchScope);
-        final int expected = 8 + (allowFm ? 1 : 0) + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
+        final boolean alternateSearch=MusicCatalogRepository.canSearchAlternates(query);
+        final int expected = 8 + (allowFm ? 1 : 0) + (remixVariants ? 1 : 0) + (alternateSearch?1:0) + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
         final String firstRequestScope = searchScope;
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> loadVeloraAudiusPage(requestId, query, firstRequestScope, providerQuery, 1, null));
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
+        if (alternateSearch) submitVeloraPlayableSource(requestId,query,false,completed,expected,
+                ()->MusicCatalogRepository.searchLicensedAlternates(query));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -6339,7 +6342,7 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_STANDALONE && !verifyServiceLink) {
             tracks.removeIf(track -> track == null
                     || VeloraSearchEdition.scoreTrack(edition, query, track) < 0
-                    || !VeloraTitleDirectory.matchesKnownIntent(query,track.title,track.artist));
+                    || !VeloraTitleDirectory.matchesKnownTrack(query,track));
         } else if (!discoveryMode) {
             tracks.removeIf(track -> track == null || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }

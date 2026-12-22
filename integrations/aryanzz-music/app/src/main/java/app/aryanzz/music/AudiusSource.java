@@ -186,7 +186,6 @@ public final class AudiusSource {
                 || item.optBoolean("is_unlisted", item.optBoolean("isUnlisted", false))
                 || item.optBoolean("is_private", false)
                 || item.optBoolean("is_delete", false)
-                || item.optBoolean("is_cover", false)
                 || "podcast".equalsIgnoreCase(item.optString("genre", ""))) return null;
         JSONObject allowed = item.optJSONObject("stream_conditions");
         JSONArray restrictedKeys = item.optJSONArray("allowed_api_keys");
@@ -221,6 +220,8 @@ public final class AudiusSource {
         String licenseUrl = reviewedCreatorRecording
                 ? "https://creativecommons.org/licenses/by/4.0/"
                 : OpenverseMusicContract.reusableLicenseUrl(declaredLicense);
+        if(item.optBoolean("is_cover",false)&&(!user.optBoolean("is_verified",false)
+                ||!VeloraTitleDirectory.explicitCoverLabel(title)||licenseUrl.isEmpty()))return null;
         if (licenseUrl.isEmpty() || !id.matches("[A-Za-z0-9]{3,24}")
                 || !path.matches("/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+")
                 || artist.isEmpty() || title.isEmpty() || duration <= 0 || duration > 86400) return null;

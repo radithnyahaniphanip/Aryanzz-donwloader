@@ -312,6 +312,35 @@ public final class MusicCatalogRepository {
         return results;
     }
 
+    static boolean canSearchAlternates(String query){
+        String q=MusicSearchRelevance.normalize(query);
+        if(q.isEmpty()||query.length()>128||query.contains(" - ")||query.contains(" — ")
+                ||MusicSearchRelevance.requestsRemix(query)||MusicSearchRelevance.isEvidencePreset(query)
+                ||VeloraReleaseFeed.isLatestQuery(query)||q.matches(".*(?:^| )(?:asli|original|cover|akustik|acoustic)(?: |$).*"))return false;
+        int words=q.split(" ").length;
+        return words>=2&&words<=6;
+    }
+
+    /** Broaden plain-title search to explicitly credited alternate performances, without
+     * treating another uploader's copy as the original artist. */
+    static List<MusicTrack> searchLicensedAlternates(String query)throws Exception{
+        if(!canSearchAlternates(query))return new ArrayList<>();
+        List<MusicTrack> result=new ArrayList<>();
+        for(String suffix:new String[]{" cover"," acoustic"}){
+            if(Thread.currentThread().isInterrupted())break;
+            String q=URLEncoder.encode(query.trim()+suffix,StandardCharsets.UTF_8.name());
+            addUnique(result,AudiusSource.fetch("/tracks/search?query="+q+"&limit=12&sort_method=relevant"),24);
+        }
+        if(!Thread.currentThread().isInterrupted()){
+            try{addUnique(result,OpenverseSource.search(query.trim()+" cover",12),36);}
+            catch(Exception unavailable){Log.w(TAG,"Open alternate recording index unavailable",unavailable);}
+        }
+        VeloraSearchEdition.Search intention=VeloraSearchEdition.parse(query);
+        result.removeIf(t->VeloraSearchEdition.scoreTrack(intention,query,t)<0
+                ||!VeloraTitleDirectory.matchesKnownTrack(query,t));
+        return result;
+    }
+
     private static List<String> queryVariants(String query, int limit) {
         List<String> variants = new ArrayList<>();
         String clean = query == null ? "" : query.trim().replaceAll("\\s+", " ");
