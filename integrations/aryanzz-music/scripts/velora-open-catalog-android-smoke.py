@@ -106,6 +106,8 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "latest-release":
+    QUERY = "rilisan terbaru"
 elif CASE == "commercial-indo":
     QUERY = "Pop Indonesia"
     TITLE = "Gila"
@@ -276,7 +278,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -462,6 +464,28 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE == "latest-release":
+    first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"first real recent recording",timeout=85)
+    adb("logcat","-c")
+    tap(first)
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline:
+        log=adb("logcat","-d","-s","Auralys:I").decode(errors="replace")
+        found=re.search(r"Starting native track source=audius mediaId=(audius:[A-Za-z0-9]+).*?durationMs=(\\d+)",log)
+        if found:break
+        time.sleep(.4)
+    else:raise AssertionError("Latest recording did not enter native Audius player")
+    assert int(found.group(2))>=40000,"Provider returned an excerpt rather than a full recording"
+    check_playing(found.group(1))
+    adb("shell","input","keyevent","4")
+    tap(by("content-desc","Beranda")[0])
+    tile,_=find(lambda n:(n.get("text") or "").startswith("Rilisan baru") and n.get("clickable")=="true","Home latest-release entry")
+    tap(tile)
+    find(lambda n:"Rilisan 30 hari terakhir" in (n.get("text") or ""),"dated latest release shelf")
+    find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"playable release shelf row",timeout=90)
+    print("PASS latest release search and Home shelf through native playable public audio, without account",flush=True)
+    raise SystemExit(0)
 
 if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-openverse"):
     message = {

@@ -166,7 +166,7 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Signed APK native playback and update acceptance
-        timeout-minutes: 12
+        timeout-minutes: 16
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -184,6 +184,7 @@ jobs:
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=official-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=indonesia-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=commercial-indo VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=latest-release VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=dogmazic VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=elemusic VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=indexed-jamendo VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py

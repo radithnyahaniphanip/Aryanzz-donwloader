@@ -112,6 +112,8 @@ final class VeloraSearchEdition {
 
     static int scoreTrack(Search query,String typed,MusicTrack t) {
         if(t==null)return -1;
+        if(VeloraReleaseFeed.isLatestQuery(typed))
+            return VeloraReleaseFeed.recent(t,System.currentTimeMillis())?100:-1;
         int direct=score(query,typed,t.title,t.artist);
         if(direct>=0)return direct;
         if(!MusicSearchRelevance.isEvidencePreset(typed))return -1;
@@ -125,7 +127,7 @@ final class VeloraSearchEdition {
 
     static boolean permitsDisplayTrack(Search query,String typed,MusicTrack t) {
         if(t==null)return false;
-        if(MusicSearchRelevance.isEvidencePreset(typed))return scoreTrack(query,typed,t)>=0;
+        if(MusicSearchRelevance.isEvidencePreset(typed)||VeloraReleaseFeed.isLatestQuery(typed))return scoreTrack(query,typed,t)>=0;
         return permitsDisplay(query,typed,t.title,t.artist);
     }
 

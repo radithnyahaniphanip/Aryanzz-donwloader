@@ -232,7 +232,7 @@ public final class AudiusSource {
                 : licenseUrl.contains("/by-sa/") ? "CC BY-SA" : "CC BY";
         return new MusicTrack(id, title, artist, item.optString("album", ""),
                 artwork, "", "audius", site, duration * 1000L, false, "Audius", label, licenseUrl,
-                title + " · " + artist + " · " + site + " · " + licenseUrl,discoveryEvidence(item));
+                title + " · " + artist + " · " + site + " · " + licenseUrl,discoveryEvidence(item),VeloraReleaseFeed.releaseTime(item));
     }
 
     // Audius's Open Music License allows creator-authorized public streaming via its API.
@@ -270,7 +270,7 @@ public final class AudiusSource {
         String cover = chooseArtwork(art);
         return new MusicTrack(id,title,artist,item.optString("album",""),cover,"","audius",
                 site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",
-                title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL,discoveryEvidence(item));
+                title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL,discoveryEvidence(item),VeloraReleaseFeed.releaseTime(item));
     }
 
     static String discoveryEvidence(JSONObject item) {
