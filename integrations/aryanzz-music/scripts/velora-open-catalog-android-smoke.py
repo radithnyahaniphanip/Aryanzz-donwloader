@@ -106,6 +106,11 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "live-input":
+    QUERY = "Euphoryn Gila"
+    TITLE = "Gila"
+    ARTIST = "Euphoryn"
+    STREAM_ID = "audius:V5ZymOa"
 elif CASE == "latest-release":
     QUERY = "rilisan terbaru"
 elif CASE == "commercial-indo":
@@ -278,7 +283,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -440,7 +445,8 @@ else:
         print("PASS offline exact Cari has neither an audio row nor a reference", flush=True)
     else:
         type_query()
-    tap(by("content-desc", "Jalankan pencarian musik")[0])
+    if CASE != "live-input":
+        tap(by("content-desc", "Jalankan pencarian musik")[0])
 if MANUAL_LABEL:
     print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
 elif ORDINARY and not INLINE_FILTER:
@@ -464,6 +470,18 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE == "live-input":
+    result, current=find(lambda n:(n.get("content-desc") or "").startswith("Lagu: Gila") and "Artis: Euphoryn" in (n.get("content-desc") or ""), "automatic exact search while keyboard remains open",timeout=35)
+    assert any(n.get("class")=="android.widget.EditText" and n.get("text")==QUERY and n.get("focused")=="true" for n in current.iter("node")), "Live search detached the focused input"
+    adb("shell","input","keyevent","4")
+    by("content-desc","Jalankan pencarian musik")
+    result,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu: Gila") and "Artis: Euphoryn" in (n.get("content-desc") or ""), "exact live result remains visible")
+    adb("logcat","-c")
+    tap(result)
+    check_playing()
+    print("PASS automatic exact-title query preserved keyboard and played actual commercial audio",flush=True)
+    raise SystemExit(0)
 
 if CASE == "latest-release":
     first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"first real recent recording",timeout=85)
