@@ -22,6 +22,7 @@ final class VeloraDisplayMetadata {
     static boolean providerCover(String source,String id,String address) {
         if(address==null||id==null)return false;
         if("audius".equals(source))return AudiusSource.isSafeArtwork(address);
+        if(EleMusicSource.SOURCE.equals(source))return EleMusicSource.safeArtwork(address);
         return "openverse".equals(source)&&id.matches("[0-9a-f-]{36}")
                 && address.equals("https://api.openverse.org/v1/audio/"+id+"/thumb/");
     }

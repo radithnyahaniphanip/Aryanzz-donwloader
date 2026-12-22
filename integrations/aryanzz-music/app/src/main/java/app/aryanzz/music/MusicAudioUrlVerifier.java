@@ -85,7 +85,9 @@ public final class MusicAudioUrlVerifier {
             }
         }
 
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BATCH_TIMEOUT_MS);
+        boolean fmBatch=false;
+        for(int i=0;i<count;i++) if(candidates.get(i)!=null&&EleMusicSource.SOURCE.equals(candidates.get(i).source)){fmBatch=true;break;}
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(fmBatch?28000L:BATCH_TIMEOUT_MS);
         int completed = 0;
         while (completed < futures.size() && !Thread.currentThread().isInterrupted()) {
             long remaining = deadline - System.nanoTime();
@@ -130,16 +132,18 @@ public final class MusicAudioUrlVerifier {
         VeloraIncompetech pinned = VeloraIncompetech.match(track);
         if (VeloraIncompetech.SOURCE.equals(track.source) && pinned == null) return false;
         boolean dogmazic=DogmazicSource.SOURCE.equals(track.source);
+        boolean fm=EleMusicSource.SOURCE.equals(track.source);
         if(dogmazic && !DogmazicSource.safeTrack(track))return false;
+        if(fm && !EleMusicSource.safeTrack(track))return false;
         HttpURLConnection connection = null;
         try {
-            URL requested = new URL(address.trim());
+            URL requested = new URL(fm?EleMusicSource.resolve(address):address.trim());
             if (!"https".equalsIgnoreCase(requested.getProtocol())) return false;
             connection = (HttpURLConnection) requested.openConnection();
             connection.setRequestMethod("GET");
-            connection.setConnectTimeout(dogmazic?6000:CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(dogmazic?8000:READ_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(followRedirects && pinned == null && !dogmazic);
+            connection.setConnectTimeout(fm?8000:dogmazic?6000:CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(fm?12000:dogmazic?8000:READ_TIMEOUT_MS);
+            connection.setInstanceFollowRedirects(followRedirects && pinned == null && !dogmazic && !fm);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
             connection.setRequestProperty("Accept",

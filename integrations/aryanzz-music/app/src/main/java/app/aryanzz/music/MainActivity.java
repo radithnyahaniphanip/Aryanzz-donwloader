@@ -4536,6 +4536,20 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(currentTrack) : currentTrack.artist, 13, MUTED, false);
         artist.setGravity(Gravity.CENTER);
         if (!BuildConfig.VELORA_STANDALONE || !artist.getText().toString().isEmpty()) view.addView(artist);
+        if (EleMusicSource.SOURCE.equals(currentTrack.source)) {
+            String line=EleMusicSource.CREDIT+" · Info";
+            TextView credit = text(line,11,MUTED,false);
+            android.text.SpannableString linked=new android.text.SpannableString(line);
+            int site=line.indexOf("eleMusic.fm");
+            linked.setSpan(new android.text.style.URLSpan(EleMusicSource.BASE+"/"),site,site+"eleMusic.fm".length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            linked.setSpan(new android.text.style.URLSpan(EleMusicSource.NOTICES),line.length()-4,line.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            credit.setText(linked);
+            credit.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+            credit.setLinkTextColor(MUTED);
+            credit.setGravity(Gravity.CENTER);
+            credit.setPadding(dp(4),dp(5),dp(4),dp(5));
+            view.addView(credit);
+        }
 
         // Legacy playback decorations; Velora keeps artwork and controls still.
         if (!BuildConfig.VELORA_STANDALONE) {
@@ -5314,6 +5328,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean isTrackProviderArtwork(MusicTrack track,String address) {
         if (track == null || address == null || address.isEmpty()) return false;
         if ("audius".equals(track.source)) return AudiusSource.isSafeArtwork(address);
+        if (EleMusicSource.SOURCE.equals(track.source)) return EleMusicSource.safeArtwork(address);
         return "openverse".equals(track.source) && track.id.matches("[0-9a-f-]{36}")
                 && address.equals("https://api.openverse.org/v1/audio/"+track.id+"/thumb/");
     }
@@ -5327,6 +5342,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isVeloraAuthorizedSearchAudio(MusicTrack track) {
+        if (track != null && EleMusicSource.SOURCE.equals(track.source)) return BuildConfig.VELORA_STANDALONE && !"open".equals(searchScope) && EleMusicSource.safeTrack(track);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW && AudiusSource.isPublicStream(track)) {
             return !"open".equals(searchScope) && isNativePlayableTrack(track);
         }
@@ -5371,6 +5387,7 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return false;
         String source = track.source == null ? "" : track.source;
         if (DogmazicSource.SOURCE.equals(source)) return BuildConfig.VELORA_STANDALONE && DogmazicSource.safeTrack(track);
+        if (EleMusicSource.SOURCE.equals(source)) return BuildConfig.VELORA_STANDALONE && EleMusicSource.safeTrack(track);
         if (VeloraLiravaRadio.SOURCE.equals(source)) return BuildConfig.VELORA_LIRAVA_PREVIEW && VeloraLiravaRadio.matches(track);
         if (VeloraIncompetech.SOURCE.equals(source)) {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
@@ -5986,8 +6003,12 @@ public final class MainActivity extends ComponentActivity {
         final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
         final boolean remixVariants = MusicSearchRelevance.requestsRemix(query);
-        final int expected = 8 + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
+        final boolean allowFm = !"open".equals(searchScope);
+        final int expected = 8 + (allowFm ? 1 : 0) + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
+        final String firstRequestScope = searchScope;
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> loadVeloraAudiusPage(requestId, query, firstRequestScope, providerQuery, 1, null));
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
@@ -6014,8 +6035,8 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> DogmazicSource.search(query));
-        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
-                () -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, 1, null));
+        if (allowFm) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> EleMusicSource.search(query));
         if (remixVariants) submitVeloraPlayableSource(requestId, query, false, completed, expected,
                 () -> MusicCatalogRepository.searchRelatedRemixes(query));
         if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -10727,6 +10748,7 @@ public final class MainActivity extends ComponentActivity {
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
         if (DogmazicSource.SOURCE.equals(source)) return "Dogmazic";
+        if (EleMusicSource.SOURCE.equals(source)) return EleMusicSource.PROVIDER;
         if ("openverse".equals(source)) return "Openverse";
         if ("internet_archive".equals(source)) return "Internet Archive";
         if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";

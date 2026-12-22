@@ -131,6 +131,8 @@ public final class ProviderPlaybackRegistry {
         items.add(new ProviderInfo("dogmazic", "Dogmazic",
                 PlaybackMode.NATIVE_MEDIA3, Readiness.ACTIVE,
                 "Tautan audio publik dengan lisensi terbuka tiap trek; tanpa akun atau API key."));
+        items.add(new ProviderInfo("elemusic", EleMusicSource.PROVIDER, PlaybackMode.NATIVE_MEDIA3, Readiness.ACTIVE,
+                "Pemutaran FM original AI melalui API publik, dengan kredit dan pemberitahuan; tanpa unduhan permanen."));
         items.add(new ProviderInfo("wikimedia_commons", "Wikimedia Commons",
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,

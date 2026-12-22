@@ -199,6 +199,10 @@ public final class MusicPlaybackService extends MediaSessionService {
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
         ResolvingDataSource.Factory resolving = new ResolvingDataSource.Factory(upstream,
                 dataSpec -> {
+                    if (BuildConfig.VELORA_STANDALONE && !EleMusicSource.slugForStable(dataSpec.uri.toString()).isEmpty()) {
+                        String media=EleMusicSource.resolve(dataSpec.uri.toString());
+                        return dataSpec.buildUpon().setUri(android.net.Uri.parse(media)).build();
+                    }
                     String host = dataSpec.uri.getHost();
                     String path = dataSpec.uri.getPath();
                     if ("ccmixter.org".equalsIgnoreCase(host)
