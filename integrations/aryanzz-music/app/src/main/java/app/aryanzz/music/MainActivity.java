@@ -10250,13 +10250,15 @@ public final class MainActivity extends ComponentActivity {
     private void loadArtwork(ImageView target, MusicTrack track) {
         if (target == null || track == null) return;
         final String requestToken = track.key() + "|" + track.artworkUrl;
-        if (BuildConfig.VELORA_STANDALONE && isTrackProviderArtwork(track,track.artworkUrl)) {
-            Bitmap originalCover=artworkCache.get(track.artworkUrl);
-            if(originalCover!=null){target.setTag(requestToken);setArtworkBitmap(target,originalCover);return;}
-            String address = "audius".equals(track.source) && target.getLayoutParams() != null
-                    && target.getLayoutParams().width > 0 && target.getLayoutParams().width <= dp(140)
-                    ? track.artworkUrl.replace("/480x480.", "/150x150.") : track.artworkUrl;
-            loadArtwork(target,address,null,requestToken,track);
+        if (BuildConfig.VELORA_STANDALONE && !isVeloraDeviceTrack(track)) {
+            // Original title-inspired cover for every online recording; no remote cover dependency.
+            int width=target.getLayoutParams()==null?0:target.getLayoutParams().width;
+            int size=width>0&&width<=dp(144)?160:384;
+            String key="velora-original:"+track.key()+":"+size;
+            target.setTag(requestToken);
+            Bitmap original=artworkCache.get(key);
+            if(original==null){original=MusicArtwork.create(track,size);if(original!=null)artworkCache.put(key,original);}
+            if(original!=null)setArtworkBitmap(target,original);
             return;
         }
         final String generatedKey = "generated:" + track.key();
