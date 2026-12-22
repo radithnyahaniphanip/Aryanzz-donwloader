@@ -1283,13 +1283,24 @@ public final class MainActivity extends ComponentActivity {
                 for (MusicTrack t : group) if (isVeloraDeviceTrack(t) && canShowVeloraHomeTrack(t)
                         && isNativePlayableTrack(t)) all.putIfAbsent(t.key(),t);
             }
-            return new ArrayList<>(all.values());
+            return VeloraEditorialFeed.distinct(new ArrayList<>(all.values()));
         }
         for (List<MusicTrack> group : Arrays.asList(trending, showDjShelf ? djMixes : Collections.<MusicTrack>emptyList(), veloraHomeExtra)) {
             for (MusicTrack t : group) if (canShowVeloraHomeTrack(t) && isNativePlayableTrack(t))
                 all.putIfAbsent(t.key(), t);
         }
-        return new ArrayList<>(all.values());
+        List<MusicTrack> ordered=VeloraEditorialFeed.distinct(new ArrayList<>(all.values()));
+        // Prioritize named, individually checked music instead of generic collection uploads.
+        ordered.sort((a,b)->Integer.compare(veloraHomeQuality(b),veloraHomeQuality(a)));
+        return ordered;
+    }
+
+    private int veloraHomeQuality(MusicTrack track) {
+        int score=VeloraOpenRecording.isCuratedTrack(track)?8:0;
+        if(!veloraSearchArtist(track).isEmpty()) score+=2;
+        if(!track.artworkUrl.isEmpty()) score+=4;
+        if(!track.licenseUrl.isEmpty()) score+=2;
+        return score;
     }
 
     private LinearLayout buildVeloraEditorialHome() {
@@ -1329,8 +1340,8 @@ public final class MainActivity extends ComponentActivity {
         }
         if (veloraShowRecentShelf && !history.isEmpty()) {
             List<MusicTrack> recent = new ArrayList<>();
-            for (MusicTrack t : history) if (isNativePlayableTrack(t) && (VeloraNetworkTest.hasConnection(this) || isVeloraDeviceTrack(t)) && recent.size() < 6) recent.add(t);
-            if (!recent.isEmpty()) { addSection(view,"Lanjut dengarkan","",null); addTrackShelf(view,recent); }
+            for (MusicTrack t : history) if (isNativePlayableTrack(t) && !VeloraEditorialFeed.genericCollection(t.title) && (VeloraNetworkTest.hasConnection(this) || isVeloraDeviceTrack(t)) && recent.size() < 6) recent.add(t);
+            if (!recent.isEmpty()) { addSection(view,"Lanjut dengarkan","",null); addTrackShelf(view,VeloraEditorialFeed.distinct(recent)); }
         }
         if(showLikedShelf){List<MusicTrack> liked=new ArrayList<>();for(MusicTrack t:library)if(favorites.contains(t.key())&&isNativePlayableTrack(t)&&(VeloraNetworkTest.hasConnection(this)||isVeloraDeviceTrack(t))&&liked.size()<8)liked.add(t);
             if(!liked.isEmpty()){addSection(view,"Favorit","",null);addTrackShelf(view,liked);}}
@@ -1404,7 +1415,7 @@ public final class MainActivity extends ComponentActivity {
         if (!BuildConfig.VELORA_STANDALONE) return source;
         List<MusicTrack> allowed = new ArrayList<>();
         for (MusicTrack track : source) if (canShowVeloraHomeTrack(track)) allowed.add(track);
-        return allowed;
+        return VeloraEditorialFeed.distinct(allowed);
     }
 
     private void addVeloraMoodGrid(LinearLayout target) {
@@ -1504,7 +1515,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout target=column();
         LinearLayout feature=veloraSurface(target,Color.rgb(44,40,71),BG,24);
         veloraEyebrow(feature,"TANGGA LAGU");feature.addView(serifText("Temukan musik",27,TEXT,true));
-        TextView sub=text("Pilihan dari audio yang siap diputar",12,MUTED,false);feature.addView(sub);
+        
         String[][] opts={{"Populer","chart"},{"Pilihan","added"},{"Genre",""}};
         LinearLayout nav=row();
         for(String[] opt:opts){TextView chip=pill(opt[0],opt[1].equals(veloraDiscoveryPanel)?accentColor:PANEL_ALT,TEXT);
@@ -2037,7 +2048,9 @@ public final class MainActivity extends ComponentActivity {
             }
             if (BuildConfig.VELORA_LIRAVA_PREVIEW && !liravaCatalogueReferences.isEmpty() && !searchLoading
                     && !singleSource && !openCatalogOnly && !serviceLink && !"local".equals(searchScope)) {
-                message = "Lagu ditemukan di katalog, tetapi belum ada stream penuh yang cocok dan dapat diputar.";
+                message = BuildConfig.VELORA_STANDALONE
+                        ? (edition.needsDj() ? "Audio DJ penuh belum tersedia." : "Audio penuh belum tersedia.")
+                        : "Lagu ditemukan di katalog, tetapi belum ada stream penuh yang cocok dan dapat diputar.";
             }
             view.addView(emptyCard(offlineSearch ? "Offline · Tidak ada audio tersimpan yang cocok." : message));
         }
@@ -4623,7 +4636,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout meta=column();meta.setPadding(dp(12),0,0,0);TextView title=text(VeloraDisplayMetadata.title(selected.title),15,TEXT,true);title.setMaxLines(2);meta.addView(title);
         String artist=veloraSearchArtist(selected);if(!artist.isEmpty())meta.addView(text(artist,12,MUTED,false));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));panel.addView(header);
-        String[] labels={favorites.contains(selected.key())?"♥\nFavorit":"♡\nFavorit","+\nPlaylist","◷\nTimer","↗\nBagikan","♫\nAudio","ⓘ\nDetail"};
+        String[] labels={favorites.contains(selected.key())?"♥\nFavorit":"♡\nFavorit","+\nPlaylist","◷\nTimer","↗\nBagikan","♫\nAudio"};
         Runnable[] actions={()->{toggleFavorite(selected);showPage("now");},()->showAddToPlaylistDialog(selected),
                 this::showSleepTimerDialog,()->{Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");
                     share.putExtra(Intent.EXTRA_TEXT,VeloraDisplayMetadata.title(selected.title)+" — "+veloraSearchArtist(selected));startActivity(Intent.createChooser(share,"Bagikan lagu"));},
@@ -4631,10 +4644,10 @@ public final class MainActivity extends ComponentActivity {
                         .setItems(new String[]{"Equalizer","Kecepatan","Volume","Lewati keheningan"},(d,which)->{
                             if(which==0)showEqualizer();else if(which==1)showPlaybackSpeedDialog();
                             else if(which==2)showVolumeDialog();else showSkipSilenceDialog();
-                        }).show(),()->{if(!selected.license.isEmpty())showLicenseInfo(selected);else showTrackSourceInfo(selected);}};
+                        }).show()};
         for(int i=0;i<labels.length;i+=3){
             LinearLayout tiles=row();
-            for(int j=i;j<i+3;j++){
+            for(int j=i;j<Math.min(i+3,labels.length);j++){
                 int index=j;TextView item=pill(labels[j],PANEL_ALT,TEXT);item.setTextSize(13);item.setMaxLines(2);
                 item.setBackground(outlined(PANEL_ALT,LINE,19));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(73),1);lp.setMargins(dp(3),dp(8),dp(3),0);
                 tiles.addView(item,lp);item.setOnClickListener(v->{dialog.dismiss();actions[index].run();});installPressFeedback(item);
@@ -5405,6 +5418,17 @@ public final class MainActivity extends ComponentActivity {
         indonesiaChartsLoadComplete = false;
         djMixesLoadComplete = false;
         AtomicInteger completedTrendingSources = new AtomicInteger(0);
+        if(BuildConfig.VELORA_STANDALONE) {
+            io.execute(()->{
+                List<MusicTrack> seeds=new ArrayList<>();
+                for(VeloraOpenRecording recording:new VeloraOpenRecording[]{
+                        VeloraOpenRecording.HUJAN_KURNIA,VeloraOpenRecording.MY_INDONESIA,VeloraOpenRecording.NIGHT_DANCING}) {
+                    try { seeds.addAll(recording.load()); }
+                    catch(Exception unavailable) { Log.w(TAG,"Editorial recording unavailable.",unavailable); }
+                }
+                publishTrending(seeds,completedTrendingSources);
+            });
+        }
         AtomicInteger completedDjSources = new AtomicInteger(0);
 
         // The "Populer" shelf is strictly native-playable. Metadata-only Apple/YouTube
@@ -5548,7 +5572,7 @@ public final class MainActivity extends ComponentActivity {
                 if (!exists) trending.add(track);
                 trackIndex.put(track.key(), track);
             }
-            if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
+            if (completedSources.incrementAndGet() >= (BuildConfig.VELORA_STANDALONE ? 4 : 3)) trendingLoadComplete = true;
             if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
@@ -7060,13 +7084,13 @@ public final class MainActivity extends ComponentActivity {
         if (!track.attribution.isEmpty()) {
             details.append("\n\nAtribusi:\n").append(track.attribution);
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Lisensi & atribusi")
+        if(!track.licenseUrl.isEmpty() && !track.attribution.contains(track.licenseUrl)) details.append("\n").append(track.licenseUrl);
+        AlertDialog.Builder credit = new AlertDialog.Builder(this)
+                .setTitle(BuildConfig.VELORA_STANDALONE ? "Kredit lagu" : "Lisensi & atribusi")
                 .setMessage(details.toString())
-                .setPositiveButton("Tutup", null)
-                .setNegativeButton("Info sumber", (dialog, which) -> showTrackSourceInfo(track))
-                .setNeutralButton("Tutup", null)
-                .show();
+                .setPositiveButton("Tutup", null);
+        if(!BuildConfig.VELORA_STANDALONE) credit.setNegativeButton("Info sumber",(d,w)->showTrackSourceInfo(track));
+        credit.show();
     }
 
     private void showTrackSourceInfo(MusicTrack track) {
@@ -9769,7 +9793,10 @@ public final class MainActivity extends ComponentActivity {
         if (target == null || track == null) return;
         final String requestToken = track.key() + "|" + track.artworkUrl;
         if (BuildConfig.VELORA_STANDALONE && isTrackProviderArtwork(track,track.artworkUrl)) {
-            String address = "audius".equals(track.source) && target.getLayoutParams() != null && target.getLayoutParams().width <= dp(140)
+            Bitmap originalCover=artworkCache.get(track.artworkUrl);
+            if(originalCover!=null){target.setTag(requestToken);setArtworkBitmap(target,originalCover);return;}
+            String address = "audius".equals(track.source) && target.getLayoutParams() != null
+                    && target.getLayoutParams().width > 0 && target.getLayoutParams().width <= dp(140)
                     ? track.artworkUrl.replace("/480x480.", "/150x150.") : track.artworkUrl;
             loadArtwork(target,address,null,requestToken,track);
             return;
@@ -9875,7 +9902,10 @@ public final class MainActivity extends ComponentActivity {
         target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(78, 55, 42), Color.rgb(25, 22, 19), 16));
         if (fallback != null) setArtworkBitmap(target, fallback);
-        else target.setImageDrawable(null);
+        else if(BuildConfig.VELORA_STANDALONE) {
+            // Real covers may take time; show the recognizable app mark while loading.
+            target.setImageResource(R.drawable.ic_velora);
+        } else target.setImageDrawable(null);
         if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
 
         Bitmap cached = artworkCache.get(address);
@@ -9942,6 +9972,15 @@ public final class MainActivity extends ComponentActivity {
                                 && requestToken.equals(target.getTag())) {
                             setArtworkBitmap(target, result);
                         }
+                    });
+                } else if (cacheProvider && sourceTrack != null && "audius".equals(sourceTrack.source)
+                        && !address.equals(sourceTrack.artworkUrl)
+                        && isTrackProviderArtwork(sourceTrack,sourceTrack.artworkUrl) && !activityDestroyed) {
+                    // A small rendition is not guaranteed to exist. Retry the exact
+                    // full-size artwork from the same API record, never another song.
+                    main.post(() -> {
+                        if(!activityDestroyed && !isFinishing() && requestToken.equals(target.getTag()))
+                            loadArtwork(target,sourceTrack.artworkUrl,fallback,requestToken,sourceTrack);
                     });
                 } else if (sourceTrack != null && !sourceTrack.artworkUrl.isEmpty()
                         && address.equals(sourceTrack.artworkUrl) && !activityDestroyed) {

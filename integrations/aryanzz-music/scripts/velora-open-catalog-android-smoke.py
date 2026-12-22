@@ -573,6 +573,10 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
         find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
              "queue preserved after cancellation")
         tap(visible_control("Tutup"))
+        tap(visible_control("Kontrol pemutar lainnya"))
+        _,sheet=find(lambda n: "Favorit" in (n.get("text") or ""), "compact player menu")
+        assert not any((n.get("text") or "").strip().endswith("Detail") for n in sheet.iter("node")), "Redundant Detail tile leaked into player"
+        tap(visible_control("Tutup"))
         tap(visible_control("Kembali ke halaman sebelumnya"))
         by("content-desc","Cari")
         find(lambda n: (n.get("content-desc") or "").startswith("Lagu: "+TITLE),

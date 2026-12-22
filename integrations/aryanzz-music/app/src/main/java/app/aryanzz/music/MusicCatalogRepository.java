@@ -221,6 +221,7 @@ public final class MusicCatalogRepository {
             queries.add(clean);
             queries.add(core);
             queries.add(core + " remix");
+            if(BuildConfig.VELORA_STANDALONE) queries.add(core + " DJ");
         }
 
         Set<String> seen = new HashSet<>();
@@ -232,8 +233,11 @@ public final class MusicCatalogRepository {
                 List<MusicTrack> candidates = AudiusSource.fetch(
                         "/tracks/search?query=" + search + "&limit=24&sort_method=relevant");
                 for (MusicTrack candidate : candidates) {
-                    if (candidate == null || MusicSearchRelevance.score(clean, candidate.title, candidate.artist) < 0
-                            || !seen.add(candidate.key())) continue;
+                    if (candidate == null) continue;
+                    int score = BuildConfig.VELORA_STANDALONE
+                            ? VeloraSearchEdition.score(VeloraSearchEdition.parse(clean),clean,candidate.title,candidate.artist)
+                            : MusicSearchRelevance.score(clean,candidate.title,candidate.artist);
+                    if(score < 0 || !seen.add(candidate.key())) continue;
                     results.add(candidate);
                     if (results.size() >= 120) return results;
                 }
