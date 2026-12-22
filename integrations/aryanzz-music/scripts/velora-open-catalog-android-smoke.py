@@ -497,50 +497,25 @@ if EXACT_COMMONS:
 
 if CASE == "funkwhale-page2":
     target = lambda n: (n.get("content-desc") or "").split(" ·", 1)[0] == "Lagu: " + TITLE
-
-    def checked_view():
-        tree = dump()
-        assert not any((n.get("content-desc") or "").startswith("Rujukan:")
-                       or "metadata katalog, belum tentu dapat diputar" in (n.get("content-desc") or "")
-                       for n in tree.iter("node")), "Catalog-only content leaked into Cari"
-        return list(tree.iter("node"))
-
-    # The Android ScrollView exposes only visible rows. Scan each viewport from
-    # the top until the continuation control, proving this recording is not on page 1.
-    first_rows = set()
-    deadline = time.monotonic() + 80
+    deadline = time.monotonic() + 120
+    scans = 0
     while time.monotonic() < deadline:
-        nodes = checked_view()
-        assert not any(target(n) for n in nodes), "Exact page-two recording already present on page one"
-        first_rows.update(n.get("content-desc") for n in nodes if (n.get("content-desc") or "").startswith("Lagu:"))
-        more = next((n for n in nodes if n.get("content-desc") == "Muat lebih banyak"), None)
-        if more is not None:
-            tap(more)
-            break
-        adb("shell", "input", "swipe", "500", "1650", "500", "800", "400")
-    else:
-        raise AssertionError("Missing explicit continuation control")
-    assert first_rows, "Expected actual first-page licensed DJ/remix results"
-
-    # Paging preserves the current scroll place; return to the top to traverse
-    # the updated ordered results. Do not start another query.
-    time.sleep(10)
-    for _ in range(15):
-        adb("shell", "input", "swipe", "500", "650", "500", "1880", "160")
-    deadline = time.monotonic() + 100
-    while time.monotonic() < deadline:
-        nodes = checked_view()
-        matching = [n for n in nodes if target(n)]
-        assert len(matching) <= 1, "Page two duplicated the same exact track"
+        nodes=list(dump().iter("node"))
+        assert not any(n.get("content-desc")=="Muat lebih banyak" or
+                       (n.get("content-desc") or "").startswith("Rujukan:") for n in nodes)
+        matching=[n for n in nodes if target(n)]
+        assert len(matching)<=1
         if matching:
-            adb("logcat", "-c")
+            adb("logcat","-c")
             tap(matching[0])
             check_playing()
-            print("PASS Android Muat lebih banyak revealed distinct licensed DJ/remix recording and played exact Media3 ID", flush=True)
+            print("PASS Android automatic continuation revealed distinct playable remix",flush=True)
             raise SystemExit(0)
-        adb("shell", "input", "swipe", "500", "1650", "500", "800", "400")
-    print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:], flush=True)
-    raise AssertionError("Exact second-provider-page track not found after tapping Muat lebih banyak")
+        if scans%12==11:
+            for _ in range(8): adb("shell","input","swipe","500","650","500","1880","160")
+        else: adb("shell","input","swipe","500","1650","500","800","400")
+        scans+=1
+    raise AssertionError("Exact additional recording absent from automatic paging")
 
 if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.

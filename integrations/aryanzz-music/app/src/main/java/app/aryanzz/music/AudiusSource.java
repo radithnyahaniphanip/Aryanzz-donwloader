@@ -226,7 +226,7 @@ public final class AudiusSource {
                 || artist.isEmpty() || title.isEmpty() || duration <= 0 || duration > 86400) return null;
         String site = "https://audius.co" + path;
         JSONObject art = item.optJSONObject("artwork");
-        String artwork = art == null ? "" : art.optString("480x480", art.optString("_480x480", ""));
+        String artwork = chooseArtwork(art);
         String label = licenseUrl.contains("/publicdomain/zero/") ? "CC0"
                 : licenseUrl.contains("/publicdomain/mark/") ? "Public Domain Mark"
                 : licenseUrl.contains("/by-sa/") ? "CC BY-SA" : "CC BY";
@@ -267,11 +267,35 @@ public final class AudiusSource {
                 || !path.matches("/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+")) return null;
         String site = "https://audius.co" + path;
         JSONObject art = item.optJSONObject("artwork");
-        String cover = art == null ? "" : art.optString("480x480", art.optString("_480x480", ""));
-        if (!isSafeArtwork(cover)) cover = "";
+        String cover = chooseArtwork(art);
         return new MusicTrack(id,title,artist,item.optString("album",""),cover,"","audius",
                 site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",
                 title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL);
+    }
+
+    static String chooseArtwork(JSONObject artwork) {
+        if (artwork == null) return "";
+        String primary = artwork.optString("480x480", artwork.optString("_480x480", ""));
+        if (isSafeArtwork(primary)) return primary;
+        // Use only an official response's mirror, retaining the identical content CID.
+        try {
+            java.net.URI origin = new java.net.URI(primary);
+            if (!"https".equals(origin.getScheme()) || origin.getRawUserInfo() != null
+                    || origin.getPort() != -1 || origin.getRawQuery() != null
+                    || origin.getRawFragment() != null || origin.getPath() == null
+                    || !origin.getPath().matches("/content/[a-z0-9]{20,120}/480x480\\.(?:jpg|png|webp)")) return "";
+            JSONArray mirrors = artwork.optJSONArray("mirrors");
+            if (mirrors != null) for (int i=0;i<mirrors.length();i++) {
+                java.net.URI mirror = new java.net.URI(mirrors.optString(i));
+                if (!"https".equals(mirror.getScheme()) || mirror.getRawUserInfo() != null
+                        || mirror.getPort() != -1 || mirror.getRawQuery() != null
+                        || mirror.getRawFragment() != null || mirror.getHost() == null
+                        || !(mirror.getPath().isEmpty() || "/".equals(mirror.getPath()))) continue;
+                String candidate = "https://" + mirror.getHost() + origin.getPath();
+                if (isSafeArtwork(candidate)) return candidate;
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     // Artwork delivered by the official Audius API for the exact same recording.
@@ -280,7 +304,10 @@ public final class AudiusSource {
             java.net.URI uri = new java.net.URI(address);
             String host = uri.getHost();
             return "https".equalsIgnoreCase(uri.getScheme()) && host != null
-                    && host.matches("audius[-a-z0-9]*\\.figment\\.io")
+                    && (host.matches("audius[-a-z0-9]*\\.figment\\.io")
+                        || host.matches("val[0-9]{3}\\.open-audio-validator\\.com")
+                        || host.matches("audius-creator-[0-9]+\\.theblueprint\\.xyz")
+                        || host.equals("v.monophonic.digital") || host.equals("creatornode.audius.co"))
                     && uri.getPort() == -1 && uri.getRawUserInfo() == null
                     && uri.getRawQuery() == null && uri.getRawFragment() == null
                     && uri.getPath().matches("/content/[a-z0-9]{20,120}/(?:150x150|480x480|1000x1000)\\.(?:jpg|png|webp)");

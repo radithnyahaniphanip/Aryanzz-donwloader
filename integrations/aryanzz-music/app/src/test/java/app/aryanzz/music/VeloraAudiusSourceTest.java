@@ -68,6 +68,19 @@ public final class VeloraAudiusSourceTest {
         assertEquals(safe, AudiusSource.parsePublicStream(recording().put("artwork", new JSONObject().put("480x480", safe))).artworkUrl);
     }
 
+    @Test public void nativeArtworkHostsAndExactCidMirror() throws Exception {
+        String path="/content/baeaaaiqseacrjc65lblw3mjvc4wo6l6pft2cnqt25s4kqyrhzjsrhmeopyd4m/480x480.jpg";
+        assertTrue(AudiusSource.isSafeArtwork("https://val010.open-audio-validator.com"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://audius-creator-14.theblueprint.xyz"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://v.monophonic.digital"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://creatornode.audius.co"+path));
+        assertFalse(AudiusSource.isSafeArtwork("https://val010.open-audio-validator.com.evil.example"+path));
+        JSONObject art=new JSONObject().put("480x480","https://unlisted-node.example"+path)
+                .put("mirrors",new JSONArray().put("https://evil.example").put("https://audius-content-3.figment.io"));
+        assertEquals("https://audius-content-3.figment.io"+path,AudiusSource.chooseArtwork(art));
+        assertEquals("",AudiusSource.chooseArtwork(art.put("480x480","https://unlisted-node.example"+path+"?bad=1")));
+    }
+
     private static JSONObject reviewedCreatorRecording() throws Exception {
         return new JSONObject().put("id", "4gd4y").put("title", "Our Feet Will Have Wings")
                 .put("permalink", "/pamelayuen/our-feet-will-have-wings")
