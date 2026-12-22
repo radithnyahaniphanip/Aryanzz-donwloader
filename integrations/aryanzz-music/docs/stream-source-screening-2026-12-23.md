@@ -83,7 +83,7 @@ Screening date: 2026-12-22 UTC. This is a discovery list, not 100 playable provi
 | 78 | Indaba Music | Initial search only; no official keyless full on-demand app playback verified. | [Search lead](https://creativecommons.org/2008/03/04/indaba-music/) |
 | 79 | Audio.com | OAuth API only manages audio belonging to authenticated user. | [Search lead](https://audio.com/public-api) |
 | 80 | SoundFreely | Developer documentation requires key; credit conditions apply. | [Search lead](https://soundfreely.com/developers) |
-| 81 | EleMusic.fm | Official documented app playback without key; 118 rated originals, tested MP3 range 206; app must show credit/notices, no permanent downloads; adapter awaiting CI. | [Search lead](https://elemusic.fm/developers) |
+| 81 | EleMusic.fm | Official documented app playback without key; 118 rated originals, tested MP3 range 206; app must show credit/notices, no permanent downloads; exact native playback passed in Android; release awaits full regression QA. | [Search lead](https://elemusic.fm/developers) |
 | 82 | Bensound | Initial search only; no official keyless full on-demand app playback verified. | [Search lead](https://www.bensound.com/faq) |
 | 83 | Uppbeat | Initial search only; no official keyless full on-demand app playback verified. | [Search lead](https://uppbeat.io/api) |
 | 84 | NoCopyrightSounds | Initial search only; no official keyless full on-demand app playback verified. | [Search lead](https://ncs.io/usage-policy) |

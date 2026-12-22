@@ -90,12 +90,18 @@ _,r=find("Periksa pembaruan")
 absent(r,{"Unduh otomatis","Halaman rilis","Cadangkan data","Pulihkan data"})
 snap("pembaruan")
 tap("Periksa pembaruan")
-find("Versi ini sudah terbaru.",timeout=60)
+_,dialog=find("Versi ini sudah terbaru.",timeout=60)
 assert b"Verified direct release manifest version=" in adb("logcat","-d","-s","VeloraUpdate:I"), "Direct manifest channel was not used"
+# Dismiss the actual dialog and wait for its parent screen before pressing Back.
+# Two immediately consecutive back key events race Android's dialog transition.
+close=next((n for n in dialog.iter('node') if (n.get('text') or '').casefold()=='tutup' and n.get('clickable')=='true'), None)
+assert close is not None, "Latest-version dialog missing TUTUP button"
+x,y,x2,y2=map(int,re.findall(r'\d+',close.get('bounds','')))
+adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2))
+find("Periksa pembaruan")
 print("PASS manual direct manifest update check returns latest-version status without automatic download",flush=True)
 
 # DSP: real settings, a functional preset, two columns and no obsolete long explanatory text.
-adb("shell","input","keyevent","4")
 adb("shell","input","keyevent","4")
 find("Pengaturan Velora")
 find_scroll("Pemutaran")
