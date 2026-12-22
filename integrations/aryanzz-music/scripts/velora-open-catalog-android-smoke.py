@@ -39,7 +39,7 @@ elif CASE == "japin-sigam":
     STREAM_ID = "wikimedia_commons:commons-132304865"
 elif CASE == "link-dj-striden":
     QUERY = "https://commons.wikimedia.org/?curid=190911121"
-    TITLE = "DJ Striden - Level Three"
+    TITLE = "Level Three"
     ARTIST = "DJ Striden"
     LICENSE = "CC BY 4.0"
     STREAM_ID = "wikimedia_commons:commons-190911121"
@@ -94,7 +94,7 @@ elif CASE == "reviewed-audius":
     STREAM_ID = "audius:4gd4y"
 elif CASE == "official-audius":
     QUERY = "Arcadia 2020"
-    TITLE = "deadmau5 - Arcadia 2020"
+    TITLE = "Arcadia 2020"
     ARTIST = "deadmau5"
     STREAM_ID = "audius:2lkqG"
 elif CASE == "elemusic":
@@ -106,6 +106,8 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "empty-search":
+    QUERY = "zzqxmwpb velora zzqvlnomatch"
 elif CASE == "live-input":
     QUERY = "Euphoryn Gila"
     TITLE = "Gila"
@@ -303,7 +305,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -452,8 +454,8 @@ else:
             type_query()
             tap(by("content-desc", "Jalankan pencarian musik")[0])
             _, offline = find(lambda n: n.get("text") in (
-                "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
-                "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini."),
+                "Belum ada lagu yang bisa diputar. Sebagian sumber tidak merespons.",
+                "Belum ada lagu yang cocok dan bisa diputar di Velora."),
                 "honest offline Cari without playable rows", timeout=80)
             assert not any((n.get("content-desc") or "").startswith(("Lagu:", "Rujukan:"))
                            for n in offline.iter("node"))
@@ -490,6 +492,22 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE == "empty-search":
+    started=time.monotonic()
+    # Search may settle instantly on a fast connection, otherwise the actual
+    # determinate indicator must disappear no later than the bounded deadline.
+    _,empty=find(lambda n:(n.get("text") or "").startswith(("Belum ada lagu","Belum menemukan audio")),"bounded no-result state",timeout=27)
+    assert time.monotonic()-started<=28
+    def loading(tree):
+        return any(n.get("content-desc") in ("Progres pencarian","Memuat hasil tambahan","Batalkan pencarian") for n in tree.iter("node"))
+    assert not loading(empty), "Search spinner/progress still present after empty result"
+    assert not any((n.get("content-desc") or "").startswith("Lagu:") for n in empty.iter("node"))
+    tap(by("content-desc","Jalankan pencarian musik")[0])
+    time.sleep(2)
+    assert not loading(dump()),"Same already-settled query restarted automatically"
+    print("PASS bounded no-match search and same-query submit without looping",flush=True)
+    raise SystemExit(0)
 
 if CASE == "live-input":
     result, current=find(lambda n:(n.get("content-desc") or "").startswith("Lagu: Gila") and "Artis: Euphoryn" in (n.get("content-desc") or ""), "automatic exact search while keyboard remains open",timeout=35)

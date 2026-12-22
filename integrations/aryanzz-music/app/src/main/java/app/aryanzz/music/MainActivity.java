@@ -167,7 +167,7 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     private final ExecutorService musicUpdateIo = Executors.newSingleThreadExecutor();
     // Interactive searches must not wait behind the startup/trending catalogue queue.
-    private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
+    private final java.util.concurrent.ThreadPoolExecutor searchIo = (java.util.concurrent.ThreadPoolExecutor) Executors.newFixedThreadPool(10);
     private final ExecutorService liravaResolveIo = Executors.newSingleThreadExecutor();
     private Future<?> liravaResolveTask;
     private AlertDialog liravaResolveDialog;
@@ -243,6 +243,8 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout activeVeloraSearchResultHost;
     private Runnable veloraSearchDebounce;
     private static final long VELORA_SEARCH_DEADLINE_MS=25_000L;
+    private static final long VELORA_TITLE_SEARCH_DEADLINE_MS=20_000L;
+    private int veloraSearchCompleted,veloraSearchExpected;
     private boolean veloraSearchRenderDeferred;
     private boolean saveSearchHistory = true;
     private String openverseSourceFilter = "";
@@ -1075,7 +1077,7 @@ public final class MainActivity extends ComponentActivity {
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
-        searchTasks.clear();
+        searchTasks.clear();searchIo.purge();
     }
 
     private void showLiravaRadio() {
@@ -2006,7 +2008,8 @@ public final class MainActivity extends ComponentActivity {
                 query.clearFocus();
             }
             if(veloraSearchDebounce!=null){main.removeCallbacks(veloraSearchDebounce);veloraSearchDebounce=null;}
-            if(BuildConfig.VELORA_STANDALONE && searchLoading && entered.equals(searchQuery))return;
+            if(BuildConfig.VELORA_STANDALONE && entered.equals(searchQuery)
+                    && (searchLoading || activeVeloraSearchResultHost!=null&&activeVeloraSearchResultHost.getVisibility()==View.VISIBLE))return;
             searchQuery=entered;
             if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
             else {
@@ -2085,10 +2088,15 @@ public final class MainActivity extends ComponentActivity {
             staged.removeViewAt(0);
             Object key=next.getTag();
             View existing=position<host.getChildCount()?host.getChildAt(position):null;
-            if(key instanceof String && ((String)key).startsWith("velora-track:")
-                    &&existing!=null&&key.equals(existing.getTag())){
-                // Never replace the already-rendered recording under a tap.
-                position++;continue;
+            if(key instanceof String && existing!=null&&key.equals(existing.getTag())){
+                if(((String)key).startsWith("velora-track:")){
+                    // Never replace the already-rendered recording under a tap.
+                    position++;continue;
+                }
+                if(((String)key).startsWith("velora-progress:")){
+                    // Keep the progress element attached; update real completed checks rather than restart an animation.
+                    updateVeloraSearchMeter(existing);position++;continue;
+                }
             }
             ViewGroup.LayoutParams params=next.getLayoutParams();
             if(existing!=null)host.removeViewAt(position);
@@ -2222,11 +2230,7 @@ public final class MainActivity extends ComponentActivity {
             }
         }
         if (compactSearch && searchLoading && !displayResults.isEmpty()) {
-            android.widget.ProgressBar more = new android.widget.ProgressBar(this);
-            more.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
-            more.setContentDescription("Memuat hasil tambahan");
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(28),dp(28));
-            size.gravity=Gravity.CENTER_HORIZONTAL;size.topMargin=dp(12);view.addView(more,size);
+            addVeloraSearchMeter(view,searchGeneration,true);
         }
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
@@ -2375,30 +2379,45 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void addVeloraSearchProgress(LinearLayout target, EditText query, int requestId) {
-        LinearLayout progressRow = row();
-        progressRow.setGravity(Gravity.CENTER_VERTICAL);
-        progressRow.setPadding(dp(10), dp(5), dp(10), dp(5));
-        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this, null,
-                android.R.attr.progressBarStyleSmall);
-        spinner.setIndeterminate(true);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
-        spinner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        progressRow.addView(spinner, new LinearLayout.LayoutParams(dp(22), dp(22)));
-        TextView label = text("Mencari lagu…", 13, MUTED, false);
-        label.setPadding(dp(10), 0, 0, 0);
-        label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        progressRow.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+    private void addVeloraSearchProgress(LinearLayout target,EditText query,int requestId) {
+        addVeloraSearchMeter(target,requestId,false);
+    }
+
+    private void addVeloraSearchMeter(LinearLayout target,int generation,boolean additional){
+        LinearLayout box=column();box.setTag("velora-progress:"+generation+":"+additional);
+        box.setPadding(dp(12),dp(10),dp(12),dp(10));
+        box.setBackground(outlined(PANEL_ALT,LINE,16));
+        LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label=text(additional?"Memeriksa hasil lain":"Mencari lagu",13,TEXT,false);
+        label.setTag("velora-progress-label");label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         TextView stop=text("Batal",12,accentColor,true);stop.setGravity(Gravity.CENTER);
-        stop.setContentDescription("Batalkan pencarian");stop.setMinHeight(dp(40));stop.setPadding(dp(9),0,dp(9),0);
+        stop.setPadding(dp(10),0,dp(10),0);stop.setMinHeight(dp(40));
+        stop.setContentDescription("Batalkan pencarian");
         stop.setOnClickListener(v->{
-            if(requestId!=searchGeneration||!searchLoading)return;
+            if(generation!=searchGeneration||!searchLoading)return;
             cancelSearchTasks();searchLoading=false;veloraSourceFailed=false;
             veloraCatalogContinuation.clear();refreshCurrentPagePreservingScroll();
         });
-        progressRow.addView(stop,new LinearLayout.LayoutParams(-2,dp(42)));
-        target.addView(progressRow, new LinearLayout.LayoutParams(-1, dp(44)));
+        line.addView(stop,new LinearLayout.LayoutParams(-2,dp(40)));box.addView(line);
+        android.widget.ProgressBar meter=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        meter.setTag("velora-progress-meter");meter.setIndeterminate(false);
+        meter.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        meter.setContentDescription(additional?"Memuat hasil tambahan":"Progres pencarian");
+        box.addView(meter,new LinearLayout.LayoutParams(-1,dp(5)));
+        updateVeloraSearchMeter(box);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);target.addView(box,lp);
+    }
 
+    private void updateVeloraSearchMeter(View box){
+        android.widget.ProgressBar meter=box.findViewWithTag("velora-progress-meter");
+        TextView label=box.findViewWithTag("velora-progress-label");
+        if(meter==null||label==null)return;
+        int total=Math.max(1,veloraSearchExpected),done=Math.max(0,Math.min(total,veloraSearchCompleted));
+        meter.setMax(total);meter.setProgress(done);
+        String base=searchResults.isEmpty()?"Mencari lagu":"Memeriksa hasil lain";
+        String status=veloraSearchExpected<=0?base:base+" ("+done+"/"+total+")";
+        if(!status.contentEquals(label.getText()))label.setText(status);
     }
 
     private void addSearchScope(LinearLayout target) {
@@ -6054,6 +6073,7 @@ public final class MainActivity extends ComponentActivity {
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
+        veloraSearchCompleted=0;veloraSearchExpected=0;
         if (BuildConfig.VELORA_STANDALONE) {
             veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
         }
@@ -6363,6 +6383,7 @@ public final class MainActivity extends ComponentActivity {
         if (loaders.isEmpty()) return;
         final int[] completed = {0};
         searchLoading = true;
+        veloraSearchCompleted=0;veloraSearchExpected=0;
         veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
         scheduleVeloraSearchDeadline(requestId);
         refreshCurrentPagePreservingScroll();
@@ -6372,6 +6393,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void submitVeloraPlayableSource(int requestId, String query, boolean discoveryMode, int[] completed,
                                             int expected, Callable<List<MusicTrack>> fetch) {
+        if(requestId==searchGeneration)veloraSearchExpected=Math.max(veloraSearchExpected,expected);
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean failed = false;
@@ -6409,10 +6431,10 @@ public final class MainActivity extends ComponentActivity {
             searchGeneration++;searchLoading=false;veloraSourceFailed=true;
             veloraCatalogContinuation.clear();
             for(Future<?> task:searchTasks)if(task!=null)task.cancel(true);
-            searchTasks.clear();
+            searchTasks.clear();searchIo.purge();
             if("search".equals(page)&&!shouldDeferVeloraSearchRender())refreshCurrentPagePreservingScroll();
             else if("search".equals(page))veloraSearchRenderDeferred=true;
-        },VELORA_SEARCH_DEADLINE_MS);
+        }, searchDiscoveryMode||VeloraServiceLink.looksLikeLink(searchQuery)?VELORA_SEARCH_DEADLINE_MS:VELORA_TITLE_SEARCH_DEADLINE_MS);
     }
 
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
@@ -6511,6 +6533,7 @@ public final class MainActivity extends ComponentActivity {
                 return Integer.compare(playbackPriority(left), playbackPriority(right));
             });
             completedSources[0]++;
+            if(BuildConfig.VELORA_STANDALONE){veloraSearchExpected=expectedSources;veloraSearchCompleted=completedSources[0];}
             if (completedSources[0] >= expectedSources) {
                 searchLoading = false;
                 searchTasks.clear();
