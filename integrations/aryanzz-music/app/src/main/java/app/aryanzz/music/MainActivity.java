@@ -2065,8 +2065,42 @@ public final class MainActivity extends ComponentActivity {
         if(!searchQuery.equals(input.getText().toString().trim())){veloraSearchRenderDeferred=true;return;}
         if(veloraSearchTouchActive){veloraSearchRenderDeferred=true;return;}
         veloraSearchRenderDeferred=false;
-        host.removeAllViews();host.setVisibility(View.VISIBLE);
-        renderVeloraSearchResultRegion(host,input,true);
+        LinearLayout staged=column();
+        renderVeloraSearchResultRegion(staged,input,true);
+        reconcileVeloraSearchRows(host,staged);
+        host.setVisibility(View.VISIBLE);
+    }
+
+    /** Preserve the exact row view a user is about to tap while later sources append. */
+    private void reconcileVeloraSearchRows(LinearLayout host,LinearLayout staged){
+        int position=0;
+        while(staged.getChildCount()>0){
+            View next=staged.getChildAt(0);
+            staged.removeViewAt(0);
+            Object key=next.getTag();
+            View existing=position<host.getChildCount()?host.getChildAt(position):null;
+            if(key instanceof String && ((String)key).startsWith("velora-track:")
+                    &&existing!=null&&key.equals(existing.getTag())){
+                // Never replace the already-rendered recording under a tap.
+                position++;continue;
+            }
+            ViewGroup.LayoutParams params=next.getLayoutParams();
+            if(existing!=null)host.removeViewAt(position);
+            host.addView(next,position,params);position++;
+        }
+        while(host.getChildCount()>position)host.removeViewAt(position);
+    }
+
+    private List<MusicTrack> currentVeloraSearchQueue(MusicTrack selected){
+        if(isVeloraDeviceTrack(selected))return filterLocal(searchQuery);
+        List<MusicTrack> current=new ArrayList<>();
+        VeloraSearchEdition.Search query=VeloraSearchEdition.parse(searchQuery);
+        for(MusicTrack track:searchResults){
+            if(isDisplayableTrack(track)&&isVeloraAuthorizedSearchAudio(track)
+                    &&VeloraSearchEdition.permitsDisplayTrack(query,searchQuery,track)
+                    &&VeloraTitleDirectory.matchesKnownTrack(searchQuery,track))current.add(track);
+        }
+        return current.isEmpty()?Collections.singletonList(selected):current;
     }
 
     private void renderVeloraSearchResultRegion(LinearLayout view,EditText query,boolean compactSearch){
@@ -2184,6 +2218,7 @@ public final class MainActivity extends ComponentActivity {
         if (compactSearch && searchLoading && !displayResults.isEmpty()) {
             android.widget.ProgressBar more = new android.widget.ProgressBar(this);
             more.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            more.setContentDescription("Memuat hasil tambahan");
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(28),dp(28));
             size.gravity=Gravity.CENTER_HORIZONTAL;size.topMargin=dp(12);view.addView(more,size);
         }
@@ -5390,7 +5425,10 @@ public final class MainActivity extends ComponentActivity {
             more.setGravity(Gravity.CENTER);
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
-            item.setOnClickListener(v -> handleTrackTap(track, queue));
+            if(compactResult){
+                item.setTag("velora-track:"+track.key());
+                item.setOnClickListener(v->handleTrackTap(track,currentVeloraSearchQueue(track)));
+            }else item.setOnClickListener(v -> handleTrackTap(track, queue));
             item.setContentDescription("Lagu: " + (BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(track.title) : track.title)
                     + (creditedArtist.isEmpty() ? "" : " · Artis: " + creditedArtist)
                     + (isDiscoveryMetadataTrack(track)

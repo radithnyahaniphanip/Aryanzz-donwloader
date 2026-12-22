@@ -485,15 +485,37 @@ if CASE == "live-input":
 
 if CASE == "latest-release":
     first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"first real recent recording",timeout=85)
+    # Wait for the bounded multi-source batch to settle. Previously-rendered
+    # rows must remain attached; tapping a moving or occluded row proves nothing.
+    deadline=time.monotonic()+32
+    while time.monotonic()<deadline:
+        stage=dump()
+        if not any((n.get("content-desc") or "")=="Memuat hasil tambahan" for n in stage.iter("node")):break
+        time.sleep(.4)
+    else:raise AssertionError("Latest search did not settle within its deadline")
+    first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:") and n.get("clickable")=="true","stable first recent recording")
+    selected=first.get("content-desc")
     adb("logcat","-c")
     tap(first)
-    deadline=time.monotonic()+15
-    while time.monotonic()<deadline:
-        log=adb("logcat","-d","-s","Auralys:I").decode(errors="replace")
-        found=re.search(r"Starting native track source=audius mediaId=(audius:[A-Za-z0-9]+).*?durationMs=(\\d+)",log)
+    found=None
+    for attempt in range(2):
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline:
+            log=adb("logcat","-d","-s","Auralys:I").decode(errors="replace")
+            found=re.search(r"Starting native track source=audius mediaId=(audius:[A-Za-z0-9]+).*?durationMs=(\d+)",log)
+            if found:break
+            time.sleep(.4)
         if found:break
-        time.sleep(.4)
-    else:raise AssertionError("Latest recording did not enter native Audius player")
+        if attempt==0:
+            # Retry only if still on the search screen with this same recording.
+            current=dump()
+            same=next((n for n in current.iter("node") if n.get("content-desc")==selected and n.get("clickable")=="true"),None)
+            if same is None:break
+            tap(same)
+    if not found:
+        print(adb("logcat","-d","-s","Auralys:V","ARYANZZMusic:V").decode(errors="replace")[-12000:],flush=True)
+        print(ET.tostring(dump(),encoding="unicode")[-6000:],flush=True)
+        raise AssertionError("Latest recording did not enter native Audius player")
     assert int(found.group(2))>=40000,"Provider returned an excerpt rather than a full recording"
     check_playing(found.group(1))
     adb("shell","input","keyevent","4")

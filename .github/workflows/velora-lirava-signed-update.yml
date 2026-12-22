@@ -166,7 +166,7 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Signed APK native playback and update acceptance
-        timeout-minutes: 18
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
