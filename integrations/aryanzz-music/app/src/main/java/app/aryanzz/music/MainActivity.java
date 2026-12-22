@@ -295,6 +295,7 @@ public final class MainActivity extends ComponentActivity {
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
+    private VeloraAuraView nowPlayingAura;
     private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
     private final List<ObjectAnimator> miniVisualizerAnimations = new ArrayList<>();
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
@@ -918,6 +919,7 @@ public final class MainActivity extends ComponentActivity {
         ambientAnimations.clear();
         cancelAnimationsRecursively(pageHost);
         nowPlayingArtwork = null;
+        nowPlayingAura = null;
         visualizerAnimations.clear();
         activeVeloraSearchInput = null;
         veloraSearchRenderDeferred = false;
@@ -3741,7 +3743,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showVeloraMotionSettingsDialog() {
         new AlertDialog.Builder(this).setTitle("Gerakan antarmuka")
-                .setMessage("Animasi layar dan pemutar mengikuti pengaturan Android dan berhenti saat Hemat Baterai.")
+                .setMessage("Efek layar penuh: transisi kedalaman, cahaya bergerak dan partikel dekoratif pemutar. Efek mengikuti pengaturan Android dan berhenti saat Hemat Baterai.")
                 .setPositiveButton(veloraInterfaceMotion ? "Matikan gerakan" : "Aktifkan gerakan", (dialog, which) -> {
                     veloraInterfaceMotion = !veloraInterfaceMotion;
                     persistAppearance();
@@ -3972,6 +3974,10 @@ public final class MainActivity extends ComponentActivity {
                 -1, -1, Gravity.CENTER);
         artParams.setMargins(dp(2), dp(2), dp(2), dp(2));
         artFrame.addView(art, artParams);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraMotionEnabled()) {
+            nowPlayingAura = new VeloraAuraView(this, accentColor);
+            artFrame.addView(nowPlayingAura, new FrameLayout.LayoutParams(-1, -1));
+        }
         LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkHeight));
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
@@ -6143,6 +6149,9 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
+        if (nowPlayingAura != null) {
+            nowPlayingAura.setRunning(playing && "now".equals(page) && veloraMotionEnabled());
+        }
         syncAnimatorList(miniVisualizerAnimations, showMiniWave);
         syncAnimatorList(visualizerAnimations, showFullVisualizer);
     }
@@ -6155,6 +6164,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void stopPlaybackAnimations() {
+        if (nowPlayingAura != null) nowPlayingAura.setRunning(false);
         syncAnimatorList(visualizerAnimations, false);
         syncAnimatorList(miniVisualizerAnimations, false);
     }
@@ -9713,14 +9723,16 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.DEBUG) Log.d("VeloraMotion", "route=" + route + " motion=" + animate);
         if (!animate) return;
 
-        // One finite animator per transition, with at most four staged children.
+        // One finite animator per transition; the full-motion edition uses layered stagger.
         // Do not replay on title results, covers, or playhead refreshes in the same route.
         boolean player = "now".equals(route);
         boolean horizontal = "search".equals(route);
-        final List<View> entries = new ArrayList<>(4);
+        final boolean full = BuildConfig.VELORA_LIRAVA_PREVIEW;
+        final int count = full ? 8 : 4;
+        final List<View> entries = new ArrayList<>(count);
         if (target instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) target;
-            for (int i = 0; i < group.getChildCount() && entries.size() < 4; i++) {
+            for (int i = 0; i < group.getChildCount() && entries.size() < count; i++) {
                 View child = group.getChildAt(i);
                 if (child.getVisibility() != View.VISIBLE) continue;
                 // The Search editor remains stationary as the content beneath enters.
@@ -9737,19 +9749,21 @@ public final class MainActivity extends ComponentActivity {
                 item.setAlpha(1f);
                 item.setTranslationX(0f);
                 item.setTranslationY(0f);
+                item.setScaleX(1f); item.setScaleY(1f); item.setRotation(0f);
             }
         };
         target.setAlpha(0.94f);
         if (!horizontal) target.setTranslationY(lead);
         for (View item : entries) {
             item.setAlpha(0.80f);
+            if (full) { item.setScaleX(0.94f); item.setScaleY(0.94f); if (player) item.setRotation(1.4f); }
             if (horizontal) item.setTranslationX(lag);
             else item.setTranslationY(lag);
         }
 
         android.animation.ValueAnimator motion = android.animation.ValueAnimator.ofFloat(0f, 1f);
         veloraPageMotion = motion;
-        motion.setDuration(player ? 300L : 270L);
+        motion.setDuration(full ? (player ? 620L : horizontal ? 420L : 500L) : (player ? 300L : 270L));
         motion.setInterpolator(new LinearInterpolator());
         DecelerateInterpolator easing = new DecelerateInterpolator(1.35f);
         motion.addUpdateListener(value -> {
@@ -9758,10 +9772,15 @@ public final class MainActivity extends ComponentActivity {
             target.setAlpha(0.94f + 0.06f * progress);
             if (!horizontal) target.setTranslationY(lead * (1f - progress));
             for (int i = 0; i < entries.size(); i++) {
-                float phase = Math.max(0f, Math.min(1f, (fraction - i * 0.10f) / 0.66f));
+                float phase = Math.max(0f, Math.min(1f, (fraction - i * (full ? 0.045f : 0.10f)) / 0.66f));
                 float step = easing.getInterpolation(phase);
                 View item = entries.get(i);
                 item.setAlpha(0.80f + 0.20f * step);
+                if (full) {
+                    float scale=0.94f+0.06f*step;
+                    item.setScaleX(scale); item.setScaleY(scale);
+                    if (player) item.setRotation(1.4f*(1f-step));
+                }
                 if (horizontal) item.setTranslationX(lag * (1f - step));
                 else item.setTranslationY(lag * (1f - step));
             }
@@ -9773,6 +9792,50 @@ public final class MainActivity extends ComponentActivity {
             }
         });
         motion.start();
+    }
+
+    /** Decorative cinematic artwork border: no claim to measure or represent audio amplitude. */
+    private static final class VeloraAuraView extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF frame = new android.graphics.RectF();
+        private final int accent;
+        private android.graphics.SweepGradient ring;
+        private final android.graphics.Matrix matrix = new android.graphics.Matrix();
+        private boolean running;
+        VeloraAuraView(Context c, int accent) {
+            super(c);
+            this.accent=accent;
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setClickable(false);setFocusable(false);
+        }
+        void setRunning(boolean value) { if(running!=value){running=value;invalidate();} }
+        @Override protected void onSizeChanged(int w,int h,int ow,int oh) {
+            float inset = getResources().getDisplayMetrics().density*4f;
+            frame.set(inset,inset,w-inset,h-inset);
+            if(w>0&&h>0)ring=new android.graphics.SweepGradient(w/2f,h/2f,
+                new int[]{0xffad46ff,accent,0xfff0ac65,0xff655aff,0xffad46ff},null);
+        }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            super.onDraw(c);
+            if(!running||ring==null||getWidth()==0||getHeight()==0)return;
+            float phase=(android.os.SystemClock.uptimeMillis()%9000L)/9000f;
+            float d=getResources().getDisplayMetrics().density;
+            matrix.setRotate(phase*360f,getWidth()/2f,getHeight()/2f);ring.setLocalMatrix(matrix);
+            paint.setShader(ring);paint.setStyle(android.graphics.Paint.Style.STROKE);
+            // Nested glows create a luminous edge without obscuring artwork or controls.
+            for(int j=3;j>=1;j--){paint.setStrokeWidth(d*j*2f);paint.setAlpha(j==1?230:24*(4-j));c.drawRoundRect(frame,d*25f,d*25f,paint);}
+            paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);
+            float w=getWidth(),h=getHeight();
+            for(int j=0;j<38;j++){
+                float t=(phase+(j*0.6180339f))%1f;
+                float x=(j%2==0)?d*(3+10*(float)Math.sin(j+phase*6.283f)):w-d*(3+10*(float)Math.sin(j+phase*6.283f));
+                float y=d*5f+t*(h-d*10f);
+                paint.setColor(j%3==0?0xffffe6be:accent);paint.setAlpha((int)(45+120*Math.sin(Math.PI*t)));
+                c.drawCircle(x,y,d*(1f+(j%4)*0.38f),paint);
+            }
+            if(running&&isAttachedToWindow()&&getWindowVisibility()==View.VISIBLE)postInvalidateOnAnimation();
+        }
+        @Override protected void onDetachedFromWindow(){running=false;super.onDetachedFromWindow();}
     }
 
     private void animateShellEntrance(View target, long delayMs) {
@@ -9983,6 +10046,7 @@ public final class MainActivity extends ComponentActivity {
         stopVeloraPageMotion();
         cancelAnimationsRecursively(root);
         nowPlayingArtwork = null;
+        nowPlayingAura = null;
         visualizerAnimations.clear();
         miniVisualizerAnimations.clear();
         ambientAnimations.clear();
