@@ -85,15 +85,18 @@ jobs:
           mkdir -p velora-signed
           cp integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk velora-signed/velora-lirava.apk
           apk=velora-signed/velora-lirava.apk
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -x "$aapt"
+          node integrations/aryanzz-music/scripts/velora-apk-identity.mjs --self-test
           "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/badging"
           grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"
-          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signing"
-          export VERSION_CODE="$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
-          export VERSION_NAME="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
+          "$(dirname "$aapt")/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/signing"
+          identity=$(node integrations/aryanzz-music/scripts/velora-apk-identity.mjs --identity "$RUNNER_TEMP/badging")
+          export VERSION_CODE="$(jq -r .versionCode <<< "$identity")"
+          export VERSION_NAME="$(jq -r .versionName <<< "$identity")"
           export SHA256="$(sha256sum "$apk" | cut -d' ' -f1)"
-          export CERT_SHA="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signing")"
+          export CERT_SHA="$(node integrations/aryanzz-music/scripts/velora-apk-identity.mjs --cert "$RUNNER_TEMP/signing")"
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const v = Number(process.env.VERSION_CODE);
@@ -118,8 +121,9 @@ jobs:
           if [ -n "$latest" ]; then
             gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern velora-lirava.apk --dir "$RUNNER_TEMP/previous"
             previous="$RUNNER_TEMP/previous/velora-lirava.apk"
-            apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            prior_cert=$("$apksigner" verify --print-certs "$previous" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            "$apksigner" verify --verbose --print-certs "$previous" > "$RUNNER_TEMP/prior-signing"
+            prior_cert=$(node integrations/aryanzz-music/scripts/velora-apk-identity.mjs --cert "$RUNNER_TEMP/prior-signing")
             test "$cert" = "$prior_cert"
             prior_code=${latest#velora-lirava-}
             test "$(jq -r .versionCode "$manifest")" -gt "$prior_code"
@@ -129,8 +133,9 @@ jobs:
           elif [ "$VELORA_SIGNING_SOURCE" = existing ]; then
             # Establish continuity with the already-published ARYANZZ release key.
             gh release download aryanzz-music-200355 --repo "$GITHUB_REPOSITORY" --pattern aryanzz-music.apk --dir "$RUNNER_TEMP/anchor"
-            apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            prior_cert=$("$apksigner" verify --print-certs "$RUNNER_TEMP/anchor/aryanzz-music.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/anchor/aryanzz-music.apk" > "$RUNNER_TEMP/prior-signing"
+            prior_cert=$(node integrations/aryanzz-music/scripts/velora-apk-identity.mjs --cert "$RUNNER_TEMP/prior-signing")
             test "$cert" = "$prior_cert"
           else
             echo "::error::Pin the initial dedicated signer in VELORA_SIGNER_SHA256 before first publication."
