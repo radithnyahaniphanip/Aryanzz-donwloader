@@ -106,6 +106,13 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "archive-netlabel":
+    QUERY = "Kota Hujan Lepas Landas"
+    TITLE = "Kota Hujan (Feat.All_Musicians)"
+    ARTIST = "Lepas Landas"
+    STREAM_ID = "internet_archive:hujan027-04_-_Lepas_Landas_-_Kota_Hujan_Feat.All_Musicians.mp3"
+    LICENSE = "CC BY 3.0"
+    PROVIDER = "Internet Archive"
 elif CASE == "empty-search":
     QUERY = "zzqxmwpb velora zzqvlnomatch"
 elif CASE == "live-input":
@@ -305,7 +312,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search", "archive-netlabel"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -656,7 +663,7 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
     adb("logcat", "-c")
     tap(result)
     check_playing()
-    if CASE == "commercial-indo":
+    if CASE in ("commercial-indo","archive-netlabel"):
         seek,_=by("content-desc","Posisi putar")
         x,y,x2,y2=[int(value) for value in re.findall(r"\d+",seek.get("bounds",""))]
         assert x2>x and y2>y
@@ -670,7 +677,7 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
             if position>60000:break
             time.sleep(.5)
         else:raise AssertionError("Commercial full audio failed to seek beyond 30s")
-        print("PASS actual commercial Indonesian pop track continued beyond 60 seconds at",position,"ms",flush=True)
+        print("PASS exact full-length Indonesian track continued beyond 60 seconds at",position,"ms",flush=True)
     if CASE == "elemusic":
         _, credit = find(lambda n: "Music streamed via eleMusic.fm" in (n.get("text") or ""), "visible FM attribution")
         assert any("Info" in (n.get("text") or "") for n in credit.iter("node"))
