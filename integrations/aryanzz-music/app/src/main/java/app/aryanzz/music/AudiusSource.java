@@ -35,7 +35,23 @@ public final class AudiusSource {
     private AudiusSource() {
     }
 
+    static final class Page {
+        final List<MusicTrack> tracks;
+        final int rawCount;
+        final boolean success;
+        Page(List<MusicTrack> tracks, int rawCount, boolean success) {
+            this.tracks = tracks; this.rawCount = rawCount; this.success = success;
+        }
+    }
+
     public static List<MusicTrack> fetch(String path) {
+        return fetchInternal(path, false).tracks;
+    }
+
+    // Pagination follows raw provider positions, including filtered recordings.
+    static Page fetchPage(String path) { return fetchInternal(path, true); }
+
+    private static Page fetchInternal(String path, boolean paginated) {
         String separator = path.contains("?") ? "&" : "?";
         String suffix = separator + "app_name=" + (BuildConfig.VELORA_STANDALONE ? "Velora" : "Auralys");
         Exception lastError = null;
@@ -97,7 +113,8 @@ public final class AudiusSource {
 
                 Log.i(TAG, "Audius catalogue " + host + " returned " + returned
                         + " records; " + tracks.size() + " streamable tracks.");
-                if (!tracks.isEmpty()) return tracks;
+                if ((paginated && data != null) || !tracks.isEmpty())
+                    return new Page(tracks, returned, true);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "Audius catalogue request failed for " + host, error);
@@ -109,7 +126,7 @@ public final class AudiusSource {
         } else {
             Log.i(TAG, "Audius discovery hosts returned no playable catalogue results.");
         }
-        return new ArrayList<>();
+        return new Page(new ArrayList<>(), 0, false);
     }
 
     /** Public, explicitly licensed recordings only. Never requests gated access or a preview clip. */
@@ -168,8 +185,9 @@ public final class AudiusSource {
                 title + " · " + artist + " · " + site + " · " + licenseUrl);
     }
 
-    // Auralys-compatible public streaming is distinct from a reusable Creative Commons license.
-    // No download, gated stream, private upload, or entitlement substitution is permitted.
+    // Audius's Open Music License allows creator-authorized public streaming via its API.
+    // It does not authorize infringing uploads, bypassing artist restrictions or offline copies.
+    static final String OPEN_MUSIC_LICENSE_URL = "https://openaudiofoundation.org/open-music-license.pdf";
     static final String PUBLIC_STREAM = "Streaming publik Audius (bukan lisensi unduh)";
 
     static MusicTrack parsePublicStream(JSONObject item) {
@@ -181,7 +199,11 @@ public final class AudiusSource {
                 || "podcast".equalsIgnoreCase(item.optString("genre", ""))) return null;
         JSONObject conditions = item.optJSONObject("stream_conditions");
         JSONArray keys = item.optJSONArray("allowed_api_keys");
-        if ((conditions != null && conditions.length() > 0) || (keys != null && keys.length() > 0)) return null;
+        JSONArray authorities = item.optJSONArray("access_authorities");
+        if (authorities == null) authorities = item.optJSONArray("accessAuthorities");
+        if ((conditions != null && conditions.length() > 0) || (keys != null && keys.length() > 0)
+                || (authorities != null && authorities.length() > 0)
+                || !item.optBoolean("is_api_accessible", item.optBoolean("isApiAccessible", true))) return null;
         JSONObject user = item.optJSONObject("user");
         if (user == null) return null;
         String artist = user.optString("name", "").trim();
@@ -198,7 +220,8 @@ public final class AudiusSource {
         String cover = art == null ? "" : art.optString("480x480", art.optString("_480x480", ""));
         if (!isSafeArtwork(cover)) cover = "";
         return new MusicTrack(id,title,artist,item.optString("album",""),cover,"","audius",
-                site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",title+" · "+artist+" · "+site);
+                site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",
+                title+" · "+artist+" · "+site+" · Audius Open Music License · "+OPEN_MUSIC_LICENSE_URL);
     }
 
     // Artwork delivered by the official Audius API for the exact same recording.

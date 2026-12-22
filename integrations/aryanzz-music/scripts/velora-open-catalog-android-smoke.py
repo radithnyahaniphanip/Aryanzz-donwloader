@@ -92,6 +92,11 @@ elif CASE == "funkwhale-page2":
 elif CASE == "reviewed-audius":
     TITLE = QUERY = "Our Feet Will Have Wings"
     STREAM_ID = "audius:4gd4y"
+elif CASE == "official-audius":
+    QUERY = "Arcadia 2020"
+    TITLE = "deadmau5 - Arcadia 2020"
+    ARTIST = "deadmau5"
+    STREAM_ID = "audius:2lkqG"
 elif CASE == "indexed-jamendo":
     TITLE = "Hujan"
     QUERY = "Hujan Kurnia Destrianto"
@@ -252,7 +257,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -532,12 +537,12 @@ if CASE == "funkwhale-page2":
     print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:], flush=True)
     raise AssertionError("Exact second-provider-page track not found after tapping Muat lebih banyak")
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
                                     or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · "))
-                         and (CASE != "indexed-jamendo" or f"Artis: {ARTIST}" in n.get("content-desc", "")),
+                         and (CASE not in ("indexed-jamendo", "official-audius") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
                          "live result " + TITLE, timeout=75)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],

@@ -3092,6 +3092,16 @@ public final class MainActivity extends ComponentActivity {
                         this::showSearchHistorySettingsDialog);
                 veloraSettingsAction(view, "♧", "Persetujuan fitur", "AI Lyrics dan pengenalan lagu",
                         this::showPrivacySettingsDialog);
+                veloraSettingsAction(view, "ⓘ", "Ketentuan streaming", "Hak akses, privasi, dan lisensi",
+                        () -> new AlertDialog.Builder(this).setTitle("Ketentuan streaming")
+                                .setItems(new String[]{"Audius Open Music License", "Ketentuan API Audius", "Kebijakan Privasi Audius"},
+                                        (dialog, which) -> {
+                                            String[] urls = {AudiusSource.OPEN_MUSIC_LICENSE_URL,
+                                                    "https://audius.co/documents/ApiTerms.pdf",
+                                                    "https://audius.co/legal/privacy-policy"};
+                                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(urls[which]))); }
+                                            catch (Exception error) { toast("Dokumen tidak dapat dibuka."); }
+                                        }).setNegativeButton("Tutup", null).show());
                 veloraSettingsAction(view, "◉", "Pengenalan lagu sekitar", "Izin mikrofon",
                         this::showMicrophonePrivacyDialog);
                 break;
@@ -5875,7 +5885,7 @@ public final class MainActivity extends ComponentActivity {
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
-                () -> MusicCatalogRepository.searchAudius(providerQuery));
+                () -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, 1));
         if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
@@ -5930,21 +5940,38 @@ public final class MainActivity extends ComponentActivity {
         }));
     }
 
+    private List<MusicTrack> loadVeloraAudiusPage(int requestId, String query, String requestScope,
+                                                String providerQuery, int pageNumber) throws Exception {
+        MusicCatalogRepository.AudiusPage page = MusicCatalogRepository.searchAudiusPage(providerQuery, pageNumber);
+        if (!Thread.currentThread().isInterrupted()) main.post(() -> {
+            if (!activityDestroyed && requestId == searchGeneration && requestScope.equals(searchScope))
+                veloraCatalogContinuation.reportAudiusPage(requestId, query, requestScope, pageNumber, page.hasNext);
+        });
+        return page.tracks;
+    }
+
     private void loadVeloraCatalogContinuation(String editedQuery) {
         if (!BuildConfig.VELORA_STANDALONE || searchLoading || !"search".equals(page)) return;
         final int requestId = searchGeneration;
-        final String providerQuery = veloraCatalogContinuation.take(requestId, searchQuery, editedQuery, searchScope);
-        if (providerQuery.isEmpty()) return;
+        final VeloraCatalogContinuation.Batch batch = veloraCatalogContinuation.takeBatch(
+                requestId, searchQuery, editedQuery, searchScope);
+        if (batch == null || batch.providerQuery.isEmpty()) return;
+        final String providerQuery = batch.providerQuery;
         final String query = searchQuery;
+        final String requestScope = searchScope;
         final int nextPage = VeloraCatalogContinuation.ADDITIONAL_PAGE;
         List<Callable<List<MusicTrack>>> loaders = new ArrayList<>();
-        loaders.add(() -> MusicCatalogRepository.searchCcMixterPage(providerQuery, nextPage));
-        loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
-        loaders.add(() -> MusicCatalogRepository.searchAudiusNextPage(providerQuery));
-        WikimediaSource.NextPage commonsNext = veloraCommonsNextPage;
-        veloraCommonsNextPage = null;
-        if (commonsNext != null)
-            loaders.add(() -> MusicCatalogRepository.searchWikimediaNextPage(providerQuery, commonsNext));
+        if (batch.otherSources) {
+            loaders.add(() -> MusicCatalogRepository.searchCcMixterPage(providerQuery, nextPage));
+            loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
+            WikimediaSource.NextPage commonsNext = veloraCommonsNextPage;
+            veloraCommonsNextPage = null;
+            if (commonsNext != null)
+                loaders.add(() -> MusicCatalogRepository.searchWikimediaNextPage(providerQuery, commonsNext));
+        }
+        if (batch.audiusPage > 0)
+            loaders.add(() -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, batch.audiusPage));
+        if (loaders.isEmpty()) return;
         final int[] completed = {0};
         searchLoading = true;
         veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();

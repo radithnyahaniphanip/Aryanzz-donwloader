@@ -25,6 +25,34 @@ public final class MusicCatalogRepository {
                 "/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
     }
 
+    // The Android verifier checks at most twelve candidates per source batch.
+    // Request that same number so raw records 13–100 are no longer skipped.
+    static final int AUDIUS_PAGE_SIZE = 12;
+    static final class AudiusPage {
+        final List<MusicTrack> tracks;
+        final boolean hasNext;
+        AudiusPage(List<MusicTrack> tracks, boolean hasNext) {
+            this.tracks = tracks; this.hasNext = hasNext;
+        }
+    }
+
+    static String audiusPagePath(String query, int page) throws Exception {
+        String clean = query == null ? "" : query.trim();
+        if (clean.length() < 2 || clean.length() > 256 || page < 1
+                || page > (Integer.MAX_VALUE / AUDIUS_PAGE_SIZE)) return "";
+        String encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name());
+        return "/tracks/search?query=" + encoded + "&limit=" + AUDIUS_PAGE_SIZE
+                + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE) + "&sort_method=relevant";
+    }
+
+    static AudiusPage searchAudiusPage(String query, int page) throws Exception {
+        String path = audiusPagePath(query, page);
+        if (path.isEmpty()) return new AudiusPage(new ArrayList<>(), false);
+        AudiusSource.Page incoming = AudiusSource.fetchPage(path);
+        if (!incoming.success) throw new java.io.IOException("Audius catalogue unavailable");
+        return new AudiusPage(filterPresetEvidence(query, incoming.tracks), incoming.rawCount >= AUDIUS_PAGE_SIZE);
+    }
+
     /**
      * One user-triggered continuation for the current search. Intentionally skip
      * the same 100 provider entries requested by searchAudius, not the number of

@@ -47,6 +47,9 @@ public final class VeloraAudiusSourceTest {
         assertFalse(stream.downloadable);
         assertTrue(stream.licenseUrl.isEmpty());
         assertEquals("Public artist",stream.artist);
+        assertTrue(stream.attribution.contains(AudiusSource.OPEN_MUSIC_LICENSE_URL));
+        assertNull(AudiusSource.parsePublicStream(recording().put("access_authorities",new JSONArray().put("fixture"))));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_api_accessible",false)));
         assertNull(AudiusSource.parsePublicStream(recording().put("is_stream_gated",true)));
         assertNull(AudiusSource.parsePublicStream(recording().put("is_streamable",false)));
         assertNull(AudiusSource.parsePublicStream(recording().put("is_private",true)));

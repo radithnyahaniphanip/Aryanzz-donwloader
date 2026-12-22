@@ -181,6 +181,7 @@ jobs:
             mkdir -p velora-artifact
             cp velora-signed/velora-lirava.apk velora-artifact/Velora-QA.apk
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=reviewed-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=official-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=indexed-jamendo VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava python3 integrations/aryanzz-music/scripts/velora-editorial-android-smoke.py
       - name: Upload editorial UI screenshots
