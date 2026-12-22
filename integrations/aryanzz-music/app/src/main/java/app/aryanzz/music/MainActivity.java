@@ -3946,12 +3946,30 @@ public final class MainActivity extends ComponentActivity {
     private void downloadAndInstallMusicUpdate(MusicUpdateManager.UpdateInfo update) {
         if (musicUpdateDownloadPending || activityDestroyed || io.isShutdown()) return;
         musicUpdateDownloadPending = true;
-        toast("Mengunduh dan memverifikasi pembaruan…");
+        android.app.ProgressDialog updateProgress = new android.app.ProgressDialog(this);
+        updateProgress.setTitle("Velora " + update.versionName);
+        updateProgress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        updateProgress.setMessage("Menyiapkan unduhan…");
+        updateProgress.setMax(100);
+        updateProgress.setIndeterminate(true);
+        updateProgress.setCancelable(false);
+        updateProgress.show();
         io.execute(() -> {
             File apk = null;
             Exception failure = null;
             try {
-                apk = MusicUpdateManager.downloadAndVerify(this, update);
+                apk = MusicUpdateManager.downloadAndVerify(this, update, (loaded, total) -> main.post(() -> {
+                    if (activityDestroyed || !updateProgress.isShowing()) return;
+                    if (loaded < 0) {
+                        updateProgress.setIndeterminate(true);
+                        updateProgress.setMessage("Memverifikasi APK dan tanda tangan…");
+                        return;
+                    }
+                    updateProgress.setIndeterminate(total <= 0);
+                    if (total > 0) updateProgress.setProgress((int) Math.min(100L, loaded * 100L / total));
+                    updateProgress.setMessage(String.format(Locale.ROOT, "%.2f MB%s", loaded / 1048576d,
+                            total > 0 ? String.format(Locale.ROOT, " / %.2f MB", total / 1048576d) : ""));
+                }));
             } catch (Exception error) {
                 failure = error;
                 Log.w(TAG, "Music update download or verification failed.", error);
@@ -3961,6 +3979,7 @@ public final class MainActivity extends ComponentActivity {
             main.post(() -> {
                 musicUpdateDownloadPending = false;
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                updateProgress.dismiss();
                 if (finalFailure instanceof MusicUpdateManager.IncompatibleSignerException) {
                     showVeloraMigration(update);
                     return;
@@ -4877,6 +4896,8 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_STANDALONE && "audius".equals(source)
                 && OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()
                 && !(BuildConfig.VELORA_LIRAVA_PREVIEW && AudiusSource.isPublicStream(track))) return false;
+        if (BuildConfig.VELORA_STANDALONE && !"local".equals(source) && !"offline".equals(source)
+                && VeloraFullTrackPolicy.isClip(track.title)) return false;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
                 || "jamendo".equals(source) || "ccmixter".equals(source)
@@ -5173,11 +5194,21 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> result = new ArrayList<>();
             String[] queries = {"nightcore remix", "slowed reverb remix", "sped up remix",
                     "phonk remix", "EDM house techno trance DJ mix",
-                    "pop Indonesia remix", "lagu TikTok viral remix"};
+                    "pop Indonesia remix", "lagu TikTok viral remix",
+                    "afrobeats remix", "amapiano remix", "reggaeton remix",
+                    "brazilian funk remix", "thai pop remix", "k pop remix", "j pop remix",
+                    "arabic pop remix", "bollywood remix", "french house remix"};
             for (String query : queries) {
                 try {
-                    result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
-                            + "&limit=40&sort_method=relevant"));
+                    for (MusicTrack candidate : fetchAudius("/tracks/search?query=" + Uri.encode(query)
+                            + "&limit=40&sort_method=relevant")) {
+                        VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
+                        if (MusicSearchRelevance.isEvidencePreset(query)
+                                ? VeloraSearchEdition.score(edition, query, candidate.title, candidate.artist) >= 0
+                                : !VeloraFullTrackPolicy.isClip(candidate.title)
+                                  && VeloraSearchEdition.score(VeloraSearchEdition.parse("DJ"), "DJ", candidate.title, candidate.artist) >= 0)
+                            result.add(candidate);
+                    }
                 } catch (Exception error) {
                     Log.w(TAG, "Audius electronic remix query failed: " + query, error);
                 }
@@ -5261,6 +5292,8 @@ public final class MainActivity extends ComponentActivity {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (verifiedIncoming != null) for (MusicTrack track : verifiedIncoming) {
                 if (!isNativePlayableTrack(track)) continue;
+                if (BuildConfig.VELORA_STANDALONE && VeloraSearchEdition.score(
+                        VeloraSearchEdition.parse("DJ"), "DJ", track.title, track.artist) < 0) continue;
                 boolean exists = false;
                 for (MusicTrack current : djMixes) if (current.key().equals(track.key())) { exists = true; break; }
                 if (!exists && djMixes.size() < 300) djMixes.add(track);

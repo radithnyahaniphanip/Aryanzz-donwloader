@@ -168,7 +168,13 @@ public final class MusicUpdateManager {
         IncompatibleSignerException() { super("Kunci APK lama berbeda dari kunci rilis. Cadangkan data dan file audio sebelum migrasi satu kali."); }
     }
 
+    interface DownloadProgress { void changed(long bytes, long contentLength); }
+
     public static File downloadAndVerify(Context context, UpdateInfo update) throws Exception {
+        return downloadAndVerify(context, update, (bytes, length) -> {});
+    }
+
+    public static File downloadAndVerify(Context context, UpdateInfo update, DownloadProgress progress) throws Exception {
         if (update == null || update.versionCode <= BuildConfig.VERSION_CODE) {
             throw new IOException("Versi pembaruan tidak valid.");
         }
@@ -195,6 +201,10 @@ public final class MusicUpdateManager {
             int status = connection.getResponseCode();
             if (status != 200) throw new IOException("Unduhan APK gagal (HTTP " + status + ").");
             if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) throw new IOException("Redirect APK bukan HTTPS.");
+            long length = connection.getContentLengthLong();
+            if (length > MAX_APK_BYTES) throw new IOException("Ukuran APK melebihi batas aman.");
+            long reported = 0;
+            progress.changed(0, length);
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(apk)) {
                 byte[] buffer = new byte[32 * 1024];
@@ -204,8 +214,14 @@ public final class MusicUpdateManager {
                     if (total > MAX_APK_BYTES) throw new IOException("Ukuran APK melebihi batas aman.");
                     digest.update(buffer, 0, read);
                     output.write(buffer, 0, read);
+                    if (total - reported >= 128 * 1024) {
+                        progress.changed(total, length);
+                        reported = total;
+                    }
                 }
                 output.flush();
+                if (length > 0 && total != length) throw new IOException("Unduhan APK belum lengkap.");
+                progress.changed(total, length);
             }
         } catch (Exception error) {
             if (apk.exists()) apk.delete();
@@ -214,6 +230,7 @@ public final class MusicUpdateManager {
             connection.disconnect();
         }
 
+        progress.changed(-1, -1);
         String actualHash = toHex(digest.digest());
         if (!actualHash.equals(update.sha256)) {
             apk.delete();

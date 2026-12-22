@@ -26,7 +26,26 @@ final class MusicSearchRelevance {
             {"Latin Pop", "latin pop", "pop latino", "música pop latina"},
             {"Reggaeton", "reggaeton"},
             {"Samba", "samba"},
-            {"Arabic Pop", "arabic pop", "arab pop", "musik arab", "بوب عربي"}
+            {"Arabic Pop", "arabic pop", "arab pop", "musik arab", "بوب عربي"},
+            {"Brazilian Funk", "brazilian funk", "funk brasileiro", "baile funk", "funk carioca", "musik brasil"},
+            {"Thai Pop", "thai pop", "t pop", "thai music", "เพลงไทย", "musik thailand"},
+            {"Vietnamese Pop", "vietnamese pop", "v pop", "vpop", "nhạc việt"},
+            {"Filipino Pop", "filipino pop", "opm", "pinoy pop", "p pop"},
+            {"Malay Pop", "malay pop", "pop melayu", "musik malaysia"},
+            {"French House", "french house", "french touch", "house français"},
+            {"French Pop", "french pop", "musique française", "musik prancis"},
+            {"German Pop", "german pop", "deutscher pop", "musik jerman"},
+            {"Spanish Pop", "spanish pop", "pop español", "musik spanyol"},
+            {"Turkish Pop", "turkish pop", "türkçe pop", "musik turki"},
+            {"Persian Pop", "persian pop", "iranian pop", "موسیقی پاپ فارسی"},
+            {"Russian Pop", "russian pop", "русская поп музыка", "musik rusia"},
+            {"Caribbean Dancehall", "dancehall", "jamaican dancehall"},
+            {"African Highlife", "highlife", "ghanaian highlife"},
+            {"Australian Pop", "australian pop", "aussie pop"},
+            {"Italian Pop", "italian pop", "pop italiano", "musik italia"},
+            {"Portuguese Pop", "portuguese pop", "pop português"},
+            {"Bhangra", "bhangra", "punjabi pop", "ਪੰਜਾਬੀ ਸੰਗੀਤ"},
+            {"Indonesian Pop", "indonesian pop", "lagu pop indonesia", "pop indonesia", "musik indonesia"}
     };
     static String[][] worldPresets(boolean remix) {
         String[][] result = new String[WORLD_GENRES.length][2];
