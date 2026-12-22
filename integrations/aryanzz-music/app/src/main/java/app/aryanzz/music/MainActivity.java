@@ -1060,7 +1060,13 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) {
             if (recentlyPlayed.isEmpty() && library.isEmpty()) {
-                addSection(pageView, "Mulai dengarkan", "Cari lagu", () -> showPage("search"));
+                List<MusicTrack> picks = new ArrayList<>();
+                for (MusicTrack track : veloraHomeTracks(trending)) {
+                    if (isNativePlayableTrack(track) && picks.size() < 12) picks.add(track);
+                }
+                addSection(pageView, "Pilihan musik", "Cari lagu", () -> showPage("search"));
+                if (!picks.isEmpty()) addTrackShelf(pageView, picks);
+                else pageView.addView(emptyCard("Musik tersedia setelah sumber online terhubung."));
             }
             if (showRecommendationsShelf) addPersonalRecommendations(pageView);
             addVeloraMoodGrid(pageView);
@@ -1778,8 +1784,20 @@ public final class MainActivity extends ComponentActivity {
         if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
             if (compactSearch) {
-                addVeloraOnlineBrowse(view);
-                if (veloraOnlineBrowse) return view;
+                List<MusicTrack> picks = new ArrayList<>();
+                if (VeloraNetworkTest.hasConnection(this)) {
+                    for (MusicTrack track : veloraHomeTracks(trending)) {
+                        if (isNativePlayableTrack(track) && picks.size() < 12) picks.add(track);
+                    }
+                } else {
+                    for (MusicTrack track : library) {
+                        if (("local".equals(track.source) || "offline".equals(track.source)) && isNativePlayableTrack(track) && picks.size() < 12) picks.add(track);
+                    }
+                }
+                if (!picks.isEmpty()) {
+                    addSection(view, "Pilihan musik", "", null);
+                    addTrackShelf(view, picks);
+                }
             }
             if (!searchHistory.isEmpty()) {
                 addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
@@ -1814,12 +1832,13 @@ public final class MainActivity extends ComponentActivity {
         boolean singleSource = selectedSource != null;
         VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(searchQuery);
         boolean serviceLink = compactSearch && VeloraServiceLink.looksLikeLink(searchQuery);
-        List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly || singleSource
+        boolean offlineSearch = compactSearch && !VeloraNetworkTest.hasConnection(this);
+        List<MusicTrack> localMatches = !offlineSearch && ("online".equals(searchScope) || openCatalogOnly || singleSource)
                 ? Collections.emptyList() : filterLocal(searchQuery);
         List<MusicTrack> displayResults = new ArrayList<>();
         Set<String> displayedKeys = new HashSet<>();
         for (MusicTrack track : localMatches) displayedKeys.add(track.key());
-        if (!"local".equals(searchScope)) {
+        if (!offlineSearch && !"local".equals(searchScope)) {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
                         && (!compactSearch || isVeloraAuthorizedSearchAudio(track)
@@ -1852,7 +1871,7 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !singleSource && !openCatalogOnly && !serviceLink
+        if (!offlineSearch && BuildConfig.VELORA_LIRAVA_PREVIEW && !singleSource && !openCatalogOnly && !serviceLink
                 && !"local".equals(searchScope) && !liravaCatalogueReferences.isEmpty()) {
             List<MusicTrack> references = new ArrayList<>();
             for (MusicTrack reference : liravaCatalogueReferences) {
@@ -1866,8 +1885,8 @@ public final class MainActivity extends ComponentActivity {
                 addSection(view, "Katalog lagu", "", null);
                 view.addView(text("Judul ditemukan di katalog. Stream penuh belum terverifikasi.", 11, MUTED, false));
                 for (MusicTrack reference : references) {
-                    addProfileAction(view, "▶", reference.title,
-                            reference.artist + " · Cari stream dan putar di Velora",
+                    addProfileAction(view, "⌕", reference.title,
+                            reference.artist + " · Cari rekaman penuh",
                             () -> resolveLiravaAndPlay(reference));
                 }
             }
@@ -1906,7 +1925,7 @@ public final class MainActivity extends ComponentActivity {
                     && !singleSource && !openCatalogOnly && !serviceLink && !"local".equals(searchScope)) {
                 message = "Lagu ditemukan di katalog, tetapi belum ada stream penuh yang cocok dan dapat diputar.";
             }
-            view.addView(emptyCard(message));
+            view.addView(emptyCard(offlineSearch ? "Offline · Tidak ada audio tersimpan yang cocok." : message));
         }
         return view;
     }
@@ -2857,6 +2876,26 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "⇧", "Cadangan & Pemulihan",
                         "Ekspor atau pulihkan pustaka dan pengaturan", this::showBackupRestoreDialog);
                 break;
+            case "Pembaruan":
+                SharedPreferences updatePrefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                veloraSettingsAction(view, "↻", "Velora " + BuildConfig.VERSION_NAME,
+                        "Periksa pembaruan rilis", () -> checkForMusicUpdate(false));
+                android.widget.Switch autoUpdate = new android.widget.Switch(this);
+                autoUpdate.setText("Unduh otomatis");
+                autoUpdate.setTextColor(TEXT);
+                autoUpdate.setPadding(dp(14),dp(8),dp(14),dp(8));
+                autoUpdate.setChecked(updatePrefs.getBoolean("velora_update_auto_download", false));
+                autoUpdate.setOnCheckedChangeListener((button, enabled) ->
+                        updatePrefs.edit().putBoolean("velora_update_auto_download", enabled).apply());
+                view.addView(autoUpdate, new LinearLayout.LayoutParams(-1, dp(58)));
+                veloraSettingsAction(view, "⇧", "Cadangkan data", "Playlist, favorit dan pengaturan", this::createBackupFile);
+                veloraSettingsAction(view, "⇩", "Pulihkan data", "Pilih file cadangan JSON", this::restoreBackupFile);
+                break;
+            case "Jaringan":
+                veloraSettingsAction(view, "◉", "Koneksi saat ini", VeloraNetworkTest.connectionLabel(this),
+                        () -> openVeloraSettingsGroup("Jaringan"));
+                veloraSettingsAction(view, "↗", "Uji Wi-Fi atau data", "Latensi, unduh, unggah", this::runVeloraNetworkTest);
+                break;
             case "Privasi dan keamanan":
                 veloraSettingsAction(view, "▣", "Kunci aplikasi",
                         isPinEnabled() ? "Aktif" : "Nonaktif · PIN 4–8 digit", this::showPinSettingsDialog);
@@ -2879,8 +2918,9 @@ public final class MainActivity extends ComponentActivity {
                         () -> openVeloraSettingsGroup("Pustaka dan data"));
                 veloraSettingsAction(view, "♧", "Privasi dan keamanan", "Kunci aplikasi, riwayat, dan izin",
                         () -> openVeloraSettingsGroup("Privasi dan keamanan"));
+                veloraSettingsAction(view, "◉", "Wi-Fi & data", "Uji kualitas jaringan", () -> openVeloraSettingsGroup("Jaringan"));
                 if (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.DEBUG) {
-                    veloraSettingsAction(view, "↻", "Pembaruan aplikasi", "Versi " + BuildConfig.VERSION_NAME + " · cek dan pasang langsung", this::showVeloraUpdateSettings);
+                    veloraSettingsAction(view, "↻", "Pembaruan aplikasi", "Versi " + BuildConfig.VERSION_NAME, this::showVeloraUpdateSettings);
                 }
                 veloraSettingsAction(view, "◈", "Tentang Velora", "Sumber musik dan pemutaran",
                         () -> new AlertDialog.Builder(this).setTitle(APP_BRAND)
@@ -3777,14 +3817,47 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showVeloraUpdateSettings() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        boolean[] checked = {prefs.getBoolean("velora_update_auto_download", false)};
-        new AlertDialog.Builder(this).setTitle("Pembaruan Velora")
-                .setMultiChoiceItems(new String[]{"Unduh pembaruan otomatis ketika aplikasi dibuka"}, checked,
-                        (dialog, which, enabled) -> prefs.edit().putBoolean("velora_update_auto_download", enabled).apply())
-                .setNeutralButton("Versi " + BuildConfig.VERSION_NAME, null)
-                .setPositiveButton("Periksa sekarang", (dialog, which) -> checkForMusicUpdate(false))
-                .setNegativeButton("Tutup", null).show();
+        openVeloraSettingsGroup("Pembaruan");
+    }
+
+    private void showVeloraMigration(MusicUpdateManager.UpdateInfo update) {
+        new AlertDialog.Builder(this).setTitle("Migrasi rilis sekali")
+                .setMessage("APK lama memakai kunci berbeda. Android tidak mengizinkan menimpa APK ini. Cadangkan playlist, favorit dan pengaturan terlebih dahulu. File audio unduhan perlu disalin terpisah. Jangan copot aplikasi sebelum cadangan aman.")
+                .setPositiveButton("Buat cadangan", (dialog, which) -> createBackupFile())
+                .setNeutralButton("Lihat rilis", (dialog, which) -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl))); }
+                    catch (Exception error) { toast("Tautan rilis tidak dapat dibuka."); }
+                }).setNegativeButton("Nanti", null).show();
+    }
+
+    private void runVeloraNetworkTest() {
+        if (!VeloraNetworkTest.hasConnection(this)) { toast("Tidak ada koneksi jaringan."); return; }
+        new AlertDialog.Builder(this).setTitle("Uji koneksi")
+                .setMessage("Tes menggunakan sekitar 2,5 MB data sintetis ke server Cloudflare. Hasil memperkirakan kualitas koneksi, bukan jaminan setiap layanan streaming.")
+                .setPositiveButton("Mulai tes", (dialog, which) -> {
+                    android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
+                    progress.setTitle("Uji kualitas jaringan"); progress.setMessage("Mengukur latensi dan kecepatan…");
+                    progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+                    progress.setMax(3); progress.setCancelable(false); progress.show();
+                    try {
+                        io.execute(() -> {
+                            try {
+                                VeloraNetworkTest.Result result = VeloraNetworkTest.measure(stage -> main.post(() -> {
+                                    if (!activityDestroyed && progress.isShowing()) progress.setProgress(stage);
+                                }));
+                                main.post(() -> {
+                                    if (activityDestroyed || isFinishing()) return;
+                                    progress.dismiss();
+                                    new AlertDialog.Builder(this).setTitle("Hasil uji jaringan")
+                                            .setMessage(result.summary()).setPositiveButton("Selesai", null).show();
+                                });
+                            } catch (Exception error) {
+                                main.post(() -> { if (!activityDestroyed && !isFinishing()) {
+                                    progress.dismiss(); toast("Tes jaringan gagal. Coba lagi."); } });
+                            }
+                        });
+                    } catch (java.util.concurrent.RejectedExecutionException error) { progress.dismiss(); }
+                }).setNegativeButton("Batal", null).show();
     }
 
     private void checkForMusicUpdate(boolean automatic) {
@@ -3834,6 +3907,15 @@ public final class MainActivity extends ComponentActivity {
                         }
                         return;
                     }
+                    try {
+                        if (!MusicUpdateManager.isCompatibleSigner(this, finalUpdate)) {
+                            if (!automatic) showVeloraMigration(finalUpdate);
+                            return;
+                        }
+                    } catch (Exception error) {
+                        if (!automatic) toast("Identitas APK tidak dapat diperiksa.");
+                        return;
+                    }
                     if (BuildConfig.VELORA_LIRAVA_PREVIEW && automatic
                             && preferences.getBoolean("velora_update_auto_download", false)) {
                         downloadAndInstallMusicUpdate(finalUpdate);
@@ -3879,6 +3961,10 @@ public final class MainActivity extends ComponentActivity {
             main.post(() -> {
                 musicUpdateDownloadPending = false;
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                if (finalFailure instanceof MusicUpdateManager.IncompatibleSignerException) {
+                    showVeloraMigration(update);
+                    return;
+                }
                 if (finalFailure != null) {
                     new AlertDialog.Builder(this).setTitle("Pembaruan tidak dapat dipasang")
                             .setMessage(finalFailure.getMessage())
@@ -4732,7 +4818,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private MusicTrack veloraWithoutUnlicensedCover(MusicTrack track) {
-        if (track.artworkUrl.isEmpty()) return track;
+        if (track.artworkUrl.isEmpty()
+                || ("audius".equals(track.source) && AudiusSource.isSafeArtwork(track.artworkUrl))) return track;
         // A recording's audio license does not separately license a remote cover.
         return new MusicTrack(track.id, track.title, track.artist, track.album, "",
                 track.streamUrl, track.source, track.sourceUrl, track.durationMs,
@@ -5224,7 +5311,7 @@ public final class MainActivity extends ComponentActivity {
         final int[] completedSources = {0};
         if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
         if ("search".equals(page)) showPage("search");
-        if (BuildConfig.VELORA_STANDALONE && "local".equals(searchScope)) {
+        if (BuildConfig.VELORA_STANDALONE && ("local".equals(searchScope) || !VeloraNetworkTest.hasConnection(this))) {
             searchLoading = false;
             if ("search".equals(page)) refreshCurrentPagePreservingScroll();
             return;
@@ -9373,6 +9460,7 @@ public final class MainActivity extends ComponentActivity {
         } else if (!track.artworkUrl.isEmpty()) {
             Uri cover = Uri.parse(track.artworkUrl);
             if (BuildConfig.VELORA_STANDALONE && "search".equals(page)
+                    && !("audius".equals(track.source) && AudiusSource.isSafeArtwork(track.artworkUrl))
                     && !("file".equals(cover.getScheme())
                          || "content".equals(cover.getScheme()) && isVeloraDeviceContent(cover))) return;
             loadArtwork(target, track.artworkUrl, generated, requestToken, track);
@@ -9457,7 +9545,7 @@ public final class MainActivity extends ComponentActivity {
                         connection = (HttpURLConnection) new URL(address).openConnection();
                         connection.setConnectTimeout(9000);
                         connection.setReadTimeout(12000);
-                        connection.setInstanceFollowRedirects(true);
+                        connection.setInstanceFollowRedirects(!(sourceTrack != null && "audius".equals(sourceTrack.source) && AudiusSource.isSafeArtwork(address)));
                         connection.setRequestProperty("User-Agent",
                                 "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 Auralys/2.2");
                         connection.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8");

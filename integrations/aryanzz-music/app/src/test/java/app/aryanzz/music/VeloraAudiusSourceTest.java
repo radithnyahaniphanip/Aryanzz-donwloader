@@ -57,6 +57,14 @@ public final class VeloraAudiusSourceTest {
         assertNull(AudiusSource.parsePublicStream(missingFlag));
     }
 
+    @Test public void exactProviderArtworkAllowedWithoutRedirectOrForeignHost() throws Exception {
+        String safe = "https://audius-content-1.figment.io/content/baeaaaiqseaivdcg5leyzkmsmxz5lw3tdjxjdcnkmjw4xqvukzf7yz2idhas6q/480x480.jpg";
+        assertTrue(AudiusSource.isSafeArtwork(safe));
+        assertFalse(AudiusSource.isSafeArtwork(safe.replace("figment.io", "example.org")));
+        assertFalse(AudiusSource.isSafeArtwork(safe + "?redirect=1"));
+        assertEquals(safe, AudiusSource.parsePublicStream(recording().put("artwork", new JSONObject().put("480x480", safe))).artworkUrl);
+    }
+
     private static JSONObject reviewedCreatorRecording() throws Exception {
         return new JSONObject().put("id", "4gd4y").put("title", "Our Feet Will Have Wings")
                 .put("permalink", "/pamelayuen/our-feet-will-have-wings")

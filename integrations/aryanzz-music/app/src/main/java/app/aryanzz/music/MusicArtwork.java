@@ -59,7 +59,7 @@ public final class MusicArtwork {
         paint.setColor(Color.argb(220, 255, 255, 255));
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         paint.setTextSize(11);
-        canvas.drawText("ARYANZZ  /  MUSIC", 28, 38, paint);
+        if (!BuildConfig.VELORA_STANDALONE) canvas.drawText("ARYANZZ  /  MUSIC", 28, 38, paint);
 
         paint.setColor(Color.argb(210, 255, 255, 255));
         paint.setStrokeWidth(3.2f);
@@ -83,7 +83,7 @@ public final class MusicArtwork {
         List<String> titleLines = wrap(titlePaint, track.title.toUpperCase(Locale.ROOT), 328, 3);
         float titleY = 246 - ((titleLines.size() - 1) * 34);
         for (String line : titleLines) {
-            canvas.drawText(line, 28, titleY, titlePaint);
+            if (!BuildConfig.VELORA_STANDALONE) canvas.drawText(line, 28, titleY, titlePaint);
             titleY += 34;
         }
 
@@ -91,7 +91,7 @@ public final class MusicArtwork {
         artistPaint.setColor(Color.argb(215, 238, 245, 255));
         artistPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         artistPaint.setTextSize(15);
-        canvas.drawText(fit(artistPaint, track.artist, 328), 28, 345, artistPaint);
+        if (!BuildConfig.VELORA_STANDALONE) canvas.drawText(fit(artistPaint, track.artist, 328), 28, 345, artistPaint);
 
         paint.setColor(Color.argb(180, 255, 255, 255));
         float[] bars = {9, 18, 28, 14, 34, 20, 12, 26, 38, 18, 11, 24, 32, 15, 9};

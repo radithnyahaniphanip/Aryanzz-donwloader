@@ -43,15 +43,17 @@ public final class MusicUpdateManager {
         public final String sha256;
         public final String releaseNotes;
         public final String tag;
+        public final String signerSha256;
 
         UpdateInfo(int versionCode, String versionName, String apkUrl,
-                   String sha256, String releaseNotes, String tag) {
+                   String sha256, String releaseNotes, String tag, String signerSha256) {
             this.versionCode = versionCode;
             this.versionName = versionName;
             this.apkUrl = apkUrl;
             this.sha256 = sha256;
             this.releaseNotes = releaseNotes;
             this.tag = tag;
+            this.signerSha256 = signerSha256;
         }
     }
 
@@ -120,7 +122,7 @@ public final class MusicUpdateManager {
                         declaredApkUrl,
                         sha256,
                         manifest.optString("releaseNotes", "").trim(),
-                        tag);
+                        tag, manifest.optString("signerSha256", "").toLowerCase(java.util.Locale.ROOT));
                 if (best == null || candidate.versionCode > best.versionCode) best = candidate;
             }
             if (best == null && manifestFailure != null) throw manifestFailure;
@@ -150,10 +152,27 @@ public final class MusicUpdateManager {
         }
     }
 
+    /** A manifest certificate is an early compatibility hint only; APK verification remains mandatory. */
+    public static boolean isCompatibleSigner(Context context, UpdateInfo update) throws Exception {
+        if (update == null || !update.signerSha256.matches("[a-f0-9]{64}")) return true;
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo installed = context.getPackageManager().getPackageInfo(context.getPackageName(), flags);
+        Set<String> signatures = signerSet(installed);
+        if (signatures.size() != 1) return false;
+        android.content.pm.Signature signature = new android.content.pm.Signature(signatures.iterator().next());
+        return update.signerSha256.equals(toHex(MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())));
+    }
+
+    public static final class IncompatibleSignerException extends IOException {
+        IncompatibleSignerException() { super("Kunci APK lama berbeda dari kunci rilis. Cadangkan data dan file audio sebelum migrasi satu kali."); }
+    }
+
     public static File downloadAndVerify(Context context, UpdateInfo update) throws Exception {
         if (update == null || update.versionCode <= BuildConfig.VERSION_CODE) {
             throw new IOException("Versi pembaruan tidak valid.");
         }
+        if (!isCompatibleSigner(context, update)) throw new IncompatibleSignerException();
         URL url = new URL(update.apkUrl);
         if (!"https".equalsIgnoreCase(url.getProtocol())
                 || !"github.com".equalsIgnoreCase(url.getHost())) {
@@ -221,7 +240,7 @@ public final class MusicUpdateManager {
         Set<String> installedSigners = signerSet(installed);
         if (downloadedSigners.isEmpty() || !downloadedSigners.equals(installedSigners)) {
             apk.delete();
-            throw new IOException("Tanda tangan APK berbeda. Perpindahan dari APK preview ke rilis stabil memerlukan instalasi manual satu kali; pembaruan dalam aplikasi aktif setelah kunci rilis yang sama digunakan.");
+            throw new IncompatibleSignerException();
         }
     }
 

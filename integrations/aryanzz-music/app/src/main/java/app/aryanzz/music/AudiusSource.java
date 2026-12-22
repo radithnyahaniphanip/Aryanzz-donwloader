@@ -192,8 +192,24 @@ public final class AudiusSource {
                 || !id.matches("[A-Za-z0-9]{3,24}")
                 || !path.matches("/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+")) return null;
         String site = "https://audius.co" + path;
-        return new MusicTrack(id,title,artist,item.optString("album",""),"","","audius",
+        JSONObject art = item.optJSONObject("artwork");
+        String cover = art == null ? "" : art.optString("480x480", art.optString("_480x480", ""));
+        if (!isSafeArtwork(cover)) cover = "";
+        return new MusicTrack(id,title,artist,item.optString("album",""),cover,"","audius",
                 site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",title+" · "+artist+" · "+site);
+    }
+
+    // Artwork delivered by the official Audius API for the exact same recording.
+    static boolean isSafeArtwork(String address) {
+        try {
+            java.net.URI uri = new java.net.URI(address);
+            String host = uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme()) && host != null
+                    && host.matches("audius[-a-z0-9]*\\.figment\\.io")
+                    && uri.getPort() == -1 && uri.getRawUserInfo() == null
+                    && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && uri.getPath().matches("/content/[a-z0-9]{20,120}/(?:150x150|480x480|1000x1000)\\.(?:jpg|png|webp)");
+        } catch (Exception error) { return false; }
     }
 
     static boolean isPublicStream(MusicTrack track) {
