@@ -1270,7 +1270,7 @@ public final class MainActivity extends ComponentActivity {
 
     private List<MusicTrack> veloraHomeFeed() {
         LinkedHashMap<String, MusicTrack> all = new LinkedHashMap<>();
-        for (List<MusicTrack> group : Arrays.asList(trending, djMixes, veloraHomeExtra)) {
+        for (List<MusicTrack> group : Arrays.asList(trending, showDjShelf ? djMixes : Collections.<MusicTrack>emptyList(), veloraHomeExtra)) {
             for (MusicTrack t : group) if (canShowVeloraHomeTrack(t) && isNativePlayableTrack(t))
                 all.putIfAbsent(t.key(), t);
         }
@@ -1294,7 +1294,7 @@ public final class MainActivity extends ComponentActivity {
             loadArtwork(cover, selected); top.addView(cover);
             LinearLayout meta = column(); meta.setPadding(dp(15),0,0,0);
             veloraEyebrow(meta, "PILIHAN HARI INI");
-            TextView title = serifText(selected.title, 21, TEXT, true);
+            TextView title = serifText(VeloraDisplayMetadata.title(selected.title),21,TEXT,true);
             title.setMaxLines(3); meta.addView(title);
             TextView artist = text(veloraSearchArtist(selected), 12, MUTED, false); artist.setMaxLines(2);
             meta.addView(artist);
@@ -1312,11 +1312,14 @@ public final class MainActivity extends ComponentActivity {
                 loading.addView(spin,new LinearLayout.LayoutParams(dp(24),dp(24)));
             }
         }
-        if (!history.isEmpty()) {
+        if (veloraShowRecentShelf && !history.isEmpty()) {
             List<MusicTrack> recent = new ArrayList<>();
             for (MusicTrack t : history) if (isNativePlayableTrack(t) && recent.size() < 6) recent.add(t);
             if (!recent.isEmpty()) { addSection(view,"Lanjut dengarkan","",null); addTrackShelf(view,recent); }
         }
+        if(showLikedShelf){List<MusicTrack> liked=new ArrayList<>();for(MusicTrack t:library)if(favorites.contains(t.key())&&isNativePlayableTrack(t)&&liked.size()<8)liked.add(t);
+            if(!liked.isEmpty()){addSection(view,"Favorit","",null);addTrackShelf(view,liked);}}
+        if(showChartsShelf){TextView charts=pill("Tangga lagu  ›",PANEL_ALT,TEXT);charts.setOnClickListener(v->{veloraDiscoveryPanel="chart";showPage("browse");});view.addView(charts,new LinearLayout.LayoutParams(-1,dp(44)));}
         HorizontalScrollView quick = new HorizontalScrollView(this); quick.setHorizontalScrollBarEnabled(false);
         LinearLayout tiles = row();
         for (String label : new String[]{"Pop Indonesia","DJ","Global","Santai","K-Pop","Radio"}) {
@@ -1483,58 +1486,29 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private LinearLayout buildVeloraDiscoveryPage() {
-        LinearLayout target = column();
-        target.addView(serifText("Jelajahi", 28, TEXT, false));
-        LinearLayout panels = row();
-        addBrowseTile(panels, "Charts", "Paling sering kamu putar", () -> {
-            veloraDiscoveryPanel = "chart";
-            showPage("browse");
-        });
-        addBrowseTile(panels, "Baru di Velora", "Tambahan katalog", () -> {
-            veloraDiscoveryPanel = "added";
-            if (!veloraAddedChecked && !veloraAddedLoading) loadVeloraNewCatalogEntries();
-            else showPage("browse");
-        });
-        target.addView(panels);
-        if ("chart".equals(veloraDiscoveryPanel)) {
-            addSection(target, "Charts perangkat", "", null);
-            List<MusicStatsStore.TrackStat> ranked = new ArrayList<>(
-                    MusicStatsStore.getRecentlyPlayed(this, 1_000));
-            ranked.sort((a, b) -> {
-                int plays = Integer.compare(b.plays, a.plays);
-                if (plays != 0) return plays;
-                int time = Long.compare(b.listenedMs, a.listenedMs);
-                return time == 0 ? Long.compare(b.lastPlayedAt, a.lastPlayedAt) : time;
-            });
-            List<MusicTrack> tracks = new ArrayList<>();
-            Map<String, MusicStatsStore.TrackStat> counts = new HashMap<>();
-            for (MusicStatsStore.TrackStat stat : ranked) {
-                if (stat == null || stat.plays <= 0) continue;
-                MusicTrack track = trackIndex.get(stat.mediaId);
-                // Personal local ranking, not a commercial chart or a list of dead metadata.
-                if (track == null || !isVeloraDeviceTrack(track) || !isNativePlayableTrack(track)) continue;
-                Uri address = Uri.parse(track.playableUrl());
-                if ("file".equals(address.getScheme())
-                        && (address.getPath() == null || !new File(address.getPath()).isFile())) continue;
-                if (counts.put(track.key(), stat) != null) continue;
-                tracks.add(track);
-                if (tracks.size() >= 12) break;
-            }
-            if (tracks.isEmpty()) target.addView(emptyCard("Putar lagu dari perangkat untuk mengisi chart ini."));
-            else addTrackRows(target, tracks, tracks.size(), counts);
-        } else if ("added".equals(veloraDiscoveryPanel)) {
-            addSection(target, "Baru di katalog Velora", "", null);
-            if (!veloraAddedRows.isEmpty()) addTrackRows(target, veloraAddedRows, veloraAddedRows.size());
-            if (veloraAddedLoading) target.addView(emptyCard("Memeriksa audio…"));
-            else if (veloraAddedRows.isEmpty()) {
-                target.addView(emptyCard("Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi."));
-                LinearLayout actions = row();
-                addBrowseTile(actions, "Coba lagi", "Periksa ulang audio katalog", this::loadVeloraNewCatalogEntries);
-                target.addView(actions);
-            }
-        } else {
-            addVeloraMoodGrid(target);
-        }
+        LinearLayout target=column();
+        LinearLayout feature=veloraSurface(target,Color.rgb(44,40,71),BG,24);
+        veloraEyebrow(feature,"TANGGA LAGU");feature.addView(serifText("Temukan musik",27,TEXT,true));
+        TextView sub=text("Pilihan dari audio yang siap diputar",12,MUTED,false);feature.addView(sub);
+        String[][] opts={{"Populer","chart"},{"Terbaru","added"},{"Genre",""}};
+        LinearLayout nav=row();
+        for(String[] opt:opts){TextView chip=pill(opt[0],opt[1].equals(veloraDiscoveryPanel)?accentColor:PANEL_ALT,TEXT);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);lp.setMargins(dp(4),dp(8),dp(4),dp(8));
+            nav.addView(chip,lp);chip.setOnClickListener(v->{veloraDiscoveryPanel=opt[1];showPage("browse");});}
+        target.addView(nav);
+        if("chart".equals(veloraDiscoveryPanel)){
+            List<MusicTrack> nativeTracks=veloraHomeFeed();
+            if(!nativeTracks.isEmpty()){addSection(target,"Lagu populer","",null);addTrackRows(target,nativeTracks,50);}
+            else target.addView(emptyCard("Belum ada lagu yang dapat diputar."));
+            List<MusicTrack> personal=new ArrayList<>();Set<String> seen=new HashSet<>();
+            List<MusicStatsStore.TrackStat> ranked=new ArrayList<>(MusicStatsStore.getRecentlyPlayed(this,1000));
+            ranked.sort((a,c)->Integer.compare(c.plays,a.plays));
+            for(MusicStatsStore.TrackStat stat:ranked){MusicTrack t=trackIndex.get(stat.mediaId);if(t!=null&&isNativePlayableTrack(t)&&seen.add(t.key())&&personal.size()<15)personal.add(t);}
+            if(!personal.isEmpty()){addSection(target,"Paling sering kamu putar","",null);addTrackRows(target,personal,personal.size());}
+        }else if("added".equals(veloraDiscoveryPanel)){
+            List<MusicTrack> tracks=veloraHomeFeed();Collections.reverse(tracks);
+            addSection(target,"Pilihan lainnya","",null);addTrackRows(target,tracks,40);
+        }else addVeloraMoodGrid(target);
         return target;
     }
 
@@ -2938,6 +2912,12 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private void addVeloraSettingsToggle(LinearLayout view,String label,boolean checked,java.util.function.Consumer<Boolean> changed) {
+        android.widget.Switch toggle=new android.widget.Switch(this);toggle.setText(label);toggle.setTextColor(TEXT);
+        toggle.setPadding(dp(14),dp(9),dp(14),dp(9));toggle.setBackground(outlined(PANEL,LINE,18));toggle.setChecked(checked);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(58));lp.bottomMargin=dp(8);view.addView(toggle,lp);
+        toggle.setOnCheckedChangeListener((button,on)->changed.accept(on));
+    }
     private LinearLayout buildVeloraSettingsPage() {
         LinearLayout view = column();
         TextView heading = serifText(veloraSettingsGroup.isEmpty()
@@ -2951,6 +2931,24 @@ public final class MainActivity extends ComponentActivity {
                     this::backFromVeloraSettings);
         }
         switch (veloraSettingsGroup) {
+            case "Atur Beranda":
+                addVeloraSettingsToggle(view,"Lanjut dengarkan",veloraShowRecentShelf,v->{veloraShowRecentShelf=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Favorit",showLikedShelf,v->{showLikedShelf=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Tangga lagu",showChartsShelf,v->{showChartsShelf=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"DJ & Remix",showDjShelf,v->{showDjShelf=v;persistAppearance();});
+                break;
+            case "Pengaturan lirik":
+                addVeloraSettingsToggle(view,"Cari lirik online",!getVeloraLyricsProviders().isEmpty(),v->{
+                    lyricsLyricsPlusEnabled=v;lyricsBetterLyricsEnabled=v;lyricsLrclibEnabled=v;lyricsKuGouEnabled=v;
+                    lyricsPaxsenixEnabled=v;lyricsZemerEnabled=v;lyricsYouTubeMusicEnabled=v;lyricsYouTubeSubtitleEnabled=v;
+                    persistAppearance();cancelVeloraLyricsLookup();veloraLastPrefetch="";
+                });
+                addVeloraSettingsToggle(view,"Ikuti posisi lagu",lyricsAutoScroll,v->{lyricsAutoScroll=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Ketuk baris untuk lompat",lyricsTapToSeek,v->{lyricsTapToSeek=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Siapkan lirik saat mulai",lyricsAutoOpen,v->{lyricsAutoOpen=v;persistAppearance();});
+                addVeloraSettingsToggle(view,"Sorot kata",lyricsWordHighlightEnabled,v->{lyricsWordHighlightEnabled=v;persistAppearance();});
+                veloraSettingsAction(view,"Aa","Ukuran teks","Atur kenyamanan baca",this::showLyricsSizeDialog);
+                break;
             case "Pemutaran":
                 veloraSettingsAction(view, "♫", "Audio",
                         BuildConfig.VELORA_LIRAVA_PREVIEW ? "DSP 10-band · stereo width" : "Preset EQ · bass boost · reverb", this::showEqualizer);
@@ -2961,8 +2959,8 @@ public final class MainActivity extends ComponentActivity {
                         this::showSleepTimerDialog);
                 break;
             case "Lirik":
-                veloraSettingsAction(view, "♫", "Tampilan dan sumber lirik",
-                        "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
+                veloraSettingsAction(view, "♫", "Tampilan lirik",
+                        "Sinkronisasi dan ukuran teks", this::showLyricsSettingsDialog);
                 break;
             case "Tampilan":
                 veloraSettingsAction(view, "▤", "Atur Beranda", "Pilih rak musik yang ditampilkan",
@@ -3667,6 +3665,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
+        if (BuildConfig.VELORA_STANDALONE) {
+            openVeloraSettingsGroup("Pengaturan lirik");
+            return;
+        }
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             String[] names={"Auto-scroll mengikuti lagu","Ketuk baris lirik untuk seek",
                 "Siapkan lirik saat lagu mulai","LyricsPlus (4 mirror)","BetterLyrics","LRCLIB",
@@ -3853,6 +3855,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showVeloraHomeSettingsDialog() {
+        if(BuildConfig.VELORA_STANDALONE){if(!"settings".equals(page))veloraSettingsOrigin=page;openVeloraSettingsGroup("Atur Beranda");return;}
         String[] shelves = {"Baru diputar", "Lagu disukai", "Speed dial", "Untukmu",
                 "Playlist kamu", "Tangga lagu", "DJ & Remix"};
         // Work on a copy so Cancel or tapping outside never saves a half-edited layout.
@@ -4259,12 +4262,12 @@ public final class MainActivity extends ComponentActivity {
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
         int artworkHeight = BuildConfig.VELORA_STANDALONE
-                ? (screenHeightDp < 720f ? 164 : 232) : (screenHeightDp < 720f ? 205 : 245);
+                ? Math.max(156, Math.min(getResources().getConfiguration().screenWidthDp - 44,screenHeightDp < 720f ? 246 : 302)) : (screenHeightDp < 720f ? 205 : 245);
         LinearLayout nowBadge = addStatusBadge((BuildConfig.VELORA_STANDALONE ? "SEDANG DIPUTAR  ·  " : "NOW PLAYING  ·  ") + APP_BRAND);
         LinearLayout.LayoutParams nowBadgeParams = new LinearLayout.LayoutParams(-2, -2);
         nowBadgeParams.gravity = Gravity.CENTER_HORIZONTAL;
         nowBadgeParams.setMargins(0, dp(6), 0, dp(5));
-        view.addView(nowBadge, nowBadgeParams);
+        if (!BuildConfig.VELORA_STANDALONE) view.addView(nowBadge, nowBadgeParams);
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 67, 52, 42), Color.argb(224, 25, 22, 19),
@@ -4288,12 +4291,13 @@ public final class MainActivity extends ComponentActivity {
             nowPlayingAura = new VeloraAuraView(this, accentColor);
             artFrame.addView(nowPlayingAura, new FrameLayout.LayoutParams(-1, -1));
         }
-        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkHeight));
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(BuildConfig.VELORA_STANDALONE ? dp(artworkHeight) : -1, dp(artworkHeight));
+        afp.gravity = Gravity.CENTER_HORIZONTAL;
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
         loadArtwork(art, currentTrack);
 
-        TextView title = serifText(currentTrack.title, 24, TEXT, false);
+        TextView title = serifText(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(currentTrack.title) : currentTrack.title, 24, TEXT, false);
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(3);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -4459,7 +4463,7 @@ public final class MainActivity extends ComponentActivity {
         });
         LinearLayout.LayoutParams volumeParams = new LinearLayout.LayoutParams(-1, -2);
         volumeParams.setMargins(0, dp(4), 0, dp(8));
-        view.addView(volumeRow, volumeParams);
+        if (!BuildConfig.VELORA_STANDALONE) view.addView(volumeRow, volumeParams);
 
         TextView lyrics = pill("LIRIK", PANEL, accentColor);
         TextView queue = pill("ANTREAN", PANEL, TEXT);
@@ -4473,13 +4477,18 @@ public final class MainActivity extends ComponentActivity {
             share.setContentDescription("Bagikan lagu");
             timer.setContentDescription("Timer tidur");
             moreOptions.setContentDescription("Kontrol pemutar lainnya");
-            addVeloraNowPlayingActions(view, playerActions);
+            lyrics.setText("♫  Lirik"); queue.setText("≡  Antrean"); moreOptions.setText("⋯");
+            if (VeloraDisplayMetadata.explicitInstrumental(currentTrack.title)
+                    || VeloraLiravaRadio.SOURCE.equals(currentTrack.source))
+                addVeloraNowPlayingActions(view, new TextView[]{queue,moreOptions});
+            else addVeloraNowPlayingActions(view, new TextView[]{lyrics,queue,moreOptions});
         } else {
             LinearLayout more = row();
             more.setGravity(Gravity.CENTER);
             for (TextView action : playerActions) {
                 action.setTextSize(9);
-                action.setBackground(outlined(PANEL, LINE, 15));
+                action.setBackground(outlined(PANEL_ALT, LINE, 22));
+                installPressFeedback(action);
                 action.setMinHeight(dp(48));
                 LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(48), 1);
                 actionParams.setMargins(dp(3), 0, dp(3), 0);
@@ -4543,9 +4552,7 @@ public final class MainActivity extends ComponentActivity {
         List<String> actions = new ArrayList<>(Arrays.asList("Favorit", "Tambah ke playlist",
                 "Info sumber", "Kecepatan", "Volume", "Equalizer", "Lirik manual", "Lewati keheningan"));
         if (BuildConfig.VELORA_STANDALONE) {
-            actions.add("Radio lokal · Putar yang serupa");
-            if (canBrowseVeloraDeviceArtist(currentTrack)) actions.add("Buka artis di perangkat");
-            showVeloraPlayerControls(actions);
+            showVeloraCompactControls();
             return;
         }
         new AlertDialog.Builder(this)
@@ -4569,6 +4576,36 @@ public final class MainActivity extends ComponentActivity {
             case 9: openVeloraDeviceArtist(); break;
             default: break;
         }
+    }
+
+    private void showVeloraCompactControls() {
+        if(currentTrack==null)return;
+        MusicTrack selected=currentTrack;
+        final Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel=column();panel.setPadding(dp(16),dp(18),dp(16),dp(12));panel.setBackground(outlined(PANEL,LINE,28));
+        LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);ImageView image=coverView(56);loadArtwork(image,selected);header.addView(image);
+        LinearLayout meta=column();meta.setPadding(dp(12),0,0,0);TextView title=text(VeloraDisplayMetadata.title(selected.title),15,TEXT,true);title.setMaxLines(2);meta.addView(title);
+        String artist=veloraSearchArtist(selected);if(!artist.isEmpty())meta.addView(text(artist,12,MUTED,false));
+        header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));panel.addView(header);
+        String[] labels={"♡\nFavorit","+\nPlaylist","◷\nTimer","↗\nBagikan","♫\nAudio","ⓘ\nDetail"};
+        Runnable[] actions={()->{toggleFavorite(selected);showPage("now");},()->showAddToPlaylistDialog(selected),
+                this::showSleepTimerDialog,()->{Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");
+                    share.putExtra(Intent.EXTRA_TEXT,VeloraDisplayMetadata.title(selected.title)+" — "+veloraSearchArtist(selected));startActivity(Intent.createChooser(share,"Bagikan lagu"));},
+                ()->new AlertDialog.Builder(this).setTitle("Audio")
+                        .setItems(new String[]{"Equalizer","Kecepatan","Volume","Lewati keheningan"},(d,which)->{
+                            if(which==0)showEqualizer();else if(which==1)showPlaybackSpeedDialog();
+                            else if(which==2)showVolumeDialog();else showSkipSilenceDialog();
+                        }).show(),()->{if(!selected.license.isEmpty())showLicenseInfo(selected);else showTrackSourceInfo(selected);}};
+        for(int i=0;i<labels.length;i+=3){
+            LinearLayout tiles=row();
+            for(int j=i;j<i+3;j++){
+                int index=j;TextView item=pill(labels[j],PANEL_ALT,TEXT);item.setTextSize(13);item.setMaxLines(2);
+                item.setBackground(outlined(PANEL_ALT,LINE,19));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(73),1);lp.setMargins(dp(3),dp(8),dp(3),0);
+                tiles.addView(item,lp);item.setOnClickListener(v->{dialog.dismiss();actions[index].run();});installPressFeedback(item);
+            }panel.addView(tiles);
+        }
+        TextView dismiss=text("Tutup",13,MUTED,true);dismiss.setGravity(Gravity.CENTER);dismiss.setPadding(0,dp(14),0,dp(4));panel.addView(dismiss);dismiss.setOnClickListener(v->dialog.dismiss());
+        dialog.setContentView(panel);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.setLayout(-1,-2);window.setGravity(Gravity.BOTTOM);}
     }
 
     private void showVeloraPlayerControls(List<String> actions) {
@@ -4895,7 +4932,7 @@ public final class MainActivity extends ComponentActivity {
         card.addView(art);
         String artScheme = Uri.parse(track.artworkUrl).getScheme();
         if (!localArtworkOnly || "file".equals(artScheme) || "content".equals(artScheme)) loadArtwork(art, track);
-        TextView title = text(track.title, 12, TEXT, true);
+        TextView title = text(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(track.title) : track.title, 12, TEXT, true);
         title.setMaxLines(2);
         title.setPadding(0, dp(7), 0, 0);
         card.addView(title);
@@ -4943,7 +4980,7 @@ public final class MainActivity extends ComponentActivity {
             loadArtwork(art, track);
             LinearLayout meta = column();
             meta.setPadding(dp(10), 0, dp(4), 0);
-            TextView title = text(track.title, 12, TEXT, true);
+            TextView title = text(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(track.title) : track.title, 12, TEXT, true);
             title.setMaxLines(1);
             boolean compactResult = BuildConfig.VELORA_STANDALONE && "search".equals(page);
             String creditedArtist = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track) : track.artist;
@@ -4985,7 +5022,7 @@ public final class MainActivity extends ComponentActivity {
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
-            item.setContentDescription("Lagu: " + track.title
+            item.setContentDescription("Lagu: " + (BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(track.title) : track.title)
                     + (creditedArtist.isEmpty() ? "" : " · Artis: " + creditedArtist)
                     + (isDiscoveryMetadataTrack(track)
                     ? " · metadata katalog, belum tentu dapat diputar" : "")
@@ -4997,10 +5034,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private String veloraSearchArtist(MusicTrack track) {
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW && "audius".equals(track.source)) {
-            return VeloraByline.trustedArtist(track.artist, "local", track.provider, track.title, track.license);
-        }
-        return VeloraByline.trustedArtist(track.artist, track.source, track.provider, track.title, track.license);
+        return VeloraDisplayMetadata.artist(track.artist, track.source, track.provider, track.title, track.license);
     }
 
     private void addSection(LinearLayout target, String title, String action, Runnable click) {
@@ -6407,7 +6441,7 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
         if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);
         if (currentTrack != null) {
-            miniTitle.setText(currentTrack.title);
+            miniTitle.setText(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(currentTrack.title) : currentTrack.title);
             String creditedArtist = BuildConfig.VELORA_STANDALONE
                     ? veloraSearchArtist(currentTrack) : currentTrack.artist;
             miniArtist.setText(creditedArtist);
@@ -7788,7 +7822,10 @@ public final class MainActivity extends ComponentActivity {
     private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
         if (!isCurrentLyricsRecording(track) || isVeloraDeviceTrack(track)) return;
         List<String> providers = getVeloraLyricsProviders();
-        boolean supported = !track.title.trim().isEmpty() && !veloraSearchArtist(track).isEmpty()
+        String credit=veloraSearchArtist(track);
+        boolean titleOnly=credit.isEmpty();
+        boolean supported = !track.title.trim().isEmpty() && (!titleOnly || lyricsLrclibEnabled && track.durationMs>0)
+                && !VeloraDisplayMetadata.explicitInstrumental(track.title)
                 && !"podcast".equals(track.source) && !VeloraLiravaRadio.SOURCE.equals(track.source);
         String key = veloraLyricsKey(track, providers);
         LyricsSource.LyricsResult cached = veloraLyricsCache.get(key);
@@ -7827,8 +7864,12 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
-                    if (BuildConfig.VELORA_LIRAVA_PREVIEW) result = LyricsSource.findLiravaLyrics(track, providers);
-                    else result = LyricsSource.findCatalogLyrics(track, true);
+                    if(titleOnly) result=LyricsSource.findUniqueTitleLyrics(track);
+                    else {
+                        MusicTrack cleaned=new MusicTrack(track.id,VeloraDisplayMetadata.title(track.title),credit,track.album,track.artworkUrl,track.streamUrl,track.source,track.sourceUrl,track.durationMs,track.downloadable,track.provider,track.license,track.licenseUrl,track.attribution);
+                        if (BuildConfig.VELORA_LIRAVA_PREVIEW) result = LyricsSource.findLiravaLyrics(cleaned, providers);
+                        else result = LyricsSource.findCatalogLyrics(cleaned, true);
+                    }
                 } catch (LyricsSource.LyricsException refusalOrTemporary) {
                     // 401/403/415 and other terminal HTTP responses never surface a Retry action.
                     state = refusalOrTemporary.shouldRetry()
@@ -7879,7 +7920,7 @@ public final class MainActivity extends ComponentActivity {
         LOCAL_LOADING("Memeriksa lirik…", "Hanya memeriksa file audio di perangkat."),
         LOCAL_MISS("Lirik belum tersedia", "File ini belum punya tag lirik yang didukung. Kamu bisa impor LRC/TXT."),
         DISABLED("Katalog lirik nonaktif", "Kamu tetap bisa memakai lirik dari perangkat."),
-        UNTRUSTED("Lirik belum tersedia", "Artis untuk rekaman ini belum terverifikasi."),
+        UNTRUSTED("Lirik belum tersedia", ""),
         NO_MATCH("Lirik belum tersedia", "Belum ada lirik yang cocok dengan rekaman ini."),
         RESTRICTED("Lirik belum tersedia", "Katalog tidak mengizinkan permintaan ini."),
         TEMPORARY("Katalog belum merespons", "Coba pencarian katalog lagi atau tambahkan lirik sendiri.");
@@ -7906,13 +7947,13 @@ public final class MainActivity extends ComponentActivity {
         close.setContentDescription("Tutup lirik");
         close.setOnClickListener(v -> dialog.dismiss());
         bar.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        bar.addView(serifText("Lirik · Velora", 24, TEXT, false),
+        bar.addView(serifText("Lirik",24,TEXT,false),
                 new LinearLayout.LayoutParams(0, -2, 1));
         screen.addView(bar);
         LinearLayout recording = column();
         recording.setPadding(dp(16), dp(12), dp(16), dp(12));
         recording.setBackground(outlined(PANEL, LINE, 16));
-        recording.addView(text(track.title, 16, TEXT, true));
+        recording.addView(text(VeloraDisplayMetadata.title(track.title),16,TEXT,true));
         String artist = veloraSearchArtist(track);
         if (!artist.isEmpty()) recording.addView(text(artist, 13, MUTED, false));
         screen.addView(recording);

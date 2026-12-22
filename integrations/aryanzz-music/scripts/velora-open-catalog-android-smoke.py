@@ -546,6 +546,10 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
     adb("logcat", "-c")
     tap(result)
     check_playing()
+    if CASE == "indexed-jamendo":
+        session=adb("shell","dumpsys","media_session").decode(errors="replace")
+        assert TITLE in session and ARTIST in session, "MediaSession lost exact song/artist metadata"
+        print("PASS Android media session contains the exact native title and artist",flush=True)
     print("PASS authorized audio through ordinary Velora search and native player:", CASE, flush=True)
     raise SystemExit(0)
 

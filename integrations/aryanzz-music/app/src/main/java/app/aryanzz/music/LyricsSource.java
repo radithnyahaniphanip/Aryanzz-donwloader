@@ -169,8 +169,49 @@ public final class LyricsSource {
         );
     }
 
+    /** Title-only fallback: never sends an uploader email. Match exact title and ±2 s,
+     * and decline ambiguous artists or conflicting lyric text. */
+    static LyricsResult findUniqueTitleLyrics(MusicTrack track) throws Exception {
+        if(track==null || track.durationMs<=0 || VeloraDisplayMetadata.explicitInstrumental(track.title)) return null;
+        String title=VeloraDisplayMetadata.title(track.title);
+        Uri search=Uri.parse(LRCLIB_ENDPOINT+"search").buildUpon().appendQueryParameter("track_name",title).build();
+        String body=fetchCatalogBodyWithRetry(search.toString(),true);
+        if(body==null)return null;
+        JSONObject record=uniqueTitleCandidate(title,track.durationMs,new JSONArray(body));
+        if(record==null)return null;
+        String synced=record.optString("syncedLyrics",""),plain=record.optString("plainLyrics","");
+        if("null".equals(synced))synced="";
+        if("null".equals(plain))plain="";
+        return new LyricsResult(record.optString("trackName",title),record.optString("artistName",""),
+                synced,plain,Math.round(record.optDouble("duration",0)*1000),"LRCLIB",
+                "Kecocokan berdasarkan judul dan durasi.",false,0,synced.isEmpty()?"plain":"provider",0L);
+    }
+
+    static JSONObject uniqueTitleCandidate(String title,long duration,JSONArray results) {
+        if(duration<=0||results==null)return null;
+        JSONObject selected=null;
+        String credit="",plain="";
+        for(int i=0;i<results.length();i++){
+            JSONObject record=results.optJSONObject(i);
+            if(record==null || !normalizeCatalogText(title).equals(normalizeCatalogText(record.optString("trackName","")))
+                    || record.optDouble("duration",0)<=0
+                    || Math.abs(duration-Math.round(record.optDouble("duration",0)*1000))>2000)continue;
+            if(record.optBoolean("instrumental",false))return null;
+            String artist=normalizeCatalogText(record.optString("artistName",""));
+            String p=record.optString("plainLyrics",""),sy=record.optString("syncedLyrics","");
+            if("null".equals(p))p="";if("null".equals(sy))sy="";
+            if(artist.isEmpty()||(p.trim().isEmpty()&&sy.trim().isEmpty()))continue;
+            if(selected==null){selected=record;credit=artist;plain=p;}
+            else {
+                if(!credit.equals(artist)||plain.isEmpty()||!plain.equals(p))return null;
+                if(selected.optString("syncedLyrics","").isEmpty()&&!sy.isEmpty())selected=record;
+            }
+        }
+        return selected;
+    }
+
     private static boolean isCatalogMatch(MusicTrack track, JSONObject record) {
-        if (track == null || record == null) return false;
+        if (track == null || record == null || record.optBoolean("instrumental",false)) return false;
         String wantedTitle = normalizeCatalogText(track.title);
         String foundTitle = normalizeCatalogText(record.optString("trackName", ""));
         String wantedArtist = normalizeCatalogText(track.artist);

@@ -24,10 +24,12 @@ import com.google.common.util.concurrent.MoreExecutors;
 final class VeloraMediaCardArtwork implements BitmapLoader {
     private final BitmapLoader delegate;
     private final Bitmap logo;
+    private final Context app;
 
     VeloraMediaCardArtwork(Context context) {
+        app = context.getApplicationContext();
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setConnectTimeoutMs(2500).setReadTimeoutMs(3500);
+                .setConnectTimeoutMs(6500).setReadTimeoutMs(12000);
         delegate = new CacheBitmapLoader(new DataSourceBitmapLoader(
                 DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get(),
                 new DefaultDataSource.Factory(context, http), null, 384));
@@ -43,7 +45,19 @@ final class VeloraMediaCardArtwork implements BitmapLoader {
     }
 
     @Override public ListenableFuture<Bitmap> loadBitmap(Uri uri) {
-        return withLogo(delegate.loadBitmap(uri));
+        String address=uri.toString();
+        boolean provider=AudiusSource.isSafeArtwork(address) || address.matches("https://api\\.openverse\\.org/v1/audio/[0-9a-f-]{36}/thumb/");
+        if(!provider) return withLogo(delegate.loadBitmap(uri));
+        ListenableFuture<Bitmap> cached=Futures.submit(()->VeloraCoverCache.read(app.getCacheDir(),address),
+                DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get());
+        ListenableFuture<Bitmap> actual=Futures.transformAsync(cached, bitmap->{
+            if(bitmap!=null)return Futures.immediateFuture(bitmap);
+            return Futures.transform(delegate.loadBitmap(uri), image->{
+                if(image!=null)VeloraCoverCache.write(app.getCacheDir(),address,image);
+                return image;
+            }, DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get());
+        },MoreExecutors.directExecutor());
+        return withLogo(actual);
     }
 
     @Override public ListenableFuture<Bitmap> loadBitmapFromMetadata(MediaMetadata metadata) {

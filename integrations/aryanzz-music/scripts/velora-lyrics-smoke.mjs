@@ -18,14 +18,16 @@ assert.match(lookup, /showVeloraLyricsStatus\(veloraLyricsScreen, track, VeloraL
 assert.match(lookup, /postDelayed\(request\.timeout, 24000L\)/);
 assert.match(lookup, /BuildConfig\.VELORA_LIRAVA_PREVIEW\) main\.postDelayed\(request\.timeout, 20000L\)/);
 assert.match(action, /BuildConfig\.VELORA_LIRAVA_PREVIEW && !isVeloraDeviceTrack\(track\)[\s\S]*startVeloraLyricsLookup\(track, true\);\s*return;/);
-assert.match(lookup, /LyricsSource\.findLiravaLyrics\(track, providers\)/);
+assert.match(lookup, /LyricsSource\.findLiravaLyrics\(cleaned, providers\)/);
+assert.match(lookup, /if\(titleOnly\) result=LyricsSource\.findUniqueTitleLyrics\(track\)/);
+assert.match(source, /uniqueTitleCandidate\(title,track\.durationMs,new JSONArray\(body\)\)/);
 assert.match(lookup, /if \(request != veloraLyricsRequest\) return;[\s\S]*!isCurrentLyricsRecording\(request\.track\)/);
 assert.match(lookup, /request\.key\.equals\(veloraLyricsScreenKey\)/);
 assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, getVeloraLyricsProviders\(\)\)\)/);
 assert.match(lookup, /"Lirik belum tersedia"/);
 assert.match(lookup, /"Katalog lirik nonaktif"/);
 assert.match(lookup, /!isCurrentLyricsRecording\(track\) \|\| isVeloraDeviceTrack\(track\)/);
-assert.match(lookup, /LyricsSource\.findCatalogLyrics\(track, true\)/);
+assert.match(lookup, /LyricsSource\.findCatalogLyrics\(cleaned, true\)/);
 assert.match(lookup, /refusalOrTemporary\.shouldRetry\(\)[\s\S]*VeloraLyricsState\.TEMPORARY : VeloraLyricsState\.RESTRICTED/);
 assert.match(lookup, /if \(state == VeloraLyricsState\.TEMPORARY\)[\s\S]*startVeloraLyricsLookup\(track, true\)/);
 assert.doesNotMatch(lookup, /findWithAi|requestAiLyricsFallback|Coba AI Lyrics|findWithProviders/);

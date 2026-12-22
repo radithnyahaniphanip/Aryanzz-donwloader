@@ -68,11 +68,19 @@ public final class MusicTrack {
 
     public MediaItem toMediaItem() {
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album);
+                .setTitle(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(title) : title)
+                .setArtist(BuildConfig.VELORA_STANDALONE
+                        ? VeloraDisplayMetadata.artist(artist,source,provider,title,license) : artist)
+                .setAlbumTitle(BuildConfig.VELORA_STANDALONE ? "" : album);
         if (!artworkUrl.isEmpty()) {
-            try { metadata.setArtworkUri(Uri.parse(artworkUrl)); } catch (Exception ignored) {}
+            try {
+                Uri cover=Uri.parse(artworkUrl);
+                if (!BuildConfig.VELORA_STANDALONE || VeloraDisplayMetadata.providerCover(source,id,artworkUrl)
+                        || (("local".equals(source) || "offline".equals(source))
+                        && ("file".equals(cover.getScheme()) || "content".equals(cover.getScheme())))) {
+                    metadata.setArtworkUri(cover);
+                }
+            } catch (Exception ignored) {}
         }
         return new MediaItem.Builder().setMediaId(key()).setUri(Uri.parse(playableUrl()))
                 .setMediaMetadata(metadata.build()).build();
