@@ -43,9 +43,21 @@ final class VeloraOpenRecording {
             VeloraLicensedLyrics.TITLE, VeloraLicensedLyrics.ARTIST, VeloraLicensedLyrics.PAGE_ID,
             VeloraLicensedLyrics.LICENSE, VeloraLicensedLyrics.SHA1);
 
+    // Exact open recordings with byte-for-byte source and complete audio decoding verified.
+    static final VeloraOpenRecording JAPIN_SIGAM = commons(
+            "Musik Pengiring Tari Japin Sigam", "Ardzun", 132304865L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "3cbacaee421781f940bcd7d92ee4b416270bb83e");
+    static final VeloraOpenRecording REBAB_BOROBUDUR = commons(
+            "Rebab ing Borobudur", "RTB45", 121870258L,
+            "https://creativecommons.org/licenses/by/4.0", "ff6242a829cf3823f82bba63dd0a35bae7701bdd");
+    static final VeloraOpenRecording TOKECANG_DUOVIOTHEO = commons(
+            "Jawa Barat - Tokecang", "Duoviotheo", 75436128L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "d15098e287f3053c7b6895c77e20bcc8a12a64b9");
+
     private static final VeloraOpenRecording[] RECORDINGS = {
             GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE,
-            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910
+            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910, JAPIN_SIGAM, REBAB_BOROBUDUR,
+            TOKECANG_DUOVIOTHEO
     };
     private static final Map<String, VeloraOpenRecording> INDEX = buildIndex();
 
@@ -92,6 +104,9 @@ final class VeloraOpenRecording {
         index(entries, GUNDHUL_PACUL, "Gundul-Gundul Pacul", GUNDHUL_PACUL.sourceTitle);
         index(entries, CUBLAK_SUWENG, CUBLAK_SUWENG.sourceTitle);
         index(entries, AULD_LANG_SYNE_1910, "Auld Lang Syne 1910", "Frank C Stanley Auld Lang Syne");
+        index(entries, JAPIN_SIGAM, "Tari Japin Sigam");
+        index(entries, REBAB_BOROBUDUR);
+        index(entries, TOKECANG_DUOVIOTHEO, "Tokecang Duoviotheo");
         return Collections.unmodifiableMap(entries);
     }
 
