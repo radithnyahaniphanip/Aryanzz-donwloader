@@ -59,6 +59,45 @@ public final class MusicCatalogRepository {
         return filterPresetEvidence(query, results);
     }
 
+    /** Independent search of Jamendo recordings indexed by the official Openverse API.
+     * The media is streamed directly from Jamendo, not from an arbitrary proxy. */
+    static List<MusicTrack> searchIndexedJamendo(String query) throws Exception {
+        List<MusicTrack> tracks = new ArrayList<>();
+        Exception lastError = null;
+        for (String variant : queryVariants(query, 2)) {
+            try {
+                List<MusicTrack> candidate = OpenverseSource.search(variant, 20, "jamendo");
+                candidate.removeIf(t -> !isIndexedJamendo(t));
+                addUnique(tracks, candidate, 40);
+                if (!tracks.isEmpty()) break;
+            } catch (Exception error) { lastError = error; }
+        }
+        if (tracks.isEmpty() && lastError != null) throw lastError;
+        return filterPresetEvidence(query, tracks);
+    }
+
+    static boolean isIndexedJamendo(MusicTrack track) {
+        if (track == null || !"openverse".equals(track.source)
+                || !"jamendo".equalsIgnoreCase(track.provider) || track.durationMs <= 0
+                || VeloraFullTrackPolicy.isClip(track.title)
+                || OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()
+                || track.attribution.isEmpty()) return false;
+        try {
+            java.net.URI source = new java.net.URI(track.sourceUrl);
+            java.net.URI audio = new java.net.URI(track.streamUrl);
+            String path = source.getPath();
+            if (!"https".equals(source.getScheme()) || !"www.jamendo.com".equalsIgnoreCase(source.getHost())
+                    || source.getPort() != -1 || source.getRawUserInfo() != null
+                    || !path.matches("/track/[0-9]+") || source.getRawQuery() != null) return false;
+            String id = path.substring("/track/".length());
+            return "https".equals(audio.getScheme()) && audio.getHost() != null
+                    && audio.getHost().matches("prod-[0-9]+\\.storage\\.jamendo\\.com")
+                    && audio.getPort() == -1 && audio.getRawUserInfo() == null
+                    && audio.getRawFragment() == null && "/".equals(audio.getPath())
+                    && ("trackid=" + id + "&format=mp32").equals(audio.getRawQuery());
+        } catch (Exception error) { return false; }
+    }
+
     public static List<MusicTrack> searchInternetArchive(String query) throws Exception {
         List<MusicTrack> results = new ArrayList<>();
         Exception lastError = null;

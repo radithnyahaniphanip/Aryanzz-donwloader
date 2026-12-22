@@ -45,7 +45,18 @@ final class MusicSearchRelevance {
             {"Italian Pop", "italian pop", "pop italiano", "musik italia"},
             {"Portuguese Pop", "portuguese pop", "pop português"},
             {"Bhangra", "bhangra", "punjabi pop", "ਪੰਜਾਬੀ ਸੰਗੀਤ"},
-            {"Indonesian Pop", "indonesian pop", "lagu pop indonesia", "pop indonesia", "musik indonesia"}
+            {"Indonesian Pop", "indonesian pop", "lagu pop indonesia", "pop indonesia", "musik indonesia"},
+            {"Dangdut", "dangdut", "dangdut koplo"},
+            {"Keroncong", "keroncong", "kroncong"},
+            {"Campursari", "campursari", "campur sari"},
+            {"Pop Sunda", "pop sunda", "lagu sunda", "sundanese pop"},
+            {"Tarling", "tarling", "tarling cirebon"},
+            {"Pop Minang", "pop minang", "lagu minang"},
+            {"Pop Batak", "pop batak", "lagu batak"},
+            {"Pop Jawa", "pop jawa", "lagu jawa", "javanese pop"},
+            {"Pop Bali", "pop bali", "lagu bali"},
+            {"Pop Papua", "pop papua", "lagu papua"},
+            {"Pop Ambon", "pop ambon", "lagu ambon", "maluku pop"}
     };
     static String[][] worldPresets(boolean remix) {
         String[][] result = new String[WORLD_GENRES.length][2];

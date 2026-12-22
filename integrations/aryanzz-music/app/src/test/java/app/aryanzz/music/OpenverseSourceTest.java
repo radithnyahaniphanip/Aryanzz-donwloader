@@ -63,6 +63,24 @@ public final class OpenverseSourceTest {
         assertEquals("pdm", result.get(4).id);
         assertEquals("Public Domain 1.0", result.get(4).license);
     }
+    @Test public void indexedJamendoRequiresExactTrackIdentityAndFullMediaRoute() throws Exception {
+        JSONObject verified = entry("jamendo-fixture")
+                .put("title", "Night Dancing Remix")
+                .put("provider", "jamendo")
+                .put("duration", 255000)
+                .put("url", "https://prod-1.storage.jamendo.com/?trackid=1463201&format=mp32")
+                .put("foreign_landing_url", "https://www.jamendo.com/track/1463201");
+        MusicTrack track = OpenverseSource.parseResults(new JSONObject().put("results",
+                new JSONArray().put(verified)).toString(), 1).get(0);
+        assertTrue(MusicCatalogRepository.isIndexedJamendo(track));
+        JSONObject wrong = new JSONObject(verified.toString()).put("url",
+                "https://prod-1.storage.jamendo.com/?trackid=123&format=mp32");
+        assertFalse(MusicCatalogRepository.isIndexedJamendo(OpenverseSource.parseResults(
+                new JSONObject().put("results", new JSONArray().put(wrong)).toString(), 1).get(0)));
+        JSONObject preview = new JSONObject(verified.toString()).put("title", "Night Dancing [Preview]");
+        assertFalse(MusicCatalogRepository.isIndexedJamendo(OpenverseSource.parseResults(
+                new JSONObject().put("results", new JSONArray().put(preview)).toString(), 1).get(0)));
+    }
     @org.junit.Test
     public void recognizesOnlyFunkwhaleTrackLicenseIdentifiersThatPermitReuse() {
         assertEquals("https://creativecommons.org/publicdomain/zero/1.0/",

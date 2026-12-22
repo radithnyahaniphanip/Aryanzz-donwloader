@@ -84,6 +84,17 @@ public class VeloraOpenRecordingTest {
                 "https://creativecommons.org/licenses/by-sa/4.0")));
     }
 
+    @Test public void jamendoRecordingPinRequiresArtistForAmbiguousTitle() {
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Hujan"));
+        assertSame(VeloraOpenRecording.HUJAN_KURNIA,
+                VeloraOpenRecording.optedInMatch(true, "Hujan Kurnia Destrianto"));
+        assertSame(VeloraOpenRecording.MY_INDONESIA,
+                VeloraOpenRecording.optedInMatch(true, "My Indonesia PJN"));
+        assertSame(VeloraOpenRecording.HUJAN_KURNIA,
+                VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse("https://www.jamendo.com/track/1437280")));
+        assertNull(VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse("https://www.jamendo.com/track/99999")));
+    }
+
     @Test public void overlappingAliasNeverSelectsAnArbitraryRecording() {
         Map<String, VeloraOpenRecording> entries = new HashMap<>();
         VeloraOpenRecording.index(entries, VeloraOpenRecording.ACOUSTIC_SHUFFLE, "ambiguous test");

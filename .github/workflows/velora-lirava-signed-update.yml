@@ -156,10 +156,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            if [ -f "$RUNNER_TEMP/previous-velora.apk" ]; then adb install "$RUNNER_TEMP/previous-velora.apk" && adb install -r velora-signed/velora-lirava.apk; fi
+            set -e
+            if [ -f "$RUNNER_TEMP/previous-velora.apk" ]; then
+              adb install "$RUNNER_TEMP/previous-velora.apk"
+              adb install -r velora-signed/velora-lirava.apk
+            fi
             mkdir -p velora-artifact
             cp velora-signed/velora-lirava.apk velora-artifact/Velora-QA.apk
             VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=reviewed-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=indexed-jamendo VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
       - name: Publish verified Velora update
         if: success() && vars.VELORA_PUBLIC_UPDATE_CHANNEL != 'false'
         env:

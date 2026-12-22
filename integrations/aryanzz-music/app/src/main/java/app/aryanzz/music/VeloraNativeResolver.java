@@ -19,6 +19,7 @@ final class VeloraNativeResolver {
         List<Provider> providers = new ArrayList<>();
         providers.add(MusicCatalogRepository::searchAudius);
         providers.add(q -> MusicCatalogRepository.searchOpenverse(q, ""));
+        providers.add(MusicCatalogRepository::searchIndexedJamendo);
         providers.add(MusicCatalogRepository::searchInternetArchive);
         providers.add(MusicCatalogRepository::searchWikimedia);
         providers.add(MusicCatalogRepository::searchCcMixter);

@@ -5134,6 +5134,8 @@ public final class MainActivity extends ComponentActivity {
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(MusicCatalogRepository.searchIndexedJamendo("indonesia")); }
+            catch (Exception error) { Log.w(TAG, "Jamendo Indonesia discovery unavailable.", error); }
             try { result.addAll(OpenverseSource.search("popular music", 18)); }
             catch (Exception error) { Log.w(TAG, "Openverse popular music unavailable.", error); }
             publishTrending(result, completedTrendingSources);
@@ -5217,6 +5219,8 @@ public final class MainActivity extends ComponentActivity {
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(MusicCatalogRepository.searchIndexedJamendo("dance remix")); }
+            catch (Exception error) { Log.w(TAG, "Jamendo DJ catalogue unavailable.", error); }
             String[] queries = {"DJ remix", "electronic dance music", "funkot remix", "nightcore",
                     "dangdut koplo", "sholawat remix", "campursari"};
             for (String query : queries) {
@@ -5486,11 +5490,13 @@ public final class MainActivity extends ComponentActivity {
         final boolean jamendoConfigured = JamendoSource.isConfigured();
         final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
-        final int expected = 6 + (jamendoConfigured ? 1 : 0)
+        final int expected = 7 + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchIndexedJamendo(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchInternetArchive(providerQuery));
         final String requestScope = searchScope;
