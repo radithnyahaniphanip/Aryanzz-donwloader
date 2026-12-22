@@ -250,6 +250,9 @@ public final class MainActivity extends ComponentActivity {
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
     private int veloraSearchAutoPages;
+    private boolean veloraSearchTouchActive;
+    private float veloraSearchDownY;
+    private long veloraLastUserSearchScroll;
     private final VeloraCatalogContinuation veloraCatalogContinuation = new VeloraCatalogContinuation();
     private WikimediaSource.NextPage veloraCommonsNextPage;
     private boolean veloraCommonsCursorInvalidated;
@@ -615,7 +618,30 @@ public final class MainActivity extends ComponentActivity {
         root.addView(header);
         animateShellEntrance(header, 0L);
 
-        scroll = new ScrollView(this);
+        scroll = new ScrollView(this) {
+            @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+                boolean onSearch=BuildConfig.VELORA_STANDALONE && "search".equals(page);
+                int action=event.getActionMasked();
+                if (onSearch && action==android.view.MotionEvent.ACTION_DOWN) {
+                    veloraSearchTouchActive=true;veloraSearchDownY=event.getY();
+                }
+                boolean handled=super.dispatchTouchEvent(event);
+                if (action==android.view.MotionEvent.ACTION_UP || action==android.view.MotionEvent.ACTION_CANCEL) {
+                    veloraSearchTouchActive=false;
+                    if (onSearch && action==android.view.MotionEvent.ACTION_UP) {
+                        if (veloraSearchDownY-event.getY()>dp(35)) {
+                            veloraLastUserSearchScroll=android.os.SystemClock.elapsedRealtime();
+                            post(() -> maybeContinueVeloraSearch());
+                        }
+                        post(() -> {
+                            if (veloraSearchRenderDeferred && "search".equals(page) && !shouldDeferVeloraSearchRender())
+                                refreshCurrentPagePreservingScroll();
+                        });
+                    }
+                }
+                return handled;
+            }
+        };
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> {
@@ -623,10 +649,8 @@ public final class MainActivity extends ComponentActivity {
                     && pageHost != null && sy + scroll.getHeight() >= pageHost.getHeight() - dp(420))
                 extendVeloraHome();
             if (BuildConfig.VELORA_STANDALONE && "search".equals(page) && sy > oy
-                    && !searchLoading && pageHost != null && sy + scroll.getHeight() >= pageHost.getHeight() - dp(420)) {
-                String edited = activeVeloraSearchInput == null ? searchQuery : activeVeloraSearchInput.getText().toString();
-                loadVeloraCatalogContinuation(edited);
-            }
+                    && !veloraSearchTouchActive && android.os.SystemClock.elapsedRealtime()-veloraLastUserSearchScroll < 1000L)
+                maybeContinueVeloraSearch();
         });
         pageHost = column();
         pageHost.setPadding(dp(18), dp(7), dp(18), dp(22));
@@ -6055,6 +6079,13 @@ public final class MainActivity extends ComponentActivity {
         return page.tracks;
     }
 
+    private void maybeContinueVeloraSearch() {
+        if (veloraSearchTouchActive || searchLoading || !"search".equals(page) || scroll==null || pageHost==null
+                || scroll.getScrollY()+scroll.getHeight()<pageHost.getHeight()-dp(420)) return;
+        String edited=activeVeloraSearchInput==null?searchQuery:activeVeloraSearchInput.getText().toString();
+        loadVeloraCatalogContinuation(edited);
+    }
+
     private void loadVeloraCatalogContinuation(String editedQuery) {
         if (!BuildConfig.VELORA_STANDALONE || searchLoading || !"search".equals(page)) return;
         final int requestId = searchGeneration;
@@ -6109,8 +6140,8 @@ public final class MainActivity extends ComponentActivity {
 
     private boolean shouldDeferVeloraSearchRender() {
         EditText input = activeVeloraSearchInput;
-        return BuildConfig.VELORA_STANDALONE && input != null && input.isAttachedToWindow()
-                && SearchInputRefreshPolicy.shouldDefer(input.hasFocus(), searchQuery, input.getText().toString());
+        return BuildConfig.VELORA_STANDALONE && (veloraSearchTouchActive || (input != null && input.isAttachedToWindow()
+                && SearchInputRefreshPolicy.shouldDefer(input.hasFocus(), searchQuery, input.getText().toString())));
     }
 
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
@@ -6158,8 +6189,9 @@ public final class MainActivity extends ComponentActivity {
                     || (collections != null && !collections.isEmpty());
             boolean searchVisible = "search".equals(page);
             boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
-            boolean autoScrollToResults = searchVisible && !deferSearchRender
+            boolean autoScrollToResults = !BuildConfig.VELORA_STANDALONE && searchVisible && !deferSearchRender
                     && hasIncomingResults && !searchResultsAutoScrolled;
+            int existingRows=searchResults.size();
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (verifiedTracks != null) {
                 for (MusicTrack track : verifiedTracks) {
@@ -6196,7 +6228,10 @@ public final class MainActivity extends ComponentActivity {
                     if (!exists) collectionResults.add(collection);
                 }
             }
-            Collections.sort(searchResults, (left, right) -> {
+            // Once a native row is shown, later provider responses must not move it under a user's finger.
+            List<MusicTrack> rowsToSort=BuildConfig.VELORA_STANDALONE
+                    ? searchResults.subList(Math.min(existingRows,searchResults.size()), searchResults.size()) : searchResults;
+            Collections.sort(rowsToSort, (left, right) -> {
                 if (!discoveryMode) {
                     int byMatch = Integer.compare(deviceTitleScore(edition, query, right),
                             deviceTitleScore(edition, query, left));
@@ -6229,11 +6264,11 @@ public final class MainActivity extends ComponentActivity {
                 });
             }
             if (BuildConfig.VELORA_STANDALONE && !searchLoading && searchVisible && !deferSearchRender
-                    && searchResults.size() < 8 && veloraSearchAutoPages > 0) {
+                    && searchResults.isEmpty() && veloraSearchAutoPages > 0) {
                 final String scope = searchScope;
                 main.postDelayed(() -> {
                     if (requestId != searchGeneration || !"search".equals(page) || searchLoading
-                            || veloraSearchAutoPages <= 0 || !scope.equals(searchScope)) return;
+                            || veloraSearchTouchActive || veloraSearchAutoPages <= 0 || !scope.equals(searchScope)) return;
                     String edited = activeVeloraSearchInput == null ? searchQuery : activeVeloraSearchInput.getText().toString();
                     if (veloraCatalogContinuation.available(requestId, searchQuery, edited, scope)) {
                         veloraSearchAutoPages--;
