@@ -9,13 +9,16 @@ final class VeloraCatalogContinuation {
     private boolean consumed;
     private int audiusPage;
     private boolean audiusHasNext;
+    private AudiusSource.Creator audiusCreator;
 
     static final class Batch {
         final String providerQuery;
         final boolean otherSources;
         final int audiusPage;
-        Batch(String providerQuery, boolean otherSources, int audiusPage) {
+        final AudiusSource.Creator creator;
+        Batch(String providerQuery, boolean otherSources, int audiusPage, AudiusSource.Creator creator) {
             this.providerQuery = providerQuery; this.otherSources = otherSources; this.audiusPage = audiusPage;
+            this.creator = creator;
         }
     }
 
@@ -29,6 +32,7 @@ final class VeloraCatalogContinuation {
         consumed = false;
         audiusPage = 1;
         audiusHasNext = false;
+        audiusCreator = null;
     }
 
     void open(int generation, String query, String providerQuery, String scope) {
@@ -39,6 +43,7 @@ final class VeloraCatalogContinuation {
         consumed = false;
         audiusPage = 1;
         audiusHasNext = false;
+        audiusCreator = null;
     }
 
     boolean available(int generation, String query, String editedQuery, String scope) {
@@ -57,7 +62,14 @@ final class VeloraCatalogContinuation {
     }
 
     void reportAudiusPage(int generation, String query, String scope, int page, boolean hasNext) {
-        if (matches(generation, query, scope) && page == audiusPage) audiusHasNext = hasNext;
+        reportAudiusPage(generation, query, scope, page, hasNext, null);
+    }
+
+    void reportAudiusPage(int generation, String query, String scope, int page, boolean hasNext, AudiusSource.Creator creator) {
+        if (matches(generation, query, scope) && page == audiusPage) {
+            audiusHasNext = hasNext;
+            audiusCreator = creator;
+        }
     }
 
     Batch takeBatch(int generation, String query, String editedQuery, String scope) {
@@ -69,7 +81,7 @@ final class VeloraCatalogContinuation {
             next = ++audiusPage;
             audiusHasNext = false;
         }
-        return new Batch(providerQuery, other, next);
+        return new Batch(providerQuery, other, next, audiusCreator);
     }
 
     static boolean preferDuplicate(String candidateKey, int candidatePriority, String currentKey, int currentPriority) {

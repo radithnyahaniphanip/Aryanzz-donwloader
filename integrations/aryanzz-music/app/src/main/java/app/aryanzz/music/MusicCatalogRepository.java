@@ -31,8 +31,10 @@ public final class MusicCatalogRepository {
     static final class AudiusPage {
         final List<MusicTrack> tracks;
         final boolean hasNext;
-        AudiusPage(List<MusicTrack> tracks, boolean hasNext) {
-            this.tracks = tracks; this.hasNext = hasNext;
+        final AudiusSource.Creator creator;
+        AudiusPage(List<MusicTrack> tracks, boolean hasNext) { this(tracks, hasNext, null); }
+        AudiusPage(List<MusicTrack> tracks, boolean hasNext, AudiusSource.Creator creator) {
+            this.tracks = tracks; this.hasNext = hasNext; this.creator = creator;
         }
     }
 
@@ -45,9 +47,43 @@ public final class MusicCatalogRepository {
                 + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE) + "&sort_method=relevant";
     }
 
+    static boolean canSearchCreator(String query) {
+        if (query == null || query.length() > 128 || query.length() < 2
+                || query.matches(".*[/:\\x22].*") || query.contains(" - ") || query.contains(" — ")
+                || !VeloraTitleDirectory.search(query).isEmpty()
+                || MusicSearchRelevance.isEvidencePreset(query)
+                || MusicSearchRelevance.isBroadRemixQuery(query)
+                || MusicSearchRelevance.requestsRemix(query)) return false;
+        String normalized = MusicSearchRelevance.normalize(query);
+        return !normalized.isEmpty() && normalized.split(" ").length <= 4;
+    }
+
+    static String creatorPagePath(AudiusSource.Creator creator, int page) {
+        if (creator == null || !creator.id.matches("[A-Za-z0-9]{3,24}")
+                || page < 1 || page > Integer.MAX_VALUE / AUDIUS_PAGE_SIZE) return "";
+        return "/users/" + creator.id + "/tracks?limit=" + AUDIUS_PAGE_SIZE
+                + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE);
+    }
+
     static AudiusPage searchAudiusPage(String query, int page) throws Exception {
+        return searchAudiusPage(query, page, null);
+    }
+
+    static AudiusPage searchAudiusPage(String query, int page, AudiusSource.Creator previous) throws Exception {
         String path = audiusPagePath(query, page);
         if (path.isEmpty()) return new AudiusPage(new ArrayList<>(), false);
+        AudiusSource.Creator creator = previous;
+        if (creator == null && page == 1 && canSearchCreator(query)) creator = AudiusSource.findCreator(query);
+        if (creator != null) {
+            String profilePath = creatorPagePath(creator, page);
+            AudiusSource.Page profile = AudiusSource.fetchPage(profilePath);
+            if (profile.success && (profile.rawCount > 0 || page > 1)) {
+                final String prefix = "https://audius.co/" + creator.handle + "/";
+                profile.tracks.removeIf(t -> !t.sourceUrl.regionMatches(true, 0, prefix, 0, prefix.length()));
+                return new AudiusPage(profile.tracks, profile.rawCount >= AUDIUS_PAGE_SIZE, creator);
+            }
+            if (page > 1 && !profile.success) throw new java.io.IOException("Audius creator catalogue unavailable");
+        }
         AudiusSource.Page incoming = AudiusSource.fetchPage(path);
         if (!incoming.success) throw new java.io.IOException("Audius catalogue unavailable");
         return new AudiusPage(filterPresetEvidence(query, incoming.tracks), incoming.rawCount >= AUDIUS_PAGE_SIZE);

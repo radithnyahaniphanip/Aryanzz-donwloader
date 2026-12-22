@@ -44,6 +44,56 @@ public final class AudiusSource {
         }
     }
 
+    static final class Creator {
+        final String id, name, handle;
+        Creator(String id, String name, String handle) {
+            this.id = id; this.name = name; this.handle = handle;
+        }
+    }
+
+    static String compactName(String value) {
+        return MusicSearchRelevance.normalize(value).replace(" ", "");
+    }
+
+    static Creator selectCreator(JSONArray data, String query) {
+        String key = compactName(query);
+        if (data == null || key.length() < 2) return null;
+        Creator verified = null, unique = null;
+        int verifiedCount = 0, exactCount = 0;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject item = data.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id"), name = item.optString("name").trim();
+            String handle = item.optString("handle").trim();
+            if (!id.matches("[A-Za-z0-9]{3,24}") || !handle.matches("[A-Za-z0-9_.~-]+")
+                    || name.isEmpty() || !(key.equals(compactName(name)) || key.equals(compactName(handle)))
+                    || !seen.add(id)) continue;
+            Creator candidate = new Creator(id, name, handle);
+            unique = candidate; exactCount++;
+            if (item.optBoolean("is_verified", false)) {
+                verified = candidate; verifiedCount++;
+            }
+        }
+        if (verifiedCount == 1) return verified;
+        if (verifiedCount > 1 || exactCount != 1) return null;
+        // A unique unverified account is only credited by its actual public uploader.
+        return unique;
+    }
+
+    static Creator findCreator(String query) throws Exception {
+        String encoded = java.net.URLEncoder.encode(query.trim(), "UTF-8");
+        for (String host : DISCOVERY_HOSTS) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            try {
+                String body = httpGet(host + "/users/search?query=" + encoded + "&limit=30&app_name=Velora");
+                JSONArray data = new JSONObject(body).optJSONArray("data");
+                if (data != null) return selectCreator(data, query);
+            } catch (Exception error) { Log.w(TAG, "Audius creator directory unavailable", error); }
+        }
+        return null;
+    }
+
     public static List<MusicTrack> fetch(String path) {
         return fetchInternal(path, false).tracks;
     }

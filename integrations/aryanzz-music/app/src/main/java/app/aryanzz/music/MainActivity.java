@@ -5936,7 +5936,8 @@ public final class MainActivity extends ComponentActivity {
         final boolean jamendoConfigured = JamendoSource.isConfigured();
         final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
-        final int expected = 7 + (jamendoConfigured ? 1 : 0)
+        final boolean remixVariants = MusicSearchRelevance.requestsRemix(query);
+        final int expected = 7 + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -5963,7 +5964,9 @@ public final class MainActivity extends ComponentActivity {
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
-                () -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, 1));
+                () -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, 1, null));
+        if (remixVariants) submitVeloraPlayableSource(requestId, query, false, completed, expected,
+                () -> MusicCatalogRepository.searchRelatedRemixes(query));
         if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
@@ -6019,11 +6022,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private List<MusicTrack> loadVeloraAudiusPage(int requestId, String query, String requestScope,
-                                                String providerQuery, int pageNumber) throws Exception {
-        MusicCatalogRepository.AudiusPage page = MusicCatalogRepository.searchAudiusPage(providerQuery, pageNumber);
+                                                String providerQuery, int pageNumber, AudiusSource.Creator creator) throws Exception {
+        MusicCatalogRepository.AudiusPage page = MusicCatalogRepository.searchAudiusPage(providerQuery, pageNumber, creator);
         if (!Thread.currentThread().isInterrupted()) main.post(() -> {
             if (!activityDestroyed && requestId == searchGeneration && requestScope.equals(searchScope))
-                veloraCatalogContinuation.reportAudiusPage(requestId, query, requestScope, pageNumber, page.hasNext);
+                veloraCatalogContinuation.reportAudiusPage(requestId, query, requestScope, pageNumber, page.hasNext, page.creator);
         });
         return page.tracks;
     }
@@ -6048,7 +6051,7 @@ public final class MainActivity extends ComponentActivity {
                 loaders.add(() -> MusicCatalogRepository.searchWikimediaNextPage(providerQuery, commonsNext));
         }
         if (batch.audiusPage > 0)
-            loaders.add(() -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, batch.audiusPage));
+            loaders.add(() -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, batch.audiusPage, batch.creator));
         if (loaders.isEmpty()) return;
         final int[] completed = {0};
         searchLoading = true;

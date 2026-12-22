@@ -95,6 +95,7 @@ final class VeloraSearchEdition {
             return MusicSearchRelevance.isEvidencePreset(typed)
                     ? MusicSearchRelevance.score(typed, title, artist) : -1;
         }
+        if (query.kind == PLAIN && exactArtist(typed, artist)) return 109;
         if (recording.dj) return -1; // No unrelated edit as a silent fallback for an unqualified title.
         if (query.kind == ORIGINAL) return query.core.equals(recording.core) ? 112 : -1;
         int qualified = qualifiedPlainScore(typed, recording.core, artist);
@@ -113,9 +114,16 @@ final class VeloraSearchEdition {
         // Keep verified aliases playable for unqualified queries, but never leak an edit.
         if (query.kind != PLAIN) return score(query, typed, title, artist) >= 0;
         Recording recording = describe(title, artist, null);
+        if (exactArtist(typed, artist)) return true;
         if (recording.dj) return false;
         int qualified = qualifiedPlainScore(typed, recording.core, artist);
         return qualified == Integer.MIN_VALUE || qualified >= 0;
+    }
+
+    private static boolean exactArtist(String query, String artist) {
+        return MusicCatalogRepository.canSearchCreator(query)
+                && !norm(artist).isEmpty()
+                && AudiusSource.compactName(query).equals(AudiusSource.compactName(artist));
     }
 
     // MIN_VALUE means no reliable split was available; an empty result is not an invitation
