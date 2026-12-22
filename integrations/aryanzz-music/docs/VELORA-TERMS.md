@@ -26,4 +26,4 @@ Velora berupaya memberikan pemutaran yang stabil, namun tidak menjamin setiap su
 
 Ketentuan dapat diperbarui untuk menyesuaikan fungsi, hukum, dan kebijakan penyedia. Versi yang berlaku dapat dibaca di Pengaturan. Untuk pertanyaan, laporan bug, atau masalah hak cipta, gunakan kanal dukungan proyek Velora.
 
-Kanal dukungan: https://github.com/radithnyahaniphanip/Aryanzz-donwloader/issues
+Kanal dukungan: tombol Bantuan & kontak di Pengaturan Velora.

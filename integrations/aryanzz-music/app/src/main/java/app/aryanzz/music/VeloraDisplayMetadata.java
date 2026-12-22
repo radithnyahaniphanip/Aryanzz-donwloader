@@ -12,6 +12,16 @@ final class VeloraDisplayMetadata {
                 .replaceAll("(?i)\\s*[-_]\\s*[0-9]+\\s*kbps$","").trim();
         return result.isEmpty()?"Lagu":result;
     }
+    static String title(String value,String artist) {
+        String clean=title(value);
+        if(artist==null||artist.trim().isEmpty())return clean;
+        // Many providers include "Artist - Title" twice. Remove only an exact
+        // credited-artist prefix, never a name inferred from unrelated text.
+        java.util.regex.Matcher prefix=java.util.regex.Pattern.compile("^(.+?)\\s+[-–—]\\s+(.+)$").matcher(clean);
+        if(prefix.matches() && MusicSearchRelevance.normalize(prefix.group(1)).equals(MusicSearchRelevance.normalize(artist))
+                && !prefix.group(2).trim().isEmpty())return prefix.group(2).trim();
+        return clean;
+    }
     static String artist(String artist,String source,String provider,String title,String license) {
         if ("audius".equals(source) && VeloraFullTrackPolicy.isUnreliableUpload(title,artist)) return "";
         return VeloraByline.trustedArtist(artist,"audius".equals(source)?"local":source,provider,title,license);

@@ -18,6 +18,8 @@ public class VeloraEditorialFeedTest {
         assertSame(otherArtist,result.get(1));
     }
     @Test public void retainsNamedOlderTracksAndDistinctDjEdits() {
+        assertTrue(VeloraEditorialFeed.genericCollection("78rpm Collection (1920s 1930s Popular Music) Part 6"));
+        assertTrue(VeloraEditorialFeed.genericCollection("78rpm Collection (1920s 1930s Popular Music) Part JP2"));
         assertFalse(VeloraEditorialFeed.genericCollection("Old Town Music"));
         assertFalse(VeloraEditorialFeed.genericCollection("Collection of Dreams"));
         assertEquals(2,VeloraEditorialFeed.distinct(Arrays.asList(

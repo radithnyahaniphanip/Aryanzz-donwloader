@@ -90,7 +90,7 @@ public final class MusicTrack {
 
     public MediaItem toMediaItem() {
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-                .setTitle(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(title) : title)
+                .setTitle(BuildConfig.VELORA_STANDALONE ? VeloraDisplayMetadata.title(title,artist) : title)
                 .setArtist(BuildConfig.VELORA_STANDALONE
                         ? VeloraDisplayMetadata.artist(artist,source,provider,title,license) : artist)
                 .setAlbumTitle(BuildConfig.VELORA_STANDALONE ? "" : album);

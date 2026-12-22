@@ -10,9 +10,9 @@ final class VeloraSearchAvailability {
     static String noAudio(boolean local, boolean loading, boolean open, boolean anyProviderFailed) {
         if (local) return "Tidak ada lagu tersimpan yang cocok.";
         if (loading) return "Memeriksa sumber audio yang bisa diputar…";
-        if (anyProviderFailed) return "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.";
+        if (anyProviderFailed) return "Belum ada lagu yang bisa diputar. Sebagian sumber tidak merespons.";
         return open ? "Tidak ada audio berlisensi terbuka yang cocok di sumber yang diperiksa."
-                : "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini.";
+                : "Belum ada lagu yang cocok dan bisa diputar di Velora.";
     }
 
     static boolean matchesCatalogTitle(String query, String title) {
