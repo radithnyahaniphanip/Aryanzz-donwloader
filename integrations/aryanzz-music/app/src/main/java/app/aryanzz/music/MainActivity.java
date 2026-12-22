@@ -1379,6 +1379,19 @@ public final class MainActivity extends ComponentActivity {
         String hello = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 19 ? "Selamat sore" : "Selamat malam";
         TextView greeting = serifText(hello, 27, TEXT, false);
         greeting.setPadding(0, dp(12), 0, dp(16)); view.addView(greeting);
+        if(showChartsShelf){
+            LinearLayout discover=row();
+            String[] choices={"Tangga lagu","Rilisan baru"};String[] ids={"chart","added"};
+            for(int k=0;k<choices.length;k++){
+                final String panel=ids[k];
+                TextView tile=pill(choices[k]+"  ›",PANEL_ALT,TEXT);
+                tile.setTextSize(13);tile.setContentDescription(choices[k]);
+                tile.setBackground(glassCard(k==0?Color.rgb(54,44,76):Color.rgb(34,55,66),PANEL,LINE,20));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);lp.setMargins(k==0?0:dp(8),0,0,0);
+                discover.addView(tile,lp);tile.setOnClickListener(v->openVeloraDiscovery(panel));installPressFeedback(tile);
+            }
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(14));view.addView(discover,lp);
+        }
         List<MusicTrack> tracks = veloraHomeFeed();
         if (!tracks.isEmpty()) {
             List<MusicTrack> quickPicks=new ArrayList<>();
@@ -1409,19 +1422,6 @@ public final class MainActivity extends ComponentActivity {
         }
         if(showLikedShelf){List<MusicTrack> liked=new ArrayList<>();for(MusicTrack t:library)if(favorites.contains(t.key())&&isNativePlayableTrack(t)&&(VeloraNetworkTest.hasConnection(this)||isVeloraDeviceTrack(t))&&liked.size()<8)liked.add(t);
             if(!liked.isEmpty()){addSection(view,"Favorit","",null);addTrackShelf(view,liked);}}
-        if(showChartsShelf){
-            LinearLayout discover=row();
-            String[] choices={"Tangga lagu","Rilisan baru"};String[] ids={"chart","added"};
-            for(int k=0;k<choices.length;k++){
-                final String panel=ids[k];
-                TextView tile=pill(choices[k]+"  ›",PANEL_ALT,TEXT);
-                tile.setTextSize(13);
-                tile.setBackground(glassCard(k==0?Color.rgb(54,44,76):Color.rgb(34,55,66),PANEL,LINE,20));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);lp.setMargins(k==0?0:dp(8),0,0,0);
-                discover.addView(tile,lp);tile.setOnClickListener(v->openVeloraDiscovery(panel));installPressFeedback(tile);
-            }
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(22),0,dp(14));view.addView(discover,lp);
-        }
         HorizontalScrollView quick = new HorizontalScrollView(this); quick.setHorizontalScrollBarEnabled(false);
         LinearLayout tiles = row();
         for (String label : new String[]{"Pop Indonesia","DJ","Global","Santai","K-Pop","Radio"}) {

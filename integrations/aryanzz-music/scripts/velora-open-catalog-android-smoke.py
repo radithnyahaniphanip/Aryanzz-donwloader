@@ -520,7 +520,16 @@ if CASE == "latest-release":
     check_playing(found.group(1))
     adb("shell","input","keyevent","4")
     tap(by("content-desc","Beranda")[0])
-    tile,_=find(lambda n:(n.get("text") or "").startswith("Rilisan baru") and n.get("clickable")=="true","Home latest-release entry")
+    tile=None
+    for attempt in range(5):
+        try:
+            tile,_=find(lambda n:n.get("content-desc")=="Rilisan baru" and n.get("clickable")=="true","Home latest-release entry",timeout=6)
+            break
+        except AssertionError:
+            adb("shell","input","swipe","350","1100","350","500","350")
+    if tile is None:
+        print(ET.tostring(dump(),encoding="unicode")[-9000:],flush=True)
+        raise AssertionError("Home latest-release entry missing")
     tap(tile)
     find(lambda n:"Rilisan 30 hari terakhir" in (n.get("text") or ""),"dated latest release shelf")
     find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"playable release shelf row",timeout=90)
