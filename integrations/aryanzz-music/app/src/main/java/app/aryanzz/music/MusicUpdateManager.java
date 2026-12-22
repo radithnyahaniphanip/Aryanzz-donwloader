@@ -213,6 +213,9 @@ public final class MusicUpdateManager {
                 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo installed = context.getPackageManager().getPackageInfo(context.getPackageName(), flags);
         Set<String> signatures = signerSet(installed);
+        if (signatures.isEmpty() && Build.VERSION.SDK_INT >= 28)
+            signatures = signerSet(context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNATURES));
+        if (signatures.isEmpty()) throw new IOException("Sertifikat aplikasi terpasang belum dapat dibaca.");
         if (signatures.size() != 1) return false;
         android.content.pm.Signature signature = new android.content.pm.Signature(signatures.iterator().next());
         return update.signerSha256.equals(toHex(MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())));
@@ -290,45 +293,70 @@ public final class MusicUpdateManager {
             apk.delete();
             throw new IOException("Verifikasi SHA-256 APK gagal. File pembaruan ditolak.");
         }
-        verifyPackageAndSignature(context, apk, update.versionCode);
+        try {
+            verifyPackageAndSignature(context, apk, update);
+        } catch(Exception error) {
+            if(apk.exists())apk.delete();
+            throw error;
+        }
         return apk;
     }
 
-    private static void verifyPackageAndSignature(Context context, File apk, int expectedVersion)
+    private static void verifyPackageAndSignature(Context context, File apk, UpdateInfo update)
             throws Exception {
         PackageManager manager = context.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= 28
                 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo downloaded = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
         PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
-        if (downloaded == null || installed == null
-                || !context.getPackageName().equals(downloaded.packageName)
-                || downloaded.versionCode != expectedVersion) {
-            apk.delete();
+        // Some Android vendors can parse archive metadata but do not return
+        // SigningInfo for an uninstalled APK. Try both documented flag paths.
+        PackageInfo metadata = downloaded != null ? downloaded
+                : manager.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (metadata == null || installed == null
+                || !context.getPackageName().equals(metadata.packageName)
+                || metadata.versionCode != update.versionCode)
             throw new IOException("APK bukan pembaruan yang sesuai.");
-        }
+
         Set<String> downloadedSigners = signerSet(downloaded);
         Set<String> installedSigners = signerSet(installed);
-        if (downloadedSigners.isEmpty() || !downloadedSigners.equals(installedSigners)) {
-            apk.delete();
-            throw new IncompatibleSignerException();
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (downloadedSigners.isEmpty()) downloadedSigners = signerSet(
+                    manager.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES));
+            if (installedSigners.isEmpty()) installedSigners = signerSet(
+                    manager.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNATURES));
+        }
+        boolean manifestSignerMatches = update.signerSha256.matches("[a-f0-9]{64}")
+                && isCompatibleSigner(context,update);
+        VeloraUpdateSignerPolicy.Decision decision=VeloraUpdateSignerPolicy.decide(
+                installedSigners,downloadedSigners,manifestSignerMatches);
+        switch(decision) {
+            case MATCH: return;
+            case ANDROID_INSTALLER:
+                // The official download URL, entire SHA-256, package, version and
+                // matching manifest certificate were already checked. Android's
+                // system package installer still verifies the actual signature;
+                // never claim success or install silently at this stage.
+                android.util.Log.i("VeloraUpdate","Archive certificate unavailable; Android installer will verify signed update.");
+                return;
+            case MISMATCH: throw new IncompatibleSignerException();
+            default: throw new IOException("Sertifikat paket belum dapat dibaca. Coba ulangi pembaruan.");
         }
     }
 
     private static Set<String> signerSet(PackageInfo info) {
         Set<String> result = new HashSet<>();
+        if(info==null)return result;
         if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
             android.content.pm.Signature[] signatures = info.signingInfo.getApkContentsSigners();
             if (signatures != null) {
-                for (android.content.pm.Signature signature : signatures) {
+                for (android.content.pm.Signature signature : signatures)
                     result.add(signature.toCharsString());
-                }
-            }
-        } else if (info.signatures != null) {
-            for (android.content.pm.Signature signature : info.signatures) {
-                result.add(signature.toCharsString());
             }
         }
+        if (result.isEmpty() && info.signatures != null)
+            for (android.content.pm.Signature signature : info.signatures)
+                result.add(signature.toCharsString());
         return result;
     }
 

@@ -4054,12 +4054,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void showVeloraMigration(MusicUpdateManager.UpdateInfo update) {
         new AlertDialog.Builder(this).setTitle("Migrasi rilis sekali")
-                .setMessage("APK lama memakai kunci berbeda. Android tidak mengizinkan menimpa APK ini. Cadangkan playlist, favorit dan pengaturan terlebih dahulu. File audio unduhan perlu disalin terpisah. Jangan copot aplikasi sebelum cadangan aman.")
+                .setMessage("Tanda tangan paket benar-benar berbeda. Android akan menolak upgrade. Simpan cadangan dan salin file audio sebelum mengganti APK.")
                 .setPositiveButton("Buat cadangan", (dialog, which) -> createBackupFile())
-                .setNeutralButton("Lihat rilis", (dialog, which) -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl))); }
-                    catch (Exception error) { toast("Tautan rilis tidak dapat dibuka."); }
-                }).setNegativeButton("Nanti", null).show();
+                .setNegativeButton("Nanti", null).show();
     }
 
     private void addVeloraNetworkDashboard(LinearLayout view) {
@@ -4350,12 +4347,28 @@ public final class MainActivity extends ComponentActivity {
                     return;
                 }
                 if (finalApk == null) return;
-                openVerifiedUpdate(finalApk);
+                showMusicUpdateReady(update, finalApk);
             });
         }); } catch(RejectedExecutionException rejected) {
             musicUpdateDownloadPending=false;updateProgress.dismiss();refreshUpdateSettings();
             toast("Unduhan belum dapat dimulai. Coba lagi.");
         }
+    }
+
+    private void showMusicUpdateReady(MusicUpdateManager.UpdateInfo update, File apk) {
+        Dialog dialog=new Dialog(this);
+        LinearLayout panel=musicUpdatePanel(update.versionName,"Unduhan selesai");
+        android.widget.ProgressBar finished=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        finished.setMax(100);finished.setProgress(100);
+        finished.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(8));fp.topMargin=dp(20);fp.bottomMargin=dp(14);panel.addView(finished,fp);
+        TextView install=pill("Pasang & mulai ulang",accentColor,Color.WHITE);
+        panel.addView(install,new LinearLayout.LayoutParams(-1,dp(52)));
+        install.setOnClickListener(v->{dialog.dismiss();openVerifiedUpdate(apk);});
+        installPressFeedback(install);
+        TextView later=text("Nanti",13,MUTED,true);later.setGravity(Gravity.CENTER);
+        panel.addView(later,new LinearLayout.LayoutParams(-1,dp(44)));later.setOnClickListener(v->dialog.dismiss());
+        showMusicUpdateDialog(dialog,panel);
     }
 
     private void refreshUpdateSettings() {
@@ -8090,7 +8103,8 @@ public final class MainActivity extends ComponentActivity {
                 try {
                     if(titleOnly) result=LyricsSource.findUniqueTitleLyrics(track);
                     else {
-                        MusicTrack cleaned=new MusicTrack(track.id,VeloraDisplayMetadata.title(track.title),credit,track.album,track.artworkUrl,track.streamUrl,track.source,track.sourceUrl,track.durationMs,track.downloadable,track.provider,track.license,track.licenseUrl,track.attribution);
+                        String[] identity=VeloraLyricsMetadata.lookup(VeloraDisplayMetadata.title(track.title),credit);
+                        MusicTrack cleaned=new MusicTrack(track.id,identity[0],identity[1],track.album,track.artworkUrl,track.streamUrl,track.source,track.sourceUrl,track.durationMs,track.downloadable,track.provider,track.license,track.licenseUrl,track.attribution);
                         if (BuildConfig.VELORA_LIRAVA_PREVIEW) result = LyricsSource.findLiravaLyrics(cleaned, providers);
                         else result = LyricsSource.findCatalogLyrics(cleaned, true);
                     }

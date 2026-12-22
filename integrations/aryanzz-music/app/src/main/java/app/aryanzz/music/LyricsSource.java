@@ -130,27 +130,24 @@ public final class LyricsSource {
         if (exactBody != null) {
             try { record = new JSONObject(exactBody); } catch (Exception ignored) {}
         }
-        if (!isCatalogMatch(track, record)) {
+        if (!isCatalogMatch(track,record) || cleanLyricText(record.optString("syncedLyrics","")).isEmpty()) {
             Uri search = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
                     .appendQueryParameter("q", track.title + " " + track.artist).build();
-            String searchBody = fetchCatalogBodyWithRetry(search.toString(), stopOnRefusal);
-            if (searchBody == null) return null;
-            JSONArray candidates;
-            try { candidates = new JSONArray(searchBody); }
-            catch (Exception invalid) { return null; }
-            record = null;
-            for (int i = 0; i < candidates.length(); i++) {
-                JSONObject candidate = candidates.optJSONObject(i);
-                if (isCatalogMatch(track, candidate)) {
-                    record = candidate;
-                    break;
-                }
+            String searchBody;
+            try { searchBody=fetchCatalogBodyWithRetry(search.toString(), stopOnRefusal); }
+            catch(Exception unavailable) {
+                if(unavailable instanceof InterruptedException)throw unavailable;
+                if(!isCatalogMatch(track,record)||cleanLyricText(record.optString("plainLyrics","")).trim().isEmpty())throw unavailable;
+                searchBody=null;
             }
+            JSONArray candidates=null;
+            if(searchBody!=null)try { candidates=new JSONArray(searchBody); }catch(Exception invalid){}
+            record=bestCatalogCandidate(track,record,candidates);
         }
 
         if (!isCatalogMatch(track, record)) return null;
-        String synced = record.optString("syncedLyrics", "");
-        String plain = record.optString("plainLyrics", "");
+        String synced = cleanLyricText(record.optString("syncedLyrics", ""));
+        String plain = cleanLyricText(record.optString("plainLyrics", ""));
         if (synced.trim().isEmpty() && plain.trim().isEmpty()) return null;
         long durationMs = Math.round(record.optDouble("duration", 0.0) * 1000.0);
         String mode = synced.trim().isEmpty() ? "plain" : "provider";
@@ -208,6 +205,28 @@ public final class LyricsSource {
             }
         }
         return selected;
+    }
+
+    private static String cleanLyricText(String value) {
+        return value==null || "null".equalsIgnoreCase(value.trim()) ? "" : value;
+    }
+
+    static JSONObject bestCatalogCandidate(MusicTrack track, JSONObject exact, JSONArray candidates) {
+        JSONObject best=null;long bestScore=Long.MIN_VALUE;
+        int count=candidates==null?0:candidates.length();
+        for(int i=-1;i<count;i++){
+            JSONObject item=i<0?exact:candidates.optJSONObject(i);
+            if(!isCatalogMatch(track,item))continue;
+            boolean synced=!cleanLyricText(item.optString("syncedLyrics","")).trim().isEmpty();
+            boolean plain=!cleanLyricText(item.optString("plainLyrics","")).trim().isEmpty();
+            if(!synced&&!plain)continue;
+            long duration=Math.round(item.optDouble("duration",0)*1000);
+            long delta=track.durationMs>0&&duration>0?Math.abs(duration-track.durationMs):12001L;
+            // Prefer near-exact recording duration, then actual timed lines over plain text.
+            long quality=(delta<=2000?100000L:0L)+(synced?30000L:0L)-Math.min(delta,12001L);
+            if(best==null||quality>bestScore){best=item;bestScore=quality;}
+        }
+        return best;
     }
 
     private static boolean isCatalogMatch(MusicTrack track, JSONObject record) {
@@ -1990,8 +2009,8 @@ public final class LyricsSource {
                      List<TimedLine> timedLines) {
             this.title = title == null ? "" : title;
             this.artist = artist == null ? "" : artist;
-            this.syncedLyrics = syncedLyrics == null ? "" : syncedLyrics;
-            this.plainLyrics = plainLyrics == null ? "" : plainLyrics;
+            this.syncedLyrics = cleanLyricText(syncedLyrics);
+            this.plainLyrics = cleanLyricText(plainLyrics);
             this.durationMs = Math.max(0L, durationMs);
             this.source = source == null ? "" : source;
             this.note = note == null ? "" : note;
