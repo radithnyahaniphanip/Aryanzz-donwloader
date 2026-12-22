@@ -573,7 +573,7 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
         find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
              "queue preserved after cancellation")
         tap(visible_control("Tutup"))
-        adb("shell","input","keyevent","4")
+        tap(visible_control("Kembali ke halaman sebelumnya"))
         by("content-desc","Cari")
         find(lambda n: (n.get("content-desc") or "").startswith("Lagu: "+TITLE),
              "return to original search results")
