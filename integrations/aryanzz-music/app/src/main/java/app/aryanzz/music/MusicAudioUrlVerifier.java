@@ -129,15 +129,17 @@ public final class MusicAudioUrlVerifier {
 
         VeloraIncompetech pinned = VeloraIncompetech.match(track);
         if (VeloraIncompetech.SOURCE.equals(track.source) && pinned == null) return false;
+        boolean dogmazic=DogmazicSource.SOURCE.equals(track.source);
+        if(dogmazic && !DogmazicSource.safeTrack(track))return false;
         HttpURLConnection connection = null;
         try {
             URL requested = new URL(address.trim());
             if (!"https".equalsIgnoreCase(requested.getProtocol())) return false;
             connection = (HttpURLConnection) requested.openConnection();
             connection.setRequestMethod("GET");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(followRedirects && pinned == null);
+            connection.setConnectTimeout(dogmazic?6000:CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(dogmazic?8000:READ_TIMEOUT_MS);
+            connection.setInstanceFollowRedirects(followRedirects && pinned == null && !dogmazic);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
             connection.setRequestProperty("Accept",

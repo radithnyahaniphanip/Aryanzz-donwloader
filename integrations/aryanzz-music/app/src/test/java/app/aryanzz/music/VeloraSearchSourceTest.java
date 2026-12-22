@@ -5,8 +5,9 @@ import static org.junit.Assert.*;
 
 public class VeloraSearchSourceTest {
     @Test public void registrySeparatesNativeSearchAndMetadataReferences() {
-        assertEquals(JamendoSource.isConfigured() ? 7 : 6, VeloraSearchSource.choices().size());
+        assertEquals(JamendoSource.isConfigured() ? 8 : 7, VeloraSearchSource.choices().size());
         assertTrue(VeloraSearchSource.accepts("ccmixter", "ccmixter", "CC BY"));
+        assertTrue(VeloraSearchSource.accepts("dogmazic","dogmazic","CC BY"));
         assertTrue(VeloraSearchSource.accepts("funkwhale", "funkwhale", "CC BY"));
         assertFalse(VeloraSearchSource.accepts("funkwhale", "funkwhale", ""));
         assertTrue(VeloraSearchSource.accepts("audius", "audius", "CC BY"));

@@ -44,6 +44,7 @@ final class VeloraSearchSource {
             case "internet_archive": return MusicCatalogRepository.searchInternetArchive(query);
             case "ccmixter": return MusicCatalogRepository.searchCcMixter(query);
             case "funkwhale": return MusicCatalogRepository.searchFunkwhale(query);
+            case "dogmazic": return DogmazicSource.search(query);
             case "jamendo": return MusicCatalogRepository.searchJamendo(query);
             case "audius": return MusicCatalogRepository.searchAudius(query);
             default: throw new IllegalArgumentException("No registered audio adapter");

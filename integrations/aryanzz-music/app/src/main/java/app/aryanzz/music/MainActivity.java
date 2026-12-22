@@ -5370,6 +5370,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean isNativePlayableTrack(MusicTrack track) {
         if (track == null) return false;
         String source = track.source == null ? "" : track.source;
+        if (DogmazicSource.SOURCE.equals(source)) return BuildConfig.VELORA_STANDALONE && DogmazicSource.safeTrack(track);
         if (VeloraLiravaRadio.SOURCE.equals(source)) return BuildConfig.VELORA_LIRAVA_PREVIEW && VeloraLiravaRadio.matches(track);
         if (VeloraIncompetech.SOURCE.equals(source)) {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
@@ -5985,7 +5986,7 @@ public final class MainActivity extends ComponentActivity {
         final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
         final boolean remixVariants = MusicSearchRelevance.requestsRemix(query);
-        final int expected = 7 + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
+        final int expected = 8 + (remixVariants ? 1 : 0) + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -6011,6 +6012,8 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchCcMixter(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> DogmazicSource.search(query));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> loadVeloraAudiusPage(requestId, query, requestScope, providerQuery, 1, null));
         if (remixVariants) submitVeloraPlayableSource(requestId, query, false, completed, expected,
@@ -10723,6 +10726,7 @@ public final class MainActivity extends ComponentActivity {
     private String sourceLabel(String source) {
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
+        if (DogmazicSource.SOURCE.equals(source)) return "Dogmazic";
         if ("openverse".equals(source)) return "Openverse";
         if ("internet_archive".equals(source)) return "Internet Archive";
         if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";

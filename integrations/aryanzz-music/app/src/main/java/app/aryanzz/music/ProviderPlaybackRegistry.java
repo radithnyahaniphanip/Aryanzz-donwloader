@@ -128,6 +128,9 @@ public final class ProviderPlaybackRegistry {
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,
                 "Pemutaran langsung hanya untuk file yang tersedia dan hak/lisensinya mengizinkan penggunaan tersebut."));
+        items.add(new ProviderInfo("dogmazic", "Dogmazic",
+                PlaybackMode.NATIVE_MEDIA3, Readiness.ACTIVE,
+                "Tautan audio publik dengan lisensi terbuka tiap trek; tanpa akun atau API key."));
         items.add(new ProviderInfo("wikimedia_commons", "Wikimedia Commons",
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,

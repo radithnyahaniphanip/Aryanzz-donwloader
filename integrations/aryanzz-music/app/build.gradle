@@ -82,6 +82,7 @@ android {
     buildFeatures { buildConfig true }
 
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -106,6 +107,8 @@ androidComponents {
 }
 
 dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs_nio:2.0.1"
+    implementation "org.jsoup:jsoup:1.24.1"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20240303"
     implementation "androidx.activity:activity:1.10.1"
