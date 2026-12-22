@@ -66,3 +66,13 @@ find_scroll('Sorot kata')
 adb('shell','input','keyevent','4')
 find('Pengaturan Velora')
 print('PASS direct lyrics preferences and settings Back',flush=True)
+
+# Exercise the real update checker while the new build is not yet published.
+find_scroll("Pembaruan aplikasi")
+tap("Pembaruan aplikasi")
+_,r=find("Periksa pembaruan")
+absent(r,{"Unduh otomatis"})
+snap("pembaruan")
+tap("Periksa pembaruan")
+find("Versi ini sudah terbaru.",timeout=60)
+print("PASS manual real GitHub update check returns latest-version status without automatic download",flush=True)

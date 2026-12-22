@@ -164,6 +164,7 @@ public final class MainActivity extends ComponentActivity {
     private String veloraLyricsScreenKey = "";
     private String veloraLastPrefetch = "";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService musicUpdateIo = Executors.newSingleThreadExecutor();
     // Interactive searches must not wait behind the startup/trending catalogue queue.
     private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
     private final ExecutorService liravaResolveIo = Executors.newSingleThreadExecutor();
@@ -525,7 +526,7 @@ public final class MainActivity extends ComponentActivity {
         showPage("home");
         main.postDelayed(queuePersistenceTick, 10000L);
         if (!BuildConfig.VELORA_STANDALONE) showPinUnlockIfRequired();
-        if (!BuildConfig.DEBUG) main.postDelayed(() -> {
+        if (!BuildConfig.DEBUG && !BuildConfig.VELORA_STANDALONE) main.postDelayed(() -> {
             if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
                 checkForMusicUpdate(true);
             }
@@ -544,21 +545,12 @@ public final class MainActivity extends ComponentActivity {
         super.onResume();
         if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
         else if (isPinEnabled() && !pinUnlocked) showPinUnlockIfRequired();
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.DEBUG && pendingMusicUpdateApk == null) {
-            main.postDelayed(() -> checkForMusicUpdate(true), 3500L);
-        }
+        if(pendingMusicUpdateApk != null && !pendingMusicUpdateApk.isFile()) pendingMusicUpdateApk=null;
         if (pendingMusicUpdateApk != null && MusicUpdateManager.canInstallPackages(this)) {
             File readyApk = pendingMusicUpdateApk;
             pendingMusicUpdateApk = null;
             main.postDelayed(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                try {
-                    startActivity(MusicUpdateManager.installIntent(this, readyApk));
-                } catch (Exception error) {
-                    new AlertDialog.Builder(this).setTitle("Installer Android")
-                            .setMessage("Android tidak dapat membuka paket pembaruan: " + error.getMessage())
-                            .setPositiveButton("Tutup", null).show();
-                }
+                if (!activityDestroyed && !isFinishing() && !isDestroyed()) openVerifiedUpdate(readyApk);
             }, 250L);
         }
     }
@@ -2964,12 +2956,24 @@ public final class MainActivity extends ComponentActivity {
         TextView heading = serifText(veloraSettingsGroup.isEmpty()
                 ? "Pengaturan Velora" : veloraSettingsGroup, 28, TEXT, false);
         ViewCompat.setAccessibilityHeading(heading, true);
-        LinearLayout intro = veloraSurface(view, Color.rgb(49, 45, 69), PANEL, 21);
-        veloraEyebrow(intro, veloraSettingsGroup.isEmpty() ? "PREFERENSI" : "KATEGORI PENGATURAN");
-        intro.addView(heading);
-        if (!veloraSettingsGroup.isEmpty()) {
-            veloraSettingsAction(view, "‹", "Kembali ke pengaturan", "Semua kategori",
-                    this::backFromVeloraSettings);
+        if ("Pembaruan".equals(veloraSettingsGroup) || "Tentang Velora".equals(veloraSettingsGroup)) {
+            LinearLayout compact = row(); compact.setGravity(Gravity.CENTER_VERTICAL);
+            TextView back=pill("‹",PANEL_ALT,TEXT);
+            back.setTextSize(26);back.setContentDescription("Kembali ke pengaturan");
+            back.setOnClickListener(v -> backFromVeloraSettings());
+            LinearLayout.LayoutParams backSize=new LinearLayout.LayoutParams(dp(48),dp(48));
+            backSize.rightMargin=dp(12);compact.addView(back,backSize);
+            compact.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout.LayoutParams topSize=new LinearLayout.LayoutParams(-1,-2);
+            topSize.bottomMargin=dp(14);view.addView(compact,topSize);
+        } else {
+            LinearLayout intro = veloraSurface(view, Color.rgb(49, 45, 69), PANEL, 21);
+            veloraEyebrow(intro, veloraSettingsGroup.isEmpty() ? "PREFERENSI" : "KATEGORI PENGATURAN");
+            intro.addView(heading);
+            if (!veloraSettingsGroup.isEmpty()) {
+                veloraSettingsAction(view, "‹", "Kembali ke pengaturan", "Semua kategori",
+                        this::backFromVeloraSettings);
+            }
         }
         switch (veloraSettingsGroup) {
             case "Atur Beranda":
@@ -3028,17 +3032,19 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "♫", "File perangkat", "Pilih audio untuk didengarkan offline", this::openAudioPicker);
                 break;
             case "Pembaruan":
-                SharedPreferences updatePrefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-                veloraSettingsAction(view, "↻", "Velora " + BuildConfig.VERSION_NAME,
-                        "Periksa pembaruan rilis", () -> checkForMusicUpdate(false));
-                android.widget.Switch autoUpdate = new android.widget.Switch(this);
-                autoUpdate.setText("Unduh otomatis");
-                autoUpdate.setTextColor(TEXT);
-                autoUpdate.setPadding(dp(14),dp(8),dp(14),dp(8));
-                autoUpdate.setChecked(updatePrefs.getBoolean("velora_update_auto_download", BuildConfig.VELORA_LIRAVA_PREVIEW));
-                autoUpdate.setOnCheckedChangeListener((button, enabled) ->
-                        updatePrefs.edit().putBoolean("velora_update_auto_download", enabled).apply());
-                view.addView(autoUpdate, new LinearLayout.LayoutParams(-1, dp(58)));
+                LinearLayout versionCard = veloraSurface(view,Color.rgb(48,41,72),BG,24);
+                veloraEyebrow(versionCard,"VERSI TERPASANG");
+                versionCard.addView(serifText("Velora "+BuildConfig.VERSION_NAME,28,TEXT,true));
+                TextView check = pill(musicUpdateCheckPending ? "Memeriksa…" : musicUpdateDownloadPending ? "Mengunduh…" : "Periksa pembaruan",accentColor,Color.WHITE);
+                check.setContentDescription("Periksa pembaruan");
+                check.setEnabled(!musicUpdateCheckPending && !musicUpdateDownloadPending);
+                LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(-1,dp(52));
+                checkParams.topMargin=dp(16);versionCard.addView(check,checkParams);
+                check.setOnClickListener(v -> checkForMusicUpdate(false));installPressFeedback(check);
+                veloraSettingsAction(view,"↗","Halaman rilis","Alternatif jika pembaruan dalam aplikasi gagal",()->{
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(MusicUpdateManager.RELEASE_PAGE)));}
+                    catch(Exception error){toast("Halaman rilis tidak dapat dibuka.");}
+                });
                 veloraSettingsAction(view, "⇧", "Cadangkan data", "Playlist, favorit dan pengaturan", this::createBackupFile);
                 veloraSettingsAction(view, "⇩", "Pulihkan data", "Pilih file cadangan JSON", this::restoreBackupFile);
                 break;
@@ -3055,11 +3061,20 @@ public final class MainActivity extends ComponentActivity {
                 break;
             case "Tentang Velora":
                 LinearLayout brandCard = veloraSurface(view, Color.rgb(52,36,73), BG, 26);
-                brandCard.addView(serifText("VELORA",40,TEXT,true));
-                veloraEyebrow(brandCard,"RUANG UNTUK MUSIK");
-                brandCard.addView(text("Velora lahir dari proyek Aryanzz Music. Tujuannya sederhana: menyatukan penemuan musik, koleksi pribadi, pemutar, lirik dan pengalaman mendengar di satu tempat.",15,TEXT,false));
-                brandCard.addView(text("Dikembangkan bertahap dari masukan pengguna tentang pencarian, kenyamanan, tampilan dan pemutaran online maupun offline.",13,MUTED,false));
-                veloraEyebrow(brandCard,"VERSI " + BuildConfig.VERSION_NAME);
+                ImageView brandIcon = new ImageView(this);
+                brandIcon.setImageResource(R.drawable.ic_velora);
+                brandIcon.setContentDescription("Logo Velora");
+                LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(dp(70),dp(70));
+                logoParams.bottomMargin=dp(12);brandCard.addView(brandIcon,logoParams);
+                brandCard.addView(serifText("Velora",36,TEXT,true));
+                TextView strap=text("Musik dalam satu ruang.",16,MUTED,false);
+                strap.setPadding(0,dp(4),0,dp(16));brandCard.addView(strap);
+                TextView story=text("Berawal dari Aryanzz Music, Velora dikembangkan menjadi aplikasi musik mandiri untuk menemukan, menikmati, dan menyimpan musik favorit.",15,TEXT,false);
+                story.setLineSpacing(dp(4),1f);story.setPadding(0,0,0,dp(16));brandCard.addView(story);
+                TextView experience=text("Dengarkan musik online atau koleksi sendiri, dengan lirik dan pemutar yang terus dikembangkan dari masukan pengguna.",13,MUTED,false);
+                experience.setLineSpacing(dp(3),1f);brandCard.addView(experience);
+                TextView version=pill("Versi "+BuildConfig.VERSION_NAME,PANEL_ALT,TEXT);
+                LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,dp(38));vp.topMargin=dp(18);brandCard.addView(version,vp);
                 break;
             case "Privasi dan keamanan":
                 veloraSettingsAction(view, "▣", "Kunci aplikasi",
@@ -4111,21 +4126,29 @@ public final class MainActivity extends ComponentActivity {
 
     private void checkForMusicUpdate(boolean automatic) {
         // Only Lirava has a separate signed update feed. Other QA variants stay isolated.
-        if (BuildConfig.VELORA_STANDALONE && !BuildConfig.VELORA_LIRAVA_PREVIEW) return;
-        if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;
+        if (BuildConfig.VELORA_STANDALONE && (!BuildConfig.VELORA_LIRAVA_PREVIEW || automatic)) return;
+        if (activityDestroyed || isFinishing() || isDestroyed() || musicUpdateIo.isShutdown()) return;
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         long now = System.currentTimeMillis();
         long lastCheck = preferences.getLong("music_update_last_check", 0L);
         if (automatic && (BuildConfig.DEBUG || now - lastCheck < 4L * 60L * 60L * 1000L)) return;
-        if (musicUpdateCheckPending || musicUpdateDownloadPending || pendingMusicUpdateApk != null) {
+        if(pendingMusicUpdateApk!=null && !automatic){
+            File ready=pendingMusicUpdateApk;
+            if(ready.isFile()){openVerifiedUpdate(ready);return;}
+            pendingMusicUpdateApk=null;
+        }
+        if (musicUpdateCheckPending || musicUpdateDownloadPending) {
             if (!automatic) toast("Pemeriksaan pembaruan sedang berlangsung…");
             return;
         }
         musicUpdateCheckPending = true;
-        if (!automatic) toast("Memeriksa pembaruan " + APP_BRAND + "…");
+        if (!automatic) {
+            toast("Memeriksa pembaruan " + APP_BRAND + "…");
+            refreshUpdateSettings();
+        }
 
         try {
-            io.execute(() -> {
+            musicUpdateIo.execute(() -> {
                 MusicUpdateManager.UpdateInfo update = null;
                 Exception failure = null;
                 try {
@@ -4139,11 +4162,14 @@ public final class MainActivity extends ComponentActivity {
                 main.post(() -> {
                     musicUpdateCheckPending = false;
                     if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    refreshUpdateSettings();
                     if (finalFailure != null) {
                         if (!automatic) {
                             new AlertDialog.Builder(this).setTitle("Pembaruan aplikasi")
                                     .setMessage("Pemeriksaan pembaruan gagal: " + finalFailure.getMessage())
-                                    .setPositiveButton("Tutup", null).show();
+                                    .setPositiveButton("Coba lagi",(d,w)->checkForMusicUpdate(false))
+                                    .setNeutralButton("Halaman rilis",(d,w)->openMusicReleasePage())
+                                    .setNegativeButton("Tutup", null).show();
                         }
                         return;
                     }
@@ -4151,7 +4177,7 @@ public final class MainActivity extends ComponentActivity {
                     if (finalUpdate == null) {
                         if (!automatic) {
                             new AlertDialog.Builder(this).setTitle(APP_BRAND)
-                                    .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
+                                    .setMessage("Versi ini sudah terbaru.")
                                     .setPositiveButton("Tutup", null).show();
                         }
                         return;
@@ -4165,14 +4191,12 @@ public final class MainActivity extends ComponentActivity {
                         if (!automatic) toast("Identitas APK tidak dapat diperiksa.");
                         return;
                     }
-                    if (BuildConfig.VELORA_LIRAVA_PREVIEW && automatic
-                            && preferences.getBoolean("velora_update_auto_download", BuildConfig.VELORA_LIRAVA_PREVIEW)) {
-                        downloadAndInstallMusicUpdate(finalUpdate);
-                    } else showMusicUpdatePrompt(finalUpdate);
+                    showMusicUpdatePrompt(finalUpdate);
                 });
             });
         } catch (RejectedExecutionException rejected) {
             musicUpdateCheckPending = false;
+            refreshUpdateSettings();
             if (!activityDestroyed && !automatic) {
                 toast("Pemeriksaan pembaruan tidak dapat dimulai. Coba lagi nanti.");
             }
@@ -4180,11 +4204,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showMusicUpdatePrompt(MusicUpdateManager.UpdateInfo update) {
-        String notes = update.releaseNotes == null ? "" : update.releaseNotes.trim();
-        if (notes.length() > 1800) notes = notes.substring(0, 1800) + "…";
         String message = "Versi " + update.versionName + " tersedia.\n\n"
-                + (notes.isEmpty() ? "Peningkatan dan perbaikan aplikasi." : notes)
-                + "\n\nAPK akan diverifikasi SHA-256 dan tanda tangan digital sebelum Android membuka konfirmasi instalasi.";
+                + "Paket diperiksa sebelum dipasang. Data aplikasi tetap tersimpan jika tanda tangan cocok.";
         new AlertDialog.Builder(this).setTitle("Pembaruan " + APP_BRAND)
                 .setMessage(message)
                 .setPositiveButton("Unduh & pasang", (dialog, which) -> downloadAndInstallMusicUpdate(update))
@@ -4193,8 +4214,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void downloadAndInstallMusicUpdate(MusicUpdateManager.UpdateInfo update) {
-        if (musicUpdateDownloadPending || activityDestroyed || io.isShutdown()) return;
+        if (musicUpdateDownloadPending || activityDestroyed || musicUpdateIo.isShutdown()) return;
         musicUpdateDownloadPending = true;
+        refreshUpdateSettings();
         android.app.ProgressDialog updateProgress = new android.app.ProgressDialog(this);
         updateProgress.setTitle("Velora " + update.versionName);
         updateProgress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
@@ -4203,7 +4225,7 @@ public final class MainActivity extends ComponentActivity {
         updateProgress.setIndeterminate(true);
         updateProgress.setCancelable(false);
         updateProgress.show();
-        io.execute(() -> {
+        musicUpdateIo.execute(() -> {
             File apk = null;
             Exception failure = null;
             try {
@@ -4229,6 +4251,7 @@ public final class MainActivity extends ComponentActivity {
                 musicUpdateDownloadPending = false;
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 updateProgress.dismiss();
+                refreshUpdateSettings();
                 if (finalFailure instanceof MusicUpdateManager.IncompatibleSignerException) {
                     showVeloraMigration(update);
                     return;
@@ -4236,33 +4259,49 @@ public final class MainActivity extends ComponentActivity {
                 if (finalFailure != null) {
                     new AlertDialog.Builder(this).setTitle("Pembaruan tidak dapat dipasang")
                             .setMessage(finalFailure.getMessage())
-                            .setPositiveButton("Tutup", null).show();
+                            .setPositiveButton("Coba lagi",(d,w)->downloadAndInstallMusicUpdate(update))
+                            .setNeutralButton("Halaman rilis",(d,w)->openMusicReleasePage())
+                            .setNegativeButton("Tutup", null).show();
                     return;
                 }
                 if (finalApk == null) return;
-                if (!MusicUpdateManager.canInstallPackages(this)) {
-                    new AlertDialog.Builder(this).setTitle("Izinkan pemasangan pembaruan")
-                            .setMessage("Aktifkan izin memasang aplikasi dari " + APP_BRAND + ". Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
-                            .setPositiveButton("Buka pengaturan", (dialog, which) -> {
-                                pendingMusicUpdateApk = finalApk;
-                                try {
-                                    startActivity(MusicUpdateManager.installPermissionIntent(this));
-                                } catch (Exception error) {
-                                    toast("Pengaturan izin pemasangan tidak dapat dibuka.");
-                                }
-                            })
-                            .setNegativeButton("Batal", null).show();
-                    return;
-                }
-                try {
-                    startActivity(MusicUpdateManager.installIntent(this, finalApk));
-                } catch (Exception error) {
-                    new AlertDialog.Builder(this).setTitle("Installer Android")
-                            .setMessage("Android tidak dapat membuka paket pembaruan: " + error.getMessage())
-                            .setPositiveButton("Tutup", null).show();
-                }
+                openVerifiedUpdate(finalApk);
             });
         });
+    }
+
+    private void refreshUpdateSettings() {
+        if(!activityDestroyed && "settings".equals(page) && "Pembaruan".equals(veloraSettingsGroup))
+            refreshCurrentPagePreservingScroll();
+    }
+
+    private void openMusicReleasePage() {
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(MusicUpdateManager.RELEASE_PAGE)));}
+        catch(Exception error){toast("Halaman rilis tidak dapat dibuka.");}
+    }
+
+    private void openVerifiedUpdate(File file) {
+        if(file==null || !file.isFile()){pendingMusicUpdateApk=null;toast("Paket tidak ada. Periksa pembaruan lagi.");return;}
+        if(!MusicUpdateManager.canInstallPackages(this)){
+            pendingMusicUpdateApk=file;
+            new AlertDialog.Builder(this).setTitle("Izinkan pemasangan")
+                    .setMessage("Aktifkan izin pemasangan dari Velora, lalu kembali. Android akan menampilkan konfirmasi instalasi.")
+                    .setPositiveButton("Buka pengaturan",(d,w)->{
+                        try{startActivity(MusicUpdateManager.installPermissionIntent(this));}
+                        catch(Exception error){toast("Pengaturan izin tidak dapat dibuka.");}
+                    }).setNegativeButton("Nanti",null).show();
+            return;
+        }
+        try{
+            pendingMusicUpdateApk=null;
+            startActivity(MusicUpdateManager.installIntent(this,file));
+        }catch(Exception error){
+            pendingMusicUpdateApk=file;
+            new AlertDialog.Builder(this).setTitle("Installer Android")
+                    .setMessage("Paket belum bisa dibuka.")
+                    .setPositiveButton("Coba lagi",(d,w)->openVerifiedUpdate(file))
+                    .setNegativeButton("Tutup",null).show();
+        }
     }
 
     private void showProviderIntegrationInfo() {
@@ -10551,6 +10590,7 @@ public final class MainActivity extends ComponentActivity {
         if (audioEffects != null) audioEffects.release();
         microphoneIo.shutdownNow();
         io.shutdownNow();
+        musicUpdateIo.shutdownNow();
         searchIo.shutdownNow();
         liravaResolveIo.shutdownNow();
         artworkIo.shutdownNow();

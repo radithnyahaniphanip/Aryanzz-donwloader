@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class MusicUpdateManager {
+    static final String RELEASE_PAGE = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases";
     private static final String RELEASES_API =
             "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=100";
     private static final String TAG_PREFIX = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-" : "aryanzz-music-";
@@ -63,7 +64,7 @@ public final class MusicUpdateManager {
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Velora-Android-Updater/2.0");
         try {
             int status = connection.getResponseCode();
             if (status != 200) {
@@ -71,14 +72,11 @@ public final class MusicUpdateManager {
             }
             JSONArray releases = new JSONArray(readLimited(
                     connection.getInputStream(), MAX_RELEASES_BYTES));
-            UpdateInfo best = null;
             Exception manifestFailure = null;
-            for (int i = 0; i < releases.length(); i++) {
-                JSONObject release = releases.optJSONObject(i);
-                if (release == null || release.optBoolean("draft", true)
-                        || release.optBoolean("prerelease", true)) continue;
+            // Skip installed and unrelated release manifests before network calls.
+            // Fetch descending version order; the first valid candidate is newest.
+            for (JSONObject release : newerReleases(releases, TAG_PREFIX, BuildConfig.VERSION_CODE)) {
                 String tag = release.optString("tag_name", "");
-                if (!tag.startsWith(TAG_PREFIX)) continue;
                 JSONArray assets = release.optJSONArray("assets");
                 if (assets == null) continue;
                 String manifestUrl = "";
@@ -93,7 +91,10 @@ public final class MusicUpdateManager {
                         apkUrl = asset.optString("browser_download_url", "");
                     }
                 }
-                if (manifestUrl.isEmpty() || apkUrl.isEmpty()) continue;
+                if (manifestUrl.isEmpty() || apkUrl.isEmpty()) {
+                    manifestFailure = new IOException("Aset rilis pembaruan belum lengkap.");
+                    continue;
+                }
                 JSONObject manifest;
                 try {
                     manifest = fetchManifest(manifestUrl);
@@ -105,7 +106,10 @@ public final class MusicUpdateManager {
                 }
                 if (!manifest.optBoolean("ok", false)
                         || !PRODUCT.equals(manifest.optString("product", ""))
-                        || (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.APPLICATION_ID.equals(manifest.optString("packageName", "")))) continue;
+                        || (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.APPLICATION_ID.equals(manifest.optString("packageName", "")))) {
+                    manifestFailure = new IOException("Manifest pembaruan tidak sesuai dengan aplikasi.");
+                    continue;
+                }
                 int versionCode = manifest.optInt("versionCode", 0);
                 String versionName = manifest.optString("versionName", "");
                 String declaredApkUrl = manifest.optString("apkUrl", "");
@@ -114,7 +118,10 @@ public final class MusicUpdateManager {
                         || !declaredApkUrl.equals(apkUrl)
                         || !declaredApkUrl.equals("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/" + APK_NAME)
                         || !sha256.matches("[a-f0-9]{64}")
-                        || !tag.equals(TAG_PREFIX + versionCode)) continue;
+                        || !tag.equals(TAG_PREFIX + versionCode)) {
+                    manifestFailure = new IOException("Manifest pembaruan tidak valid.");
+                    continue;
+                }
                 if (versionCode <= BuildConfig.VERSION_CODE) continue;
                 UpdateInfo candidate = new UpdateInfo(
                         versionCode,
@@ -123,13 +130,31 @@ public final class MusicUpdateManager {
                         sha256,
                         manifest.optString("releaseNotes", "").trim(),
                         tag, manifest.optString("signerSha256", "").toLowerCase(java.util.Locale.ROOT));
-                if (best == null || candidate.versionCode > best.versionCode) best = candidate;
+                return candidate;
             }
-            if (best == null && manifestFailure != null) throw manifestFailure;
-            return best;
+            if (manifestFailure != null) throw manifestFailure;
+            return null;
         } finally {
             connection.disconnect();
         }
+    }
+
+    static java.util.List<JSONObject> newerReleases(JSONArray releases,String prefix,int installedVersion) {
+        java.util.List<JSONObject> candidates=new java.util.ArrayList<>();
+        for(int i=0;i<releases.length();i++){
+            JSONObject item=releases.optJSONObject(i);
+            if(item==null || item.optBoolean("draft",true) || item.optBoolean("prerelease",true)) continue;
+            if(versionFromTag(item.optString("tag_name",""),prefix)>installedVersion) candidates.add(item);
+        }
+        candidates.sort((a,b)->Integer.compare(versionFromTag(b.optString("tag_name",""),prefix),
+                versionFromTag(a.optString("tag_name",""),prefix)));
+        return candidates;
+    }
+    static int versionFromTag(String tag,String prefix) {
+        if(tag==null || !tag.startsWith(prefix))return -1;
+        String suffix=tag.substring(prefix.length());
+        if(!suffix.matches("[1-9][0-9]{0,9}"))return -1;
+        try{return Integer.parseInt(suffix);}catch(NumberFormatException overflow){return -1;}
     }
 
     private static JSONObject fetchManifest(String address) throws Exception {
@@ -141,7 +166,7 @@ public final class MusicUpdateManager {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
-        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Velora-Android-Updater/2.0");
         try {
             if (connection.getResponseCode() != 200) {
                 throw new IOException("Manifest pembaruan tidak tersedia.");
@@ -194,7 +219,7 @@ public final class MusicUpdateManager {
         connection.setReadTimeout(60000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
-        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Velora-Android-Updater/2.0");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         long total = 0L;
         try {
@@ -251,7 +276,7 @@ public final class MusicUpdateManager {
                 || !context.getPackageName().equals(downloaded.packageName)
                 || downloaded.versionCode != expectedVersion) {
             apk.delete();
-            throw new IOException("APK bukan pembaruan Auralys yang sesuai.");
+            throw new IOException("APK bukan pembaruan yang sesuai.");
         }
         Set<String> downloadedSigners = signerSet(downloaded);
         Set<String> installedSigners = signerSet(installed);
