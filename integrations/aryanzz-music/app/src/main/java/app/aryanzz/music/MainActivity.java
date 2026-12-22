@@ -2053,7 +2053,7 @@ public final class MainActivity extends ComponentActivity {
             }
         }
         if (compactSearch && searchLoading && !displayResults.isEmpty()) {
-            ProgressBar more = new ProgressBar(this);
+            android.widget.ProgressBar more = new android.widget.ProgressBar(this);
             more.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(28),dp(28));
             size.gravity=Gravity.CENTER_HORIZONTAL;size.topMargin=dp(12);view.addView(more,size);
