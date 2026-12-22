@@ -550,6 +550,34 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
         session=adb("shell","dumpsys","media_session").decode(errors="replace")
         assert TITLE in session and ARTIST in session, "MediaSession lost exact song/artist metadata"
         print("PASS Android media session contains the exact native title and artist",flush=True)
+        # Exercise the real queue and navigation from the freshly played search result.
+        # Scrolling is needed on short phone displays.
+        def visible_control(value):
+            for _ in range(5):
+                try:
+                    return find(lambda n: (n.get("text") or "").casefold() == value.casefold() or (n.get("content-desc") or "").casefold() == value.casefold(),
+                                value, timeout=5)[0]
+                except AssertionError:
+                    root = dump()
+                    top = next(n for n in root.iter("node") if n.get("package") == APP)
+                    x,y,x2,y2 = map(int,re.findall(r"\d+",top.get("bounds","")))
+                    adb("shell","input","swipe",str((x+x2)//2),str(y+(y2-y)*4//5),
+                        str((x+x2)//2),str(y+(y2-y)//3),"350")
+            raise AssertionError("Control not reachable: "+value)
+        tap(visible_control("≡  Antrean"))
+        find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
+             "current track in queue")
+        tap(visible_control("Kosongkan"))
+        by("text","Kosongkan antrean?")
+        tap(visible_control("Batal"))
+        find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
+             "queue preserved after cancellation")
+        tap(visible_control("Tutup"))
+        adb("shell","input","keyevent","4")
+        by("content-desc","Cari")
+        find(lambda n: (n.get("content-desc") or "").startswith("Lagu: "+TITLE),
+             "return to original search results")
+        print("PASS queue clear confirmation preserves playback and Back returns to Cari",flush=True)
     print("PASS authorized audio through ordinary Velora search and native player:", CASE, flush=True)
     raise SystemExit(0)
 

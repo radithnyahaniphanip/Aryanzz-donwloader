@@ -57,3 +57,12 @@ find_scroll('Pengukur kecepatan')
 snap('jaringan')
 find_scroll('Mulai uji jaringan')
 print('PASS editorial Home, compact Library and Wi-Fi/data dashboard reachable',flush=True)
+
+# Verify that the Lirik entry opens real preferences directly, not an extra menu.
+adb('shell','input','keyevent','4')
+tap('Lirik')
+find_scroll('Cari lirik online')
+find_scroll('Sorot kata')
+adb('shell','input','keyevent','4')
+find('Pengaturan Velora')
+print('PASS direct lyrics preferences and settings Back',flush=True)
