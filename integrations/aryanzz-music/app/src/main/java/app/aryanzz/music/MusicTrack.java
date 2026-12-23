@@ -80,12 +80,26 @@ public final class MusicTrack {
 
     public String playableUrl() {
         if ("audius".equals(source)) {
-            return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
-                    + "/stream" + (BuildConfig.VELORA_LIRAVA_PREVIEW ? "?app_name=Velora" : BuildConfig.VELORA_STANDALONE ? "" : "?app_name=Auralys");
+            String secondary = audiusStreamAddress(id,true);
+            if (BuildConfig.VELORA_STANDALONE && !secondary.isEmpty() && secondary.equals(streamUrl)) return secondary;
+            return audiusStreamAddress(id,false);
         }
         // Non-Audius tracks are playable only when their source supplies a direct media URL.
         // MainActivity validates the source type and URL scheme before passing it to Media3.
         return streamUrl;
+    }
+
+    static String audiusStreamAddress(String id,boolean secondary) {
+        if(id==null || !id.matches("[A-Za-z0-9]{3,24}"))return "";
+        return (secondary?"https://discoveryprovider.audius.co/v1/tracks/":"https://api.audius.co/v1/tracks/")+id
+                +"/stream"+(BuildConfig.VELORA_LIRAVA_PREVIEW?"?app_name=Velora":BuildConfig.VELORA_STANDALONE?"":"?app_name=Auralys");
+    }
+    MusicTrack alternateAudiusHost(){
+        if(!"audius".equals(source)||!id.matches("[A-Za-z0-9]{3,24}")||!BuildConfig.VELORA_STANDALONE)return null;
+        String secondary=audiusStreamAddress(id,true);
+        String other=secondary.equals(playableUrl())?audiusStreamAddress(id,false):secondary;
+        return new MusicTrack(id,title,artist,album,artworkUrl,other,source,sourceUrl,durationMs,downloadable,
+                provider,license,licenseUrl,attribution,discoveryEvidence,releasedAt);
     }
 
     public MediaItem toMediaItem() {

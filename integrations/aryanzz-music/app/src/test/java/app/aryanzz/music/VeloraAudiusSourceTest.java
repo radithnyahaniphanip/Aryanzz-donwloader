@@ -60,6 +60,12 @@ public final class VeloraAudiusSourceTest {
         assertNull(AudiusSource.parsePublicStream(missingFlag));
     }
 
+    @Test public void officialStreamAddressesRetainExactImmutableIdentity(){
+        assertTrue(MusicTrack.audiusStreamAddress("A1b234",false).startsWith("https://api.audius.co/v1/tracks/A1b234/stream"));
+        assertTrue(MusicTrack.audiusStreamAddress("A1b234",true).startsWith("https://discoveryprovider.audius.co/v1/tracks/A1b234/stream"));
+        assertEquals("",MusicTrack.audiusStreamAddress("../foreign",true));
+    }
+
     @Test public void exactProviderArtworkAllowedWithoutRedirectOrForeignHost() throws Exception {
         String safe = "https://audius-content-1.figment.io/content/baeaaaiqseaivdcg5leyzkmsmxz5lw3tdjxjdcnkmjw4xqvukzf7yz2idhas6q/480x480.jpg";
         assertTrue(AudiusSource.isSafeArtwork(safe));

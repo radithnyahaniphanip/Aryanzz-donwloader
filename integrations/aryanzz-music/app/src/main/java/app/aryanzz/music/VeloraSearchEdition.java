@@ -98,6 +98,7 @@ final class VeloraSearchEdition {
         if (query.kind == PLAIN && exactArtist(typed, artist)) return 109;
         if (recording.dj) return -1; // No unrelated edit as a silent fallback for an unqualified title.
         if (query.kind == ORIGINAL) return query.core.equals(recording.core) ? 112 : -1;
+        if (exactStandaloneHyphenatedTitle(typed,title)) return 110;
         int qualified = qualifiedPlainScore(typed, recording.core, artist);
         if (qualified != Integer.MIN_VALUE) return qualified;
         if (query.core.equals(recording.core) || query.core.equals(MusicSearchRelevance.normalizeEdition(title))) return 110;
@@ -137,8 +138,14 @@ final class VeloraSearchEdition {
         Recording recording = describe(title, artist, null);
         if (exactArtist(typed, artist)) return true;
         if (recording.dj) return false;
+        if (exactStandaloneHyphenatedTitle(typed,title)) return true;
         int qualified = qualifiedPlainScore(typed, recording.core, artist);
         return qualified == Integer.MIN_VALUE || qualified >= 0;
+    }
+
+    private static boolean exactStandaloneHyphenatedTitle(String typed,String title) {
+        return typed!=null && title!=null && QUALIFIED_SEPARATOR.matcher(title).find()
+                && norm(typed).equals(norm(title)) && VeloraTitleDirectory.search(typed).isEmpty();
     }
 
     private static boolean exactArtist(String query, String artist) {

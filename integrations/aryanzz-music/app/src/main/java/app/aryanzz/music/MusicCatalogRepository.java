@@ -65,6 +65,13 @@ public final class MusicCatalogRepository {
                 + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE);
     }
 
+    // Search exact titles/creators without blocking on a separate profile lookup.
+    static List<MusicTrack> searchAudiusDirectFirstPage(String query) throws Exception {
+        String path = audiusPagePath(query, 1);
+        if(path.isEmpty())return new ArrayList<>();
+        return filterPresetEvidence(query, AudiusSource.fetchPage(path).tracks);
+    }
+
     static AudiusPage searchAudiusPage(String query, int page) throws Exception {
         return searchAudiusPage(query, page, null);
     }

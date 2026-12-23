@@ -6251,10 +6251,13 @@ public final class MainActivity extends ComponentActivity {
         final boolean remixVariants = MusicSearchRelevance.requestsRemix(query);
         final boolean allowFm = !"open".equals(searchScope);
         final boolean alternateSearch=MusicCatalogRepository.canSearchAlternates(query);
-        final int expected = 9 + (allowFm ? 1 : 0) + (remixVariants ? 1 : 0) + (alternateSearch?1:0) + (jamendoConfigured ? 1 : 0)
+        final boolean directArtistSearch = MusicCatalogRepository.canSearchCreator(providerQuery);
+        final int expected = 9 + (directArtistSearch ? 1 : 0) + (allowFm ? 1 : 0) + (remixVariants ? 1 : 0) + (alternateSearch?1:0) + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
         final String firstRequestScope = searchScope;
         submitVeloraPlayableSource(requestId,query,discoveryMode,completed,expected,()->ArchiveNetlabelIndex.search(query));
+        if (directArtistSearch) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchAudiusDirectFirstPage(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> loadVeloraAudiusPage(requestId, query, firstRequestScope, providerQuery, 1, null));
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);

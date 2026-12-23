@@ -33,9 +33,9 @@ public final class MusicAudioUrlVerifier {
 
     private static final class ProbeResult {
         final int index;
-        final boolean playable;
+        final MusicTrack playable;
 
-        ProbeResult(int index, boolean playable) {
+        ProbeResult(int index, MusicTrack playable) {
             this.index = index;
             this.playable = playable;
         }
@@ -68,7 +68,7 @@ public final class MusicAudioUrlVerifier {
 
         int count = Math.min(candidates.size(),
                 Math.max(1, Math.min(maxCandidates, MAX_CANDIDATES_PER_SOURCE)));
-        boolean[] playable = new boolean[count];
+        MusicTrack[] playable = new MusicTrack[count];
         CompletionService<ProbeResult> completion =
                 new ExecutorCompletionService<>(PROBE_EXECUTOR);
         List<Future<ProbeResult>> futures = new ArrayList<>();
@@ -78,7 +78,7 @@ public final class MusicAudioUrlVerifier {
             final MusicTrack track = candidates.get(i);
             if (track == null) continue;
             try {
-                futures.add(completion.submit(() -> new ProbeResult(index, isAccessible(track, followRedirects))));
+                futures.add(completion.submit(() -> new ProbeResult(index, verifiedTrack(track, followRedirects))));
             } catch (RuntimeException rejected) {
                 Log.w(TAG, "Audio URL verification queue is unavailable.", rejected);
                 break;
@@ -114,9 +114,17 @@ public final class MusicAudioUrlVerifier {
             if (!future.isDone()) future.cancel(true);
         }
         for (int i = 0; i < count; i++) {
-            if (playable[i]) verified.add(candidates.get(i));
+            if (playable[i]!=null) verified.add(playable[i]);
         }
         return verified;
+    }
+
+    // If one official Audius host is unreachable, try the other with the same track ID.
+    // Return the actually verified URL, never a different recording or a new provider.
+    private static MusicTrack verifiedTrack(MusicTrack track,boolean followRedirects) {
+        if(isAccessible(track,followRedirects))return track;
+        MusicTrack alternate=track==null?null:track.alternateAudiusHost();
+        return alternate!=null && isAccessible(alternate,followRedirects)?alternate:null;
     }
 
     /** Verify one candidate, used when resolving a chart entry before playback. */

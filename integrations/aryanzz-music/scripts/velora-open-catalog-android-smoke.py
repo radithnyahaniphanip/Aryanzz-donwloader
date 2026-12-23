@@ -106,6 +106,21 @@ elif CASE == "dogmazic":
     TITLE = "Freak hop (Pakupaku)"
     ARTIST = "Hiphop domain"
     STREAM_ID = "dogmazic:771"
+elif CASE == "dj-jakarta":
+    QUERY = "Keep On Dancing We Are Neurotic"
+    TITLE = "Keep On Dancing"
+    ARTIST = "We Are NEUROTIC"
+    STREAM_ID = "audius:6NzMl"
+elif CASE == "dj-world-cup":
+    QUERY = "Alva Gracia"
+    TITLE = "Producers World Cup 2022 - Indonesia"
+    ARTIST = "Alva Gracia"
+    STREAM_ID = "audius:xyO2X"
+elif CASE == "dj-international-remix":
+    QUERY = "DJ Kerfuffle"
+    TITLE = "Kerfuffle (Gabriel G Remix)"
+    ARTIST = "AFM"
+    STREAM_ID = "internet_archive:MNF033_AFM--Sometimes_EP-05_AFM_-_Kerfuffle_Gabriel_G_Remix.mp3"
 elif CASE == "archive-netlabel":
     QUERY = "Kota Hujan Lepas Landas"
     TITLE = "Kota Hujan (Feat.All_Musicians)"
@@ -312,7 +327,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search", "archive-netlabel"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -649,25 +664,32 @@ if CASE == "funkwhale-page2":
         scans+=1
     raise AssertionError("Exact additional recording absent from automatic paging")
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
                                     or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · "))
-                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
+                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
                          "live result " + TITLE, timeout=75)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],
               flush=True)
         raise
+    if CASE.startswith("dj-"):
+        deadline=time.monotonic()+28
+        while time.monotonic()<deadline:
+            stage=dump()
+            if not any(n.get("content-desc") in ("Progres pencarian","Memuat hasil tambahan","Batalkan pencarian") for n in stage.iter("node")):break
+            time.sleep(.35)
+        result,_=find(lambda n:(n.get("content-desc","")==f"Lagu: {TITLE}" or n.get("content-desc","").startswith(f"Lagu: {TITLE} · ")) and f"Artis: {ARTIST}" in n.get("content-desc",""),"stable exact DJ recording")
     adb("logcat", "-c")
     tap(result)
     check_playing()
-    if CASE in ("commercial-indo","archive-netlabel"):
+    if CASE in ("commercial-indo","archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
         seek,_=by("content-desc","Posisi putar")
         x,y,x2,y2=[int(value) for value in re.findall(r"\d+",seek.get("bounds",""))]
         assert x2>x and y2>y
-        adb("shell","input","tap",str(int(x+(x2-x)*.70)),str((y+y2)//2))
+        adb("shell","input","tap",str(int(x+(x2-x)*(.85 if CASE.startswith("dj-") else .70))),str((y+y2)//2))
         adb("shell","cmd","media_session","dispatch","play")
         time.sleep(3)
         adb("shell","cmd","media_session","dispatch","pause")
@@ -677,7 +699,7 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
             if position>60000:break
             time.sleep(.5)
         else:raise AssertionError("Commercial full audio failed to seek beyond 30s")
-        print("PASS exact full-length Indonesian track continued beyond 60 seconds at",position,"ms",flush=True)
+        print("PASS exact full-length track continued beyond 60 seconds at",position,"ms",flush=True)
     if CASE == "elemusic":
         _, credit = find(lambda n: "Music streamed via eleMusic.fm" in (n.get("text") or ""), "visible FM attribution")
         assert any("Info" in (n.get("text") or "") for n in credit.iter("node"))
