@@ -1,0 +1,41 @@
+name: Velora 2.0.44 DJ playback audit
+on:
+  push:
+    branches: [qa/velora-dj-audit-20261223]
+permissions:
+  contents: read
+jobs:
+  direct-release-player:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify immutable signed release
+        run: |
+          set -euo pipefail
+          mkdir -p velora-artifact
+          curl -fLsS --retry 2 https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/velora-lirava-300044/velora-lirava.apk -o velora-artifact/Velora-QA.apk
+          echo '419ce28cdcec4cd3ac437700072c7cf4ce5eda10e86ad550e8d23d8e22f70109  velora-artifact/Velora-QA.apk' | sha256sum -c
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging velora-artifact/Velora-QA.apk | grep -F "versionCode='300044'"
+          "$(dirname "$aapt")/apksigner" verify velora-artifact/Velora-QA.apk
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Native release DJ search and seek
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=dj-jakarta VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-dj-audit-android.py
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=dj-world-cup VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-dj-audit-android.py
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=dj-international-remix VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-dj-audit-android.py
