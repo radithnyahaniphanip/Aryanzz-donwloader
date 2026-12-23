@@ -1,0 +1,818 @@
+{
+  "checkedDate": "2026-12-23",
+  "directory": "https://archive.org/details/netlabels",
+  "query": "mediatype:collection AND collection:netlabels",
+  "candidateCount": 200,
+  "coverage": "Catalog candidates on one host, not 200 separately integrated streaming websites. No license implied by inclusion; eligibility is determined per musical recording.",
+  "verifiedExample": {
+    "collection": "hujanrekords",
+    "title": "Kota Hujan (Feat.All_Musicians)",
+    "artist": "Lepas Landas",
+    "item": "https://archive.org/details/hujan027",
+    "license": "https://creativecommons.org/licenses/by/3.0/",
+    "durationSeconds": 369.81,
+    "rangeTest": "206 audio/mpeg, 14792486 total bytes"
+  },
+  "collections": [
+    {
+      "collection_id": "micromotiv",
+      "label": "Micromotiv Music"
+    },
+    {
+      "collection_id": "classical-midi",
+      "label": "Classical MIDI Collection on the Internet Archive"
+    },
+    {
+      "collection_id": "techkilla",
+      "label": "TECHKILLA"
+    },
+    {
+      "collection_id": "year-of-the-butterfly",
+      "label": "Year Of The Butterfly"
+    },
+    {
+      "collection_id": "ohannahmusic",
+      "label": "O'Hannah Music"
+    },
+    {
+      "collection_id": "ear",
+      "label": "Eastern Recordings"
+    },
+    {
+      "collection_id": "lepork-records",
+      "label": "LEPORK RECORDS"
+    },
+    {
+      "collection_id": "texturalhealing",
+      "label": "Textural Healing"
+    },
+    {
+      "collection_id": "happy-new-year-recordings",
+      "label": "Happy New Year Recordings"
+    },
+    {
+      "collection_id": "slapart",
+      "label": "Slapart"
+    },
+    {
+      "collection_id": "littlevoices-littlevoices",
+      "label": "Little Voices Little Voices"
+    },
+    {
+      "collection_id": "standard_music",
+      "label": "Standard Music"
+    },
+    {
+      "collection_id": "amaranta",
+      "label": "Amaranta Records"
+    },
+    {
+      "collection_id": "slowsound",
+      "label": "Slow Sound System"
+    },
+    {
+      "collection_id": "lo-music",
+      "label": "Lo-music"
+    },
+    {
+      "collection_id": "rory-tory",
+      "label": "Rory Tory"
+    },
+    {
+      "collection_id": "majelis-taklim",
+      "label": "Majelis Taklim"
+    },
+    {
+      "collection_id": "scarcelight",
+      "label": "Scarcelight"
+    },
+    {
+      "collection_id": "manufracture",
+      "label": "Manufracture"
+    },
+    {
+      "collection_id": "murmure-intemporel",
+      "label": "MURMURE INTEMPOREL"
+    },
+    {
+      "collection_id": "audioexit-records",
+      "label": "Audioexit Records"
+    },
+    {
+      "collection_id": "subversive-media",
+      "label": "Subversive Media"
+    },
+    {
+      "collection_id": "interplanetary-floral-star",
+      "label": "Interplanetary Floral Star Records"
+    },
+    {
+      "collection_id": "slmc-label",
+      "label": "SLMC"
+    },
+    {
+      "collection_id": "spoonplustenmusic",
+      "label": "Spoon Plus Ten Music"
+    },
+    {
+      "collection_id": "ikebukuro-dada",
+      "label": "Ikebukuro Dada"
+    },
+    {
+      "collection_id": "immigrant-breast-nest",
+      "label": "Immigrant Breast Nest"
+    },
+    {
+      "collection_id": "cybergrape",
+      "label": "CyberGrape Records"
+    },
+    {
+      "collection_id": "icdcrecords",
+      "label": "IC/DC Records"
+    },
+    {
+      "collection_id": "8digits",
+      "label": "8digits"
+    },
+    {
+      "collection_id": "workaholicsheteronymous",
+      "label": "Workaholics Heteronymous"
+    },
+    {
+      "collection_id": "aventuel-label",
+      "label": "Aventuél"
+    },
+    {
+      "collection_id": "earfreemusic",
+      "label": "Ear Free Music"
+    },
+    {
+      "collection_id": "ugo-capeto",
+      "label": "Ugo Capeto Records"
+    },
+    {
+      "collection_id": "second-family-records",
+      "label": "Second Family Records"
+    },
+    {
+      "collection_id": "ayan-records",
+      "label": "Ayan Records"
+    },
+    {
+      "collection_id": "grond-murmure",
+      "label": "Gronde Murmure"
+    },
+    {
+      "collection_id": "silenzio-tv",
+      "label": "Silenzio"
+    },
+    {
+      "collection_id": "cornslaw-industries",
+      "label": "Cornslaw Industries [netlabel]"
+    },
+    {
+      "collection_id": "aesthesea",
+      "label": "Aesthesea"
+    },
+    {
+      "collection_id": "wordofliferecords",
+      "label": "Word Of Life Records"
+    },
+    {
+      "collection_id": "new-familiar-music",
+      "label": "New Familiar Music"
+    },
+    {
+      "collection_id": "fant00m",
+      "label": "fant00m"
+    },
+    {
+      "collection_id": "chirria-sello",
+      "label": "chirria_sello"
+    },
+    {
+      "collection_id": "blue-oranges",
+      "label": "Blue Oranges Netlabel"
+    },
+    {
+      "collection_id": "corewatch",
+      "label": "Corewatch"
+    },
+    {
+      "collection_id": "mastertoaster-recordings",
+      "label": "Mastertoaster Recordings"
+    },
+    {
+      "collection_id": "manifest-northwest",
+      "label": "Manifest Northwest Recordings"
+    },
+    {
+      "collection_id": "mimi",
+      "label": "MiMi Records"
+    },
+    {
+      "collection_id": "notype_annexe",
+      "label": "No Type: Annexe"
+    },
+    {
+      "collection_id": "purominimal",
+      "label": "Purominimal"
+    },
+    {
+      "collection_id": "en-stillhet-som-doden",
+      "label": "en stillhet som döden"
+    },
+    {
+      "collection_id": "fronha",
+      "label": "Fronha Records"
+    },
+    {
+      "collection_id": "traumatic_creations",
+      "label": "Traumatic Creations"
+    },
+    {
+      "collection_id": "audiotong",
+      "label": "AudioTong"
+    },
+    {
+      "collection_id": "upitup",
+      "label": "Upitup Records"
+    },
+    {
+      "collection_id": "varga-label",
+      "label": "Varga"
+    },
+    {
+      "collection_id": "12rec",
+      "label": "12rec."
+    },
+    {
+      "collection_id": "fairlightmusic",
+      "label": "Fairlight Music"
+    },
+    {
+      "collection_id": "dumblys",
+      "label": "Dumblys"
+    },
+    {
+      "collection_id": "dark-wood-recordings",
+      "label": "Dark Wood Recordings"
+    },
+    {
+      "collection_id": "restlabel",
+      "label": "Rest"
+    },
+    {
+      "collection_id": "au-dela-de-la-laiila",
+      "label": "au-delà de la laii'la"
+    },
+    {
+      "collection_id": "tpod",
+      "label": "This Plague Of Dreaming"
+    },
+    {
+      "collection_id": "mothermantrarecords",
+      "label": "Mothermantra Records"
+    },
+    {
+      "collection_id": "mahorka",
+      "label": "Mahorka"
+    },
+    {
+      "collection_id": "salt-hive-community",
+      "label": "Salt Hive Community"
+    },
+    {
+      "collection_id": "skinwalkerrecords",
+      "label": "FAMOK RECORDS"
+    },
+    {
+      "collection_id": "deadrat",
+      "label": "dead rat records"
+    },
+    {
+      "collection_id": "observatory_online",
+      "label": "Observatory Online"
+    },
+    {
+      "collection_id": "netlabel-Maravines",
+      "label": "Maravines"
+    },
+    {
+      "collection_id": "ledatape",
+      "label": "LedaTape"
+    },
+    {
+      "collection_id": "omaramusic",
+      "label": "omaramusic"
+    },
+    {
+      "collection_id": "kulturterrorismus",
+      "label": "kulturterrorismus"
+    },
+    {
+      "collection_id": "deepxrec",
+      "label": "Deep-X Recordings"
+    },
+    {
+      "collection_id": "oligopolist-records",
+      "label": "Oligopolist Records"
+    },
+    {
+      "collection_id": "Ze1cWnD",
+      "label": "Ze1cWnD"
+    },
+    {
+      "collection_id": "noise-rendition",
+      "label": "Noise Rendition"
+    },
+    {
+      "collection_id": "terraincognita-label",
+      "label": "Terra Incognita Recordings"
+    },
+    {
+      "collection_id": "labelnetlabel",
+      "label": "La Bel Netlabel"
+    },
+    {
+      "collection_id": "realaudio",
+      "label": "realaudio"
+    },
+    {
+      "collection_id": "faturenet",
+      "label": "Faturenet Recordings"
+    },
+    {
+      "collection_id": "req-recordings",
+      "label": "REQ Recordings"
+    },
+    {
+      "collection_id": "h-a-z-e",
+      "label": "HAZE Netlabel"
+    },
+    {
+      "collection_id": "metaforr",
+      "label": "Metaforr"
+    },
+    {
+      "collection_id": "saturnoculto-records",
+      "label": "Saturnoculto Records"
+    },
+    {
+      "collection_id": "momentsound",
+      "label": "Moment Sound"
+    },
+    {
+      "collection_id": "1834label",
+      "label": "1834"
+    },
+    {
+      "collection_id": "acts-of-silence",
+      "label": "Acts Of Silence"
+    },
+    {
+      "collection_id": "nabi-label",
+      "label": "NABI"
+    },
+    {
+      "collection_id": "advaita-audio",
+      "label": "Advaita Audio"
+    },
+    {
+      "collection_id": "portnoy-records",
+      "label": "Portnoy Records"
+    },
+    {
+      "collection_id": "krep-netlabel",
+      "label": "Krep"
+    },
+    {
+      "collection_id": "digit-netlabel",
+      "label": "Digit"
+    },
+    {
+      "collection_id": "legoego",
+      "label": "Legoego"
+    },
+    {
+      "collection_id": "miasmah",
+      "label": "Miasmah"
+    },
+    {
+      "collection_id": "speedcore-jihad-resistance-core",
+      "label": "SPEEDCORE JIHAD RESISTANCE CORE"
+    },
+    {
+      "collection_id": "solidbluesounds",
+      "label": "Solid Blue Sounds"
+    },
+    {
+      "collection_id": "repeat-beat",
+      "label": "Repeat Beat"
+    },
+    {
+      "collection_id": "vjg-records",
+      "label": "VJG Records"
+    },
+    {
+      "collection_id": "tokyotrauma",
+      "label": "Tokyo Trauma"
+    },
+    {
+      "collection_id": "netlabel-Subnatura",
+      "label": "Subnatura"
+    },
+    {
+      "collection_id": "amrrecords",
+      "label": "AMR Records"
+    },
+    {
+      "collection_id": "haltura-project",
+      "label": "Haltura Project"
+    },
+    {
+      "collection_id": "mars-arcana",
+      "label": "Mars Arcana"
+    },
+    {
+      "collection_id": "zimmer",
+      "label": "Zimmerlautstaerke - Zimmer-Records"
+    },
+    {
+      "collection_id": "la-pikki-pikki-records",
+      "label": "la-pikki-pikki Records"
+    },
+    {
+      "collection_id": "noseyo",
+      "label": "Noseyo"
+    },
+    {
+      "collection_id": "reverse_engine",
+      "label": "Reverse Engine"
+    },
+    {
+      "collection_id": "muscut",
+      "label": "Muscut"
+    },
+    {
+      "collection_id": "andrecords",
+      "label": "And Records"
+    },
+    {
+      "collection_id": "netaudioes",
+      "label": "Netaudio.es"
+    },
+    {
+      "collection_id": "play_in_beat",
+      "label": "playinbeat"
+    },
+    {
+      "collection_id": "vanguardoftheineffable",
+      "label": "Vanguard of the Ineffable"
+    },
+    {
+      "collection_id": "arew-recordings",
+      "label": "aReW recordings"
+    },
+    {
+      "collection_id": "tachyon-netlabel",
+      "label": "TACHYON netlabel"
+    },
+    {
+      "collection_id": "monopolka",
+      "label": "ginger beer records"
+    },
+    {
+      "collection_id": "diggarama_label",
+      "label": "Diggarama"
+    },
+    {
+      "collection_id": "weatnu-records",
+      "label": "Weatnu Records"
+    },
+    {
+      "collection_id": "satansindustries",
+      "label": "Satan's Industries"
+    },
+    {
+      "collection_id": "stereo-puebla-records",
+      "label": "Stereo Puebla Records"
+    },
+    {
+      "collection_id": "scelsi-girls",
+      "label": "Scelsi Girls"
+    },
+    {
+      "collection_id": "bruitsnetlabel",
+      "label": "bruitsnetlabel"
+    },
+    {
+      "collection_id": "nabrecords",
+      "label": "NAB Records"
+    },
+    {
+      "collection_id": "byteburger",
+      "label": "Byteburger Records"
+    },
+    {
+      "collection_id": "found-in-a-skip",
+      "label": "Found In a Skip"
+    },
+    {
+      "collection_id": "larraskito",
+      "label": "larraskito"
+    },
+    {
+      "collection_id": "the-future-elements",
+      "label": "The Future Elements"
+    },
+    {
+      "collection_id": "sexygimp",
+      "label": "Sexy Gimp Recordings"
+    },
+    {
+      "collection_id": "sfint-records",
+      "label": "SfintRecords Netlabel"
+    },
+    {
+      "collection_id": "dap-station",
+      "label": "DaP Station"
+    },
+    {
+      "collection_id": "leibniz",
+      "label": "Leibniz"
+    },
+    {
+      "collection_id": "screamingclaws",
+      "label": "Screaming Claws"
+    },
+    {
+      "collection_id": "pandafuzz",
+      "label": "Pandafuzz"
+    },
+    {
+      "collection_id": "diskette-etikette-net",
+      "label": "Diskette Etikette Net"
+    },
+    {
+      "collection_id": "miga",
+      "label": "Miga"
+    },
+    {
+      "collection_id": "ktc-asheville",
+      "label": "KTC Asheville"
+    },
+    {
+      "collection_id": "ground202-netlabel",
+      "label": "Ground202"
+    },
+    {
+      "collection_id": "subco",
+      "label": "Sublogic Corporation"
+    },
+    {
+      "collection_id": "cOmaRecOrdz",
+      "label": "cOmaRecOrdz"
+    },
+    {
+      "collection_id": "unicode-music",
+      "label": "Unicode Music"
+    },
+    {
+      "collection_id": "commodity",
+      "label": "Commodity Records"
+    },
+    {
+      "collection_id": "headphonica",
+      "label": "Headphonica"
+    },
+    {
+      "collection_id": "sub-machine",
+      "label": "Sub-machine"
+    },
+    {
+      "collection_id": "tentacles-of-perception",
+      "label": "Tentacles of Perception"
+    },
+    {
+      "collection_id": "mr-meow-records",
+      "label": "Mr. Meow Records"
+    },
+    {
+      "collection_id": "netlabel-Rain-Music",
+      "label": "Rain Music"
+    },
+    {
+      "collection_id": "mirakelmusik",
+      "label": "Mirakelmusik"
+    },
+    {
+      "collection_id": "1485kHz",
+      "label": "1485kHz records"
+    },
+    {
+      "collection_id": "hipi-duki-muzik",
+      "label": "Hipi Duki Muzik"
+    },
+    {
+      "collection_id": "expiremental",
+      "label": "Expiremental.com Netlabel"
+    },
+    {
+      "collection_id": "op3n",
+      "label": "Op3n: mixtape netlabel"
+    },
+    {
+      "collection_id": "off_on",
+      "label": "deepindub.org"
+    },
+    {
+      "collection_id": "clear-mind",
+      "label": "Clear Mind"
+    },
+    {
+      "collection_id": "legallsd",
+      "label": "Legal LSD - Ambient Music Netlabel"
+    },
+    {
+      "collection_id": "la-gramola-netlabel",
+      "label": "La Gramola Netlabel"
+    },
+    {
+      "collection_id": "bitkins-label",
+      "label": "Bitkins Electronic Music Label"
+    },
+    {
+      "collection_id": "fud",
+      "label": "Funque Droppings"
+    },
+    {
+      "collection_id": "soundsoflifenetlabel",
+      "label": "Sounds of Life"
+    },
+    {
+      "collection_id": "parasol-productions",
+      "label": "Parasol Productions"
+    },
+    {
+      "collection_id": "unlimitedspacelab",
+      "label": "Unlimited Space Lab"
+    },
+    {
+      "collection_id": "tendon-levey",
+      "label": "Tendon Levey"
+    },
+    {
+      "collection_id": "kift-flipper",
+      "label": "Kift Flipper"
+    },
+    {
+      "collection_id": "digitalminimum",
+      "label": "digital minimum"
+    },
+    {
+      "collection_id": "gregoriusragil",
+      "label": "Gregorius Ragil Records"
+    },
+    {
+      "collection_id": "thingmo",
+      "label": "Thingmo"
+    },
+    {
+      "collection_id": "migjau",
+      "label": "MigJau"
+    },
+    {
+      "collection_id": "believe-in-billy-records",
+      "label": "Believe In Billy Records"
+    },
+    {
+      "collection_id": "ecto-netlabel",
+      "label": "Ecto"
+    },
+    {
+      "collection_id": "madhouse-records",
+      "label": "madhouse records"
+    },
+    {
+      "collection_id": "bestiar-netlabel",
+      "label": "Bestiar Netlabel"
+    },
+    {
+      "collection_id": "illphabetik",
+      "label": "illphabetik"
+    },
+    {
+      "collection_id": "musiclikeplanets",
+      "label": "Musiclikeplanets"
+    },
+    {
+      "collection_id": "veryquiet",
+      "label": "Very Quiet"
+    },
+    {
+      "collection_id": "4n-plcy",
+      "label": "4NPLCY"
+    },
+    {
+      "collection_id": "pocket-fields",
+      "label": "Pocket Fields"
+    },
+    {
+      "collection_id": "white-trash-poptronica",
+      "label": "White Trash Poptronica"
+    },
+    {
+      "collection_id": "goat-given-records",
+      "label": "Goat Given Records"
+    },
+    {
+      "collection_id": "minlove",
+      "label": "Minlove"
+    },
+    {
+      "collection_id": "black-coagulation",
+      "label": "Black Coagulation"
+    },
+    {
+      "collection_id": "soundnovision",
+      "label": "sound novision"
+    },
+    {
+      "collection_id": "hip-hop-farwest",
+      "label": "Hip-Hop Farwest Net-Label"
+    },
+    {
+      "collection_id": "tapegerm",
+      "label": "The Tapegerm Collective"
+    },
+    {
+      "collection_id": "shrammaka",
+      "label": "Shrammaka Recordings"
+    },
+    {
+      "collection_id": "dustedwaxkingdom",
+      "label": "Dusted Wax Kingdom"
+    },
+    {
+      "collection_id": "nephelai",
+      "label": "Nephelai Netlabel"
+    },
+    {
+      "collection_id": "bdwrekordings",
+      "label": "EuphorikBeats"
+    },
+    {
+      "collection_id": "urbansprawl",
+      "label": "Urban Sprawl Records"
+    },
+    {
+      "collection_id": "probablyworse",
+      "label": "probablyworse"
+    },
+    {
+      "collection_id": "cdc-communications",
+      "label": "cDc paramedia audio"
+    },
+    {
+      "collection_id": "magyar",
+      "label": "Magyar"
+    },
+    {
+      "collection_id": "lifeloop",
+      "label": "Lifeloop"
+    },
+    {
+      "collection_id": "openmetalrecords",
+      "label": "Open Metal Records"
+    },
+    {
+      "collection_id": "gamechops",
+      "label": "GameChops"
+    },
+    {
+      "collection_id": "ockult",
+      "label": "Ockult Reckords"
+    },
+    {
+      "collection_id": "poisonoisemusic",
+      "label": "Poisonoise Musics"
+    },
+    {
+      "collection_id": "memoriesmelt",
+      "label": "Memories Melt"
+    },
+    {
+      "collection_id": "redveltliner",
+      "label": "Red Veltliner Records"
+    },
+    {
+      "collection_id": "identical-records",
+      "label": "Identical Records"
+    },
+    {
+      "collection_id": "circlewithadot",
+      "label": "circle with a dot."
+    }
+  ]
+}

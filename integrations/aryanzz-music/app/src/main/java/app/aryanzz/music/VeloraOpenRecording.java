@@ -43,9 +43,32 @@ final class VeloraOpenRecording {
             VeloraLicensedLyrics.TITLE, VeloraLicensedLyrics.ARTIST, VeloraLicensedLyrics.PAGE_ID,
             VeloraLicensedLyrics.LICENSE, VeloraLicensedLyrics.SHA1);
 
+    // Exact open recordings with byte-for-byte source and complete audio decoding verified.
+    static final VeloraOpenRecording JAPIN_SIGAM = commons(
+            "Musik Pengiring Tari Japin Sigam", "Ardzun", 132304865L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "3cbacaee421781f940bcd7d92ee4b416270bb83e");
+    static final VeloraOpenRecording REBAB_BOROBUDUR = commons(
+            "Rebab ing Borobudur", "RTB45", 121870258L,
+            "https://creativecommons.org/licenses/by/4.0", "ff6242a829cf3823f82bba63dd0a35bae7701bdd");
+    static final VeloraOpenRecording TOKECANG_DUOVIOTHEO = commons(
+            "Jawa Barat - Tokecang", "Duoviotheo", 75436128L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "d15098e287f3053c7b6895c77e20bcc8a12a64b9");
+
+    // Live Openverse Jamendo entries whose direct MP3 files were fully decoded.
+    static final VeloraOpenRecording HUJAN_KURNIA = new VeloraOpenRecording(
+            "Hujan", "Kurnia Destrianto", "openverse", "c1e32858-9d3b-4c6c-bf62-c9a70177891d",
+            "https://www.jamendo.com/track/1437280", "https://creativecommons.org/licenses/by-sa/3.0", 0L, "", "");
+    static final VeloraOpenRecording MY_INDONESIA = new VeloraOpenRecording(
+            "BARUMBAPABUM-My indonesia", "PJN", "openverse", "aeaa8329-66a1-4ca0-a976-b8312d9e6c1f",
+            "https://www.jamendo.com/track/1093282", "https://creativecommons.org/licenses/by-sa/3.0", 0L, "", "");
+    static final VeloraOpenRecording NIGHT_DANCING = new VeloraOpenRecording(
+            "Dj Meros-Night Dancing (Remix)", "Dj Meros", "openverse", "f772704f-e53e-4733-8546-90363655e42c",
+            "https://www.jamendo.com/track/1463201", "https://creativecommons.org/licenses/by/3.0", 0L, "", "");
+
     private static final VeloraOpenRecording[] RECORDINGS = {
             GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE,
-            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910
+            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910, JAPIN_SIGAM, REBAB_BOROBUDUR,
+            TOKECANG_DUOVIOTHEO, HUJAN_KURNIA, MY_INDONESIA, NIGHT_DANCING
     };
     private static final Map<String, VeloraOpenRecording> INDEX = buildIndex();
 
@@ -92,6 +115,15 @@ final class VeloraOpenRecording {
         index(entries, GUNDHUL_PACUL, "Gundul-Gundul Pacul", GUNDHUL_PACUL.sourceTitle);
         index(entries, CUBLAK_SUWENG, CUBLAK_SUWENG.sourceTitle);
         index(entries, AULD_LANG_SYNE_1910, "Auld Lang Syne 1910", "Frank C Stanley Auld Lang Syne");
+        index(entries, JAPIN_SIGAM, "Tari Japin Sigam");
+        index(entries, REBAB_BOROBUDUR);
+        index(entries, TOKECANG_DUOVIOTHEO, "Tokecang Duoviotheo");
+        // Ambiguous short titles are pinned only when the artist is explicitly supplied.
+        putExact(entries, "Hujan Kurnia Destrianto", HUJAN_KURNIA);
+        putExact(entries, "Kurnia Destrianto Hujan", HUJAN_KURNIA);
+        index(entries, MY_INDONESIA, "BARUMBAPABUM My Indonesia");
+        putExact(entries, "My Indonesia PJN", MY_INDONESIA);
+        index(entries, NIGHT_DANCING);
         return Collections.unmodifiableMap(entries);
     }
 
@@ -128,9 +160,12 @@ final class VeloraOpenRecording {
                 if (recording.commonsPageId > 0 && String.valueOf(recording.commonsPageId).equals(link.id)) return recording;
             }
         }
-        if (link.provider == VeloraServiceLink.Provider.JAMENDO
-                && SAMBA.sourceUrl.equals("https://www.jamendo.com/track/" + link.id)) return SAMBA;
-        if (link.provider == VeloraServiceLink.Provider.OPENVERSE && SAMBA.id.equals(link.id)) return SAMBA;
+        for (VeloraOpenRecording recording : RECORDINGS) {
+            if (!"openverse".equals(recording.source)) continue;
+            if (link.provider == VeloraServiceLink.Provider.JAMENDO
+                    && recording.sourceUrl.equals("https://www.jamendo.com/track/" + link.id)) return recording;
+            if (link.provider == VeloraServiceLink.Provider.OPENVERSE && recording.id.equals(link.id)) return recording;
+        }
         return null;
     }
 
@@ -179,6 +214,8 @@ final class VeloraOpenRecording {
         if (t == null || t.license.isEmpty() || !source.equals(t.source) || !id.equals(t.id)
                 || !sourceUrl.equals(t.sourceUrl)) return false;
         if (t.attribution.isEmpty() || t.provider.isEmpty() || !isSecureOriginal(t.streamUrl)) return false;
+        if ((this == HUJAN_KURNIA || this == MY_INDONESIA || this == NIGHT_DANCING)
+                && !MusicCatalogRepository.isIndexedJamendo(t)) return false;
         String currentLicense = t.licenseUrl.endsWith("/")
                 ? t.licenseUrl.substring(0, t.licenseUrl.length() - 1) : t.licenseUrl;
         return licenseUrl.equals(currentLicense)

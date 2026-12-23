@@ -39,7 +39,7 @@ elif CASE == "japin-sigam":
     STREAM_ID = "wikimedia_commons:commons-132304865"
 elif CASE == "link-dj-striden":
     QUERY = "https://commons.wikimedia.org/?curid=190911121"
-    TITLE = "DJ Striden - Level Three"
+    TITLE = "Level Three"
     ARTIST = "DJ Striden"
     LICENSE = "CC BY 4.0"
     STREAM_ID = "wikimedia_commons:commons-190911121"
@@ -92,6 +92,68 @@ elif CASE == "funkwhale-page2":
 elif CASE == "reviewed-audius":
     TITLE = QUERY = "Our Feet Will Have Wings"
     STREAM_ID = "audius:4gd4y"
+elif CASE == "official-audius":
+    QUERY = "Arcadia 2020"
+    TITLE = "Arcadia 2020"
+    ARTIST = "deadmau5"
+    STREAM_ID = "audius:2lkqG"
+elif CASE == "elemusic":
+    QUERY = TITLE = "Midnight on the Coastline"
+    ARTIST = "eleMusic"
+    STREAM_ID = "elemusic:01-midnight-on-the-coastline"
+elif CASE == "dogmazic":
+    QUERY = "Freak hop"
+    TITLE = "Freak hop (Pakupaku)"
+    ARTIST = "Hiphop domain"
+    STREAM_ID = "dogmazic:771"
+elif CASE == "dj-jakarta":
+    QUERY = "Keep On Dancing We Are Neurotic"
+    TITLE = "Keep On Dancing"
+    ARTIST = "We Are NEUROTIC"
+    STREAM_ID = "audius:6NzMl"
+elif CASE == "dj-world-cup":
+    QUERY = "Alva Gracia"
+    TITLE = "Producers World Cup 2022 - Indonesia"
+    ARTIST = "Alva Gracia"
+    STREAM_ID = "audius:xyO2X"
+elif CASE == "dj-international-remix":
+    QUERY = "DJ Kerfuffle"
+    TITLE = "Kerfuffle (Gabriel G Remix)"
+    ARTIST = "AFM"
+    STREAM_ID = "internet_archive:MNF033_AFM--Sometimes_EP-05_AFM_-_Kerfuffle_Gabriel_G_Remix.mp3"
+elif CASE == "archive-netlabel":
+    QUERY = "Kota Hujan Lepas Landas"
+    TITLE = "Kota Hujan (Feat.All_Musicians)"
+    ARTIST = "Lepas Landas"
+    STREAM_ID = "internet_archive:hujan027-04_-_Lepas_Landas_-_Kota_Hujan_Feat.All_Musicians.mp3"
+    LICENSE = "CC BY 3.0"
+    PROVIDER = "Internet Archive"
+elif CASE == "empty-search":
+    QUERY = "zzqxmwpb velora zzqvlnomatch"
+elif CASE == "live-input":
+    QUERY = "Euphoryn Gila"
+    TITLE = "Gila"
+    ARTIST = "Euphoryn"
+    STREAM_ID = "audius:V5ZymOa"
+elif CASE == "latest-release":
+    QUERY = "rilisan terbaru"
+elif CASE == "commercial-indo":
+    QUERY = "Pop Indonesia"
+    TITLE = "Gila"
+    ARTIST = "Euphoryn"
+    STREAM_ID = "audius:V5ZymOa"
+elif CASE == "indonesia-audius":
+    QUERY = "Reikko"
+    TITLE = "notice me"
+    ARTIST = "Reikko"
+    STREAM_ID = "audius:QN7pJd9"
+elif CASE == "indexed-jamendo":
+    TITLE = "Hujan"
+    QUERY = "Hujan Kurnia Destrianto"
+    ARTIST = "Kurnia Destrianto"
+    LICENSE = "CC BY-SA 3.0"
+    PROVIDER = "jamendo"
+    STREAM_ID = "openverse:c1e32858-9d3b-4c6c-bf62-c9a70177891d"
 elif CASE == "cublak":
     QUERY = "Cublak Cublak Suweng"
     TITLE = "Cublak-Cublak Suweng"
@@ -212,6 +274,26 @@ def check_playing(stream_id=STREAM_ID):
         state, position = media_sample()
         if state in ("PAUSED(2)", "2") and position >= 500:
             print("Verified exact open recording", stream_id, "played to", position, "ms in Velora", flush=True)
+            if CASE == "commercial-indo":
+                # Ask the actual Android notification shade to show its media card.
+                # The MediaSession BitmapLoader, not a fake in-app preview, must resolve the recording.
+                adb("shell","cmd","statusbar","expand-notifications")
+                cover_deadline=time.monotonic()+12
+                try:
+                    while time.monotonic()<cover_deadline:
+                        rendered=adb("logcat","-d","-s","VeloraMediaCard:I").decode(errors="replace")
+                        if "Rendered original cover mediaId="+stream_id+" size=384" in rendered:
+                            print("PASS MediaSession notification loads the exact original recording cover",flush=True)
+                            break
+                        time.sleep(.5)
+                    else: raise AssertionError("Android media card did not generate song-specific artwork")
+                    try:
+                        from pathlib import Path
+                        out=Path("velora-editorial-results");out.mkdir(exist_ok=True)
+                        (out/"media-notification.png").write_bytes(adb("exec-out","screencap","-p"))
+                    except OSError: pass
+                finally:
+                    adb("shell","cmd","statusbar","collapse")
             return
         if not sent_fallback and time.monotonic() > deadline - 8:
             adb("shell", "input", "keyevent", "127")
@@ -245,7 +327,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "latest-release", "live-input", "empty-search", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -394,8 +476,8 @@ else:
             type_query()
             tap(by("content-desc", "Jalankan pencarian musik")[0])
             _, offline = find(lambda n: n.get("text") in (
-                "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
-                "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini."),
+                "Belum ada lagu yang bisa diputar. Sebagian sumber tidak merespons.",
+                "Belum ada lagu yang cocok dan bisa diputar di Velora."),
                 "honest offline Cari without playable rows", timeout=80)
             assert not any((n.get("content-desc") or "").startswith(("Lagu:", "Rujukan:"))
                            for n in offline.iter("node"))
@@ -407,7 +489,8 @@ else:
         print("PASS offline exact Cari has neither an audio row nor a reference", flush=True)
     else:
         type_query()
-    tap(by("content-desc", "Jalankan pencarian musik")[0])
+    if CASE != "live-input":
+        tap(by("content-desc", "Jalankan pencarian musik")[0])
 if MANUAL_LABEL:
     print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
 elif ORDINARY and not INLINE_FILTER:
@@ -431,6 +514,87 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE == "empty-search":
+    started=time.monotonic()
+    # Search may settle instantly on a fast connection, otherwise the actual
+    # determinate indicator must disappear no later than the bounded deadline.
+    _,empty=find(lambda n:(n.get("text") or "").startswith(("Belum ada lagu","Belum menemukan audio")),"bounded no-result state",timeout=27)
+    assert time.monotonic()-started<=28
+    def loading(tree):
+        return any(n.get("content-desc") in ("Progres pencarian","Memuat hasil tambahan","Batalkan pencarian") for n in tree.iter("node"))
+    assert not loading(empty), "Search spinner/progress still present after empty result"
+    assert not any((n.get("content-desc") or "").startswith("Lagu:") for n in empty.iter("node"))
+    tap(by("content-desc","Jalankan pencarian musik")[0])
+    time.sleep(2)
+    assert not loading(dump()),"Same already-settled query restarted automatically"
+    print("PASS bounded no-match search and same-query submit without looping",flush=True)
+    raise SystemExit(0)
+
+if CASE == "live-input":
+    result, current=find(lambda n:(n.get("content-desc") or "").startswith("Lagu: Gila") and "Artis: Euphoryn" in (n.get("content-desc") or ""), "automatic exact search while keyboard remains open",timeout=35)
+    assert any(n.get("class")=="android.widget.EditText" and n.get("text")==QUERY and n.get("focused")=="true" for n in current.iter("node")), "Live search detached the focused input"
+    adb("shell","input","keyevent","4")
+    by("content-desc","Jalankan pencarian musik")
+    result,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu: Gila") and "Artis: Euphoryn" in (n.get("content-desc") or ""), "exact live result remains visible")
+    adb("logcat","-c")
+    tap(result)
+    check_playing()
+    print("PASS automatic exact-title query preserved keyboard and played actual commercial audio",flush=True)
+    raise SystemExit(0)
+
+if CASE == "latest-release":
+    first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"first real recent recording",timeout=85)
+    # Wait for the bounded multi-source batch to settle. Previously-rendered
+    # rows must remain attached; tapping a moving or occluded row proves nothing.
+    deadline=time.monotonic()+32
+    while time.monotonic()<deadline:
+        stage=dump()
+        if not any((n.get("content-desc") or "")=="Memuat hasil tambahan" for n in stage.iter("node")):break
+        time.sleep(.4)
+    else:raise AssertionError("Latest search did not settle within its deadline")
+    first,_=find(lambda n:(n.get("content-desc") or "").startswith("Lagu:") and n.get("clickable")=="true","stable first recent recording")
+    selected=first.get("content-desc")
+    adb("logcat","-c")
+    tap(first)
+    found=None
+    for attempt in range(2):
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline:
+            log=adb("logcat","-d","-s","Auralys:I").decode(errors="replace")
+            found=re.search(r"Starting native track source=audius mediaId=(audius:[A-Za-z0-9]+).*?durationMs=(\d+)",log)
+            if found:break
+            time.sleep(.4)
+        if found:break
+        if attempt==0:
+            # Retry only if still on the search screen with this same recording.
+            current=dump()
+            same=next((n for n in current.iter("node") if n.get("content-desc")==selected and n.get("clickable")=="true"),None)
+            if same is None:break
+            tap(same)
+    if not found:
+        print(adb("logcat","-d","-s","Auralys:V","ARYANZZMusic:V").decode(errors="replace")[-12000:],flush=True)
+        print(ET.tostring(dump(),encoding="unicode")[-6000:],flush=True)
+        raise AssertionError("Latest recording did not enter native Audius player")
+    assert int(found.group(2))>=40000,"Provider returned an excerpt rather than a full recording"
+    check_playing(found.group(1))
+    adb("shell","input","keyevent","4")
+    tap(by("content-desc","Beranda")[0])
+    tile=None
+    for attempt in range(5):
+        try:
+            tile,_=find(lambda n:n.get("content-desc")=="Rilisan baru" and n.get("clickable")=="true","Home latest-release entry",timeout=6)
+            break
+        except AssertionError:
+            adb("shell","input","swipe","350","1100","350","500","350")
+    if tile is None:
+        print(ET.tostring(dump(),encoding="unicode")[-9000:],flush=True)
+        raise AssertionError("Home latest-release entry missing")
+    tap(tile)
+    find(lambda n:"Rilisan 30 hari terakhir" in (n.get("text") or ""),"dated latest release shelf")
+    find(lambda n:(n.get("content-desc") or "").startswith("Lagu:"),"playable release shelf row",timeout=90)
+    print("PASS latest release search and Home shelf through native playable public audio, without account",flush=True)
+    raise SystemExit(0)
 
 if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-openverse"):
     message = {
@@ -480,64 +644,106 @@ if EXACT_COMMONS:
 
 if CASE == "funkwhale-page2":
     target = lambda n: (n.get("content-desc") or "").split(" ·", 1)[0] == "Lagu: " + TITLE
-
-    def checked_view():
-        tree = dump()
-        assert not any((n.get("content-desc") or "").startswith("Rujukan:")
-                       or "metadata katalog, belum tentu dapat diputar" in (n.get("content-desc") or "")
-                       for n in tree.iter("node")), "Catalog-only content leaked into Cari"
-        return list(tree.iter("node"))
-
-    # The Android ScrollView exposes only visible rows. Scan each viewport from
-    # the top until the continuation control, proving this recording is not on page 1.
-    first_rows = set()
-    deadline = time.monotonic() + 80
+    deadline = time.monotonic() + 120
+    scans = 0
     while time.monotonic() < deadline:
-        nodes = checked_view()
-        assert not any(target(n) for n in nodes), "Exact page-two recording already present on page one"
-        first_rows.update(n.get("content-desc") for n in nodes if (n.get("content-desc") or "").startswith("Lagu:"))
-        more = next((n for n in nodes if n.get("content-desc") == "Muat lebih banyak"), None)
-        if more is not None:
-            tap(more)
-            break
-        adb("shell", "input", "swipe", "500", "1650", "500", "800", "400")
-    else:
-        raise AssertionError("Missing explicit continuation control")
-    assert first_rows, "Expected actual first-page licensed DJ/remix results"
-
-    # Paging preserves the current scroll place; return to the top to traverse
-    # the updated ordered results. Do not start another query.
-    time.sleep(10)
-    for _ in range(15):
-        adb("shell", "input", "swipe", "500", "650", "500", "1880", "160")
-    deadline = time.monotonic() + 100
-    while time.monotonic() < deadline:
-        nodes = checked_view()
-        matching = [n for n in nodes if target(n)]
-        assert len(matching) <= 1, "Page two duplicated the same exact track"
+        nodes=list(dump().iter("node"))
+        assert not any(n.get("content-desc")=="Muat lebih banyak" or
+                       (n.get("content-desc") or "").startswith("Rujukan:") for n in nodes)
+        matching=[n for n in nodes if target(n)]
+        assert len(matching)<=1
         if matching:
-            adb("logcat", "-c")
+            adb("logcat","-c")
             tap(matching[0])
             check_playing()
-            print("PASS Android Muat lebih banyak revealed distinct licensed DJ/remix recording and played exact Media3 ID", flush=True)
+            print("PASS Android automatic continuation revealed distinct playable remix",flush=True)
             raise SystemExit(0)
-        adb("shell", "input", "swipe", "500", "1650", "500", "800", "400")
-    print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:], flush=True)
-    raise AssertionError("Exact second-provider-page track not found after tapping Muat lebih banyak")
+        if scans%12==11:
+            for _ in range(8): adb("shell","input","swipe","500","650","500","1880","160")
+        else: adb("shell","input","swipe","500","1650","500","800","400")
+        scans+=1
+    raise AssertionError("Exact additional recording absent from automatic paging")
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
-                                    or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · ")),
+                                    or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · "))
+                         and (CASE not in ("indexed-jamendo", "official-audius", "indonesia-audius", "dogmazic", "elemusic", "commercial-indo", "archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix") or f"Artis: {ARTIST}" in n.get("content-desc", "")),
                          "live result " + TITLE, timeout=75)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],
               flush=True)
         raise
+    if CASE.startswith("dj-"):
+        deadline=time.monotonic()+28
+        while time.monotonic()<deadline:
+            try:
+                stage=dump()
+            except (subprocess.SubprocessError, ET.ParseError, AssertionError):
+                time.sleep(.35)
+                continue
+            if not any(n.get("content-desc") in ("Progres pencarian","Memuat hasil tambahan","Batalkan pencarian") for n in stage.iter("node")):break
+            time.sleep(.35)
+        result,_=find(lambda n:(n.get("content-desc","")==f"Lagu: {TITLE}" or n.get("content-desc","").startswith(f"Lagu: {TITLE} · ")) and f"Artis: {ARTIST}" in n.get("content-desc",""),"stable exact DJ recording")
     adb("logcat", "-c")
     tap(result)
     check_playing()
+    if CASE in ("commercial-indo","archive-netlabel", "dj-jakarta", "dj-world-cup", "dj-international-remix"):
+        seek,_=by("content-desc","Posisi putar")
+        x,y,x2,y2=[int(value) for value in re.findall(r"\d+",seek.get("bounds",""))]
+        assert x2>x and y2>y
+        adb("shell","input","tap",str(int(x+(x2-x)*(.85 if CASE.startswith("dj-") else .70))),str((y+y2)//2))
+        adb("shell","cmd","media_session","dispatch","play")
+        time.sleep(3)
+        adb("shell","cmd","media_session","dispatch","pause")
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline:
+            state,position=media_sample()
+            if position>60000:break
+            time.sleep(.5)
+        else:raise AssertionError("Commercial full audio failed to seek beyond 30s")
+        print("PASS exact full-length track continued beyond 60 seconds at",position,"ms",flush=True)
+    if CASE == "elemusic":
+        _, credit = find(lambda n: "Music streamed via eleMusic.fm" in (n.get("text") or ""), "visible FM attribution")
+        assert any("Info" in (n.get("text") or "") for n in credit.iter("node"))
+        print("PASS FM explicit real-time playback and visible attribution",flush=True)
+    if CASE == "indexed-jamendo":
+        session=adb("shell","dumpsys","media_session").decode(errors="replace")
+        assert TITLE in session and ARTIST in session, "MediaSession lost exact song/artist metadata"
+        print("PASS Android media session contains the exact native title and artist",flush=True)
+        # Exercise the real queue and navigation from the freshly played search result.
+        # Scrolling is needed on short phone displays.
+        def visible_control(value):
+            for _ in range(5):
+                try:
+                    return find(lambda n: (n.get("text") or "").casefold() == value.casefold() or (n.get("content-desc") or "").casefold() == value.casefold(),
+                                value, timeout=5)[0]
+                except AssertionError:
+                    root = dump()
+                    top = next(n for n in root.iter("node") if n.get("package") == APP)
+                    x,y,x2,y2 = map(int,re.findall(r"\d+",top.get("bounds","")))
+                    adb("shell","input","swipe",str((x+x2)//2),str(y+(y2-y)*4//5),
+                        str((x+x2)//2),str(y+(y2-y)//3),"350")
+            raise AssertionError("Control not reachable: "+value)
+        tap(visible_control("≡  Antrean"))
+        find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
+             "current track in queue")
+        tap(visible_control("Kosongkan"))
+        by("text","Kosongkan antrean?")
+        tap(visible_control("Batal"))
+        find(lambda n: TITLE in (n.get("text") or "") and (n.get("text") or "").startswith("▶ "),
+             "queue preserved after cancellation")
+        tap(visible_control("Tutup"))
+        tap(visible_control("Kontrol pemutar lainnya"))
+        _,sheet=find(lambda n: "Favorit" in (n.get("text") or ""), "compact player menu")
+        assert not any((n.get("text") or "").strip().endswith("Detail") for n in sheet.iter("node")), "Redundant Detail tile leaked into player"
+        tap(visible_control("Tutup"))
+        tap(visible_control("Kembali ke halaman sebelumnya"))
+        by("content-desc","Cari")
+        find(lambda n: (n.get("content-desc") or "").startswith("Lagu: "+TITLE),
+             "return to original search results")
+        print("PASS queue clear confirmation preserves playback and Back returns to Cari",flush=True)
     print("PASS authorized audio through ordinary Velora search and native player:", CASE, flush=True)
     raise SystemExit(0)
 

@@ -26,7 +26,37 @@ final class MusicSearchRelevance {
             {"Latin Pop", "latin pop", "pop latino", "música pop latina"},
             {"Reggaeton", "reggaeton"},
             {"Samba", "samba"},
-            {"Arabic Pop", "arabic pop", "arab pop", "musik arab", "بوب عربي"}
+            {"Arabic Pop", "arabic pop", "arab pop", "musik arab", "بوب عربي"},
+            {"Brazilian Funk", "brazilian funk", "funk brasileiro", "baile funk", "funk carioca", "musik brasil"},
+            {"Thai Pop", "thai pop", "t pop", "thai music", "เพลงไทย", "musik thailand"},
+            {"Vietnamese Pop", "vietnamese pop", "v pop", "vpop", "nhạc việt"},
+            {"Filipino Pop", "filipino pop", "opm", "pinoy pop", "p pop"},
+            {"Malay Pop", "malay pop", "pop melayu", "musik malaysia"},
+            {"French House", "french house", "french touch", "house français"},
+            {"French Pop", "french pop", "musique française", "musik prancis"},
+            {"German Pop", "german pop", "deutscher pop", "musik jerman"},
+            {"Spanish Pop", "spanish pop", "pop español", "musik spanyol"},
+            {"Turkish Pop", "turkish pop", "türkçe pop", "musik turki"},
+            {"Persian Pop", "persian pop", "iranian pop", "موسیقی پاپ فارسی"},
+            {"Russian Pop", "russian pop", "русская поп музыка", "musik rusia"},
+            {"Caribbean Dancehall", "dancehall", "jamaican dancehall"},
+            {"African Highlife", "highlife", "ghanaian highlife"},
+            {"Australian Pop", "australian pop", "aussie pop"},
+            {"Italian Pop", "italian pop", "pop italiano", "musik italia"},
+            {"Portuguese Pop", "portuguese pop", "pop português"},
+            {"Bhangra", "bhangra", "punjabi pop", "ਪੰਜਾਬੀ ਸੰਗੀਤ"},
+            {"Indonesian Pop", "indonesian pop", "lagu pop indonesia", "pop indonesia", "musik indonesia"},
+            {"Dangdut", "dangdut", "dangdut koplo"},
+            {"Keroncong", "keroncong", "kroncong"},
+            {"Campursari", "campursari", "campur sari"},
+            {"Pop Sunda", "pop sunda", "lagu sunda", "sundanese pop"},
+            {"Tarling", "tarling", "tarling cirebon"},
+            {"Pop Minang", "pop minang", "lagu minang"},
+            {"Pop Batak", "pop batak", "lagu batak"},
+            {"Pop Jawa", "pop jawa", "lagu jawa", "javanese pop"},
+            {"Pop Bali", "pop bali", "lagu bali"},
+            {"Pop Papua", "pop papua", "lagu papua"},
+            {"Pop Ambon", "pop ambon", "lagu ambon", "maluku pop"}
     };
     static String[][] worldPresets(boolean remix) {
         String[][] result = new String[WORLD_GENRES.length][2];
@@ -38,14 +68,72 @@ final class MusicSearchRelevance {
     }
 
     static boolean isBroadRemixQuery(String query) {
-        String q = normalize(query);
+        String q = normalizeEdition(query);
         return q.equals("dj") || q.equals("mix") || q.equals("remix") || q.equals("mashup")
-                || q.equals("dj mix") || q.equals("dj remix") || q.equals("dj set") || q.equals("dj mashup");
+                || q.equals("dj mix") || q.equals("dj remix") || q.equals("dj set") || q.equals("dj mashup")
+                || q.matches("(?:dj )?(?:koplo|funkot|breakbeat|nightcore|bootleg|slowed|sped up|mashup|rework)");
+    }
+
+    private static final String[][] REGIONAL_GENRES = {
+        {"Indonesia","indonesia","indonesian","dangdut","koplo","funkot","keroncong","campursari","sunda","minang","batak","javanese","balinese","papua","ambon"},
+        {"Malaysia","malaysia","malaysian","melayu","malay"},
+        {"Korea","korea","korean","kpop","k pop","한국","한국어"},
+        {"Japan","japan","jepang","japanese","jpop","j pop","日本","日本語"},
+        {"China","china","chinese","mandarin","mandopop","中文","华语","華語"},
+        {"India","india","indian","hindi","bollywood","tamil","telugu","punjabi","हिंदी","भारत"},
+        {"Thailand","thailand","thai","เพลงไทย","ไทย"},
+        {"Vietnam","vietnam","vietnamese","nhạc việt","tiếng việt"},
+        {"Philippines","philippines","filipino","pinoy","opm","tagalog"},
+        {"Arabic","arab","arabic","arabian","العربية","عربي"},
+        {"Turkey","turkey","turki","turkish","türkçe","türkiye"},
+        {"Iran","iran","iranian","persian","فارسی"},
+        {"Russia","russia","rusia","russian","русская","русский"},
+        {"Brazil","brazil","brasil","brazilian","funk brasileiro","baile funk"},
+        {"Latin","latin","latino","latina","reggaeton","salsa","español","spanish"},
+        {"English","english","inggris","british","uk pop","american","us pop"},
+        {"France","france","prancis","french","français"},
+        {"Germany","germany","jerman","german","deutsch"},
+        {"Italy","italy","italia","italian","italiano"},
+        {"Portugal","portugal","portuguese","português"},
+        {"Africa","africa","african","afrobeats","amapiano","highlife"},
+        {"Australia","australia","australian","aussie"}
+    };
+
+    private static String[] regionalAliases(String query) {
+        String q=normalize(query);
+        boolean regionalRequest=requestsRemix(q)||q.startsWith("lagu ")||q.startsWith("musik ")
+                ||q.startsWith("music ")||q.endsWith(" music")||q.endsWith(" songs")||q.startsWith("songs ");
+        if(!regionalRequest)return null; // A title literally called "Indonesia" remains an exact title.
+        String core=remixCore(q).replaceFirst("^(?:lagu|musik|music|songs) ","")
+                .replaceFirst(" (?:music|songs)$","").trim();
+        for(String[] region:REGIONAL_GENRES)
+            for(int i=0;i<3;i++) if(core.equals(normalize(region[i])))return region;
+        return null;
+    }
+
+    /** Verified creator tags establish discovery relevance, never a specific song's identity. */
+    static int metadataScore(String query,String evidence) {
+        String tags=normalize(evidence);
+        if(tags.isEmpty())return -1;
+        String[] aliases=worldAliases(query);
+        if(aliases==null && requiresIndonesianTitleEvidence(query)) {
+            if(normalize(query).contains("viral"))return -1; // tags do not establish popularity.
+            aliases=REGIONAL_GENRES[0];
+        }
+        if(aliases==null)return -1;
+        Set<String> terms=words(tags);
+        for(int i=1;i<aliases.length;i++) {
+            String alias=normalize(aliases[i]);
+            if(phrase(tags,alias)||terms.containsAll(words(alias)))return 86;
+        }
+        return -1;
     }
 
     private static String[] worldAliases(String query) {
         String q = normalize(query);
         if (q.isEmpty() || isBroadRemixQuery(q)) return null;
+        String[] region=regionalAliases(q);
+        if(region!=null)return region;
         String genre = requestsRemix(q) ? remixCore(q) : q;
         for (String[] row : WORLD_GENRES) {
             for (int i = 1; i < row.length; i++) if (genre.equals(normalize(row[i]))) return row;
@@ -54,11 +142,12 @@ final class MusicSearchRelevance {
     }
 
     static boolean isEvidencePreset(String query) {
-        return isBroadRemixQuery(query) || worldAliases(query) != null;
+        return isBroadRemixQuery(query) || worldAliases(query) != null || requiresIndonesianTitleEvidence(query);
     }
 
     static String providerQuery(String query) {
         String[] aliases = worldAliases(query);
+        if (regionalAliases(query)!=null) return query; // keep the regional query; variants add other spellings.
         if (aliases == null) return query;
         if (!requestsRemix(query)) return aliases[1];
         String normalized = normalize(query);
@@ -73,6 +162,9 @@ final class MusicSearchRelevance {
         if (query.equals("dj set")) return phrase(title, "set") ? 72 : -1;
         if (query.equals("mix") || query.equals("dj mix"))
             return phrase(title, "mix") || phrase(title, "remix") ? 72 : -1;
+        String style=query.replaceFirst("^dj ","");
+        if(style.matches("koplo|funkot|breakbeat|nightcore|bootleg|slowed|sped up|rework"))
+            return phrase(title,style)?72:-1;
         return hasVersionEvidence(title, query.equals("dj")) ? 72 : -1;
     }
 
@@ -93,6 +185,13 @@ final class MusicSearchRelevance {
                 .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").trim();
     }
 
+    /** Recognize explicit version suffixes in non-Latin titles without changing artist identities. */
+    static String normalizeEdition(String input) {
+        String q=normalize(input);
+        return q.replaceAll("(?iu)(?:混音版|混音|重混版|重混|リミックス版|リミックス|리믹스버전|리믹스|ремикс|ريمكس|ريميكس|रीमिक्स|รีมิกซ์)", " remix ")
+                .replaceAll(" +"," ").trim();
+    }
+
     private static Set<String> words(String normalized) {
         return new HashSet<>(Arrays.asList(normalized.split(" ")));
     }
@@ -102,7 +201,7 @@ final class MusicSearchRelevance {
     }
 
     static boolean requestsRemix(String query) {
-        String[] terms = normalize(query).split(" ");
+        String[] terms = normalizeEdition(query).split(" ");
         return isBroadRemixQuery(query) || terms.length > 1 && (REMIX_CUES.contains(terms[0])
                 || REMIX_CUES.contains(terms[terms.length - 1])
                 || terms[terms.length - 1].equals("up") && terms[terms.length - 2].equals("sped")
@@ -110,7 +209,7 @@ final class MusicSearchRelevance {
     }
 
     static String remixCore(String query) {
-        String q = normalize(query);
+        String q = normalizeEdition(query);
         if (!requestsRemix(q)) return q;
         String[] terms = q.split(" ");
         int start = 0, end = terms.length;
@@ -133,8 +232,8 @@ final class MusicSearchRelevance {
     }
 
     static int score(String query, String title, String artist) {
-        String q = normalize(query);
-        String t = normalize(title);
+        String q = normalizeEdition(query);
+        String t = normalizeEdition(title);
         String a = normalize(artist);
         if (q.isEmpty() || t.isEmpty()) return -1;
         if (isBroadRemixQuery(q)) return broadRemixScore(q, t);

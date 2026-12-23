@@ -28,6 +28,28 @@ public class VeloraCatalogContinuationTest {
         assertFalse(VeloraCatalogContinuation.validPage(3));
     }
 
+    @Test public void audiusMultiplePagesContinueUntilProviderExhaustion() {
+        VeloraCatalogContinuation p = new VeloraCatalogContinuation();
+        p.open(7, "deadmau5", "deadmau5", "all");
+        p.reportAudiusPage(7, "deadmau5", "all", 1, true);
+        VeloraCatalogContinuation.Batch first = p.takeBatch(7, "deadmau5", "deadmau5", "all");
+        assertTrue(first.otherSources);
+        assertEquals(2, first.audiusPage);
+        assertFalse(p.available(7, "deadmau5", "deadmau5", "all"));
+        p.reportAudiusPage(6, "deadmau5", "all", 2, true);
+        p.reportAudiusPage(7, "deadmau5", "all", 1, true);
+        assertFalse(p.available(7, "deadmau5", "deadmau5", "all"));
+        p.reportAudiusPage(7, "deadmau5", "all", 2, true);
+        VeloraCatalogContinuation.Batch second = p.takeBatch(7, "deadmau5", "deadmau5", "all");
+        assertFalse(second.otherSources);
+        assertEquals(3, second.audiusPage);
+        p.reportAudiusPage(7, "deadmau5", "all", 3, false);
+        assertFalse(p.available(7, "deadmau5", "deadmau5", "all"));
+        p.open(8, "another", "another", "all");
+        p.reportAudiusPage(7, "deadmau5", "all", 3, true);
+        assertEquals(0, p.takeBatch(8, "another", "another", "all").audiusPage);
+    }
+
     @Test public void urlDuplicatePrefersTheSameSourceAndTrackRegardlessOfArrivalOrder() {
         assertTrue(VeloraCatalogContinuation.preferDuplicate("audius:1", 1, "openverse:1", 4));
         assertFalse(VeloraCatalogContinuation.preferDuplicate("openverse:1", 4, "audius:1", 1));

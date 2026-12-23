@@ -67,6 +67,34 @@ public class VeloraOpenRecordingTest {
         assertNull(VeloraOpenRecording.optedInMatch(true, "Teh Hijau"));
     }
 
+    @Test public void verifiedIndonesianRecordingsHaveExactTitleAndCredit() {
+        assertSame(VeloraOpenRecording.JAPIN_SIGAM,
+                VeloraOpenRecording.optedInMatch(true, "Tari Japin Sigam"));
+        assertSame(VeloraOpenRecording.REBAB_BOROBUDUR,
+                VeloraOpenRecording.optedInMatch(true, "Rebab ing Borobudur RTB45"));
+        assertSame(VeloraOpenRecording.TOKECANG_DUOVIOTHEO,
+                VeloraOpenRecording.optedInMatch(true, "Tokecang Duoviotheo"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "DJ Tokecang"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Tokecang"));
+        assertTrue(VeloraOpenRecording.TOKECANG_DUOVIOTHEO.matches(commons(
+                "Jawa Barat - Tokecang", "Duoviotheo", "75436128",
+                "https://creativecommons.org/licenses/by-sa/4.0")));
+        assertFalse(VeloraOpenRecording.TOKECANG_DUOVIOTHEO.matches(commons(
+                "Jawa Barat - Tokecang", "Other artist", "75436128",
+                "https://creativecommons.org/licenses/by-sa/4.0")));
+    }
+
+    @Test public void jamendoRecordingPinRequiresArtistForAmbiguousTitle() {
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Hujan"));
+        assertSame(VeloraOpenRecording.HUJAN_KURNIA,
+                VeloraOpenRecording.optedInMatch(true, "Hujan Kurnia Destrianto"));
+        assertSame(VeloraOpenRecording.MY_INDONESIA,
+                VeloraOpenRecording.optedInMatch(true, "My Indonesia PJN"));
+        assertSame(VeloraOpenRecording.HUJAN_KURNIA,
+                VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse("https://www.jamendo.com/track/1437280")));
+        assertNull(VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse("https://www.jamendo.com/track/99999")));
+    }
+
     @Test public void overlappingAliasNeverSelectsAnArbitraryRecording() {
         Map<String, VeloraOpenRecording> entries = new HashMap<>();
         VeloraOpenRecording.index(entries, VeloraOpenRecording.ACOUSTIC_SHUFFLE, "ambiguous test");

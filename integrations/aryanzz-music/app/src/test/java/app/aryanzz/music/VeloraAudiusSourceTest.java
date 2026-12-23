@@ -37,6 +37,56 @@ public final class VeloraAudiusSourceTest {
         assertNull(AudiusSource.parseVeloraTrack(recording().put("user",
                 new JSONObject().put("name", "Unverified uploader"))));
     }
+    @Test public void publicStreamingDoesNotRequireReusableLicenseButNeverAllowsDownload() throws Exception {
+        JSONObject item = recording().put("license","All rights reserved")
+                .put("user",new JSONObject().put("name","Public artist").put("is_verified",false));
+        assertNull(AudiusSource.parseVeloraTrack(item));
+        MusicTrack stream = AudiusSource.parsePublicStream(item);
+        assertNotNull(stream);
+        assertTrue(AudiusSource.isPublicStream(stream));
+        assertFalse(stream.downloadable);
+        assertTrue(stream.licenseUrl.isEmpty());
+        assertEquals("Public artist",stream.artist);
+        assertTrue(stream.attribution.contains(AudiusSource.OPEN_MUSIC_LICENSE_URL));
+        assertNull(AudiusSource.parsePublicStream(recording().put("access_authorities",new JSONArray().put("fixture"))));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_api_accessible",false)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_stream_gated",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_streamable",false)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_private",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_unlisted",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("allowed_api_keys",new JSONArray().put("fixture"))));
+        assertNull(AudiusSource.parsePublicStream(recording().put("stream_conditions",new JSONObject().put("gated",true))));
+        JSONObject missingFlag = recording(); missingFlag.remove("is_streamable");
+        assertNull(AudiusSource.parsePublicStream(missingFlag));
+    }
+
+    @Test public void officialStreamAddressesRetainExactImmutableIdentity(){
+        assertTrue(MusicTrack.audiusStreamAddress("A1b234",false).startsWith("https://api.audius.co/v1/tracks/A1b234/stream"));
+        assertTrue(MusicTrack.audiusStreamAddress("A1b234",true).startsWith("https://discoveryprovider.audius.co/v1/tracks/A1b234/stream"));
+        assertEquals("",MusicTrack.audiusStreamAddress("../foreign",true));
+    }
+
+    @Test public void exactProviderArtworkAllowedWithoutRedirectOrForeignHost() throws Exception {
+        String safe = "https://audius-content-1.figment.io/content/baeaaaiqseaivdcg5leyzkmsmxz5lw3tdjxjdcnkmjw4xqvukzf7yz2idhas6q/480x480.jpg";
+        assertTrue(AudiusSource.isSafeArtwork(safe));
+        assertFalse(AudiusSource.isSafeArtwork(safe.replace("figment.io", "example.org")));
+        assertFalse(AudiusSource.isSafeArtwork(safe + "?redirect=1"));
+        assertEquals(safe, AudiusSource.parsePublicStream(recording().put("artwork", new JSONObject().put("480x480", safe))).artworkUrl);
+    }
+
+    @Test public void nativeArtworkHostsAndExactCidMirror() throws Exception {
+        String path="/content/baeaaaiqseacrjc65lblw3mjvc4wo6l6pft2cnqt25s4kqyrhzjsrhmeopyd4m/480x480.jpg";
+        assertTrue(AudiusSource.isSafeArtwork("https://val010.open-audio-validator.com"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://audius-creator-14.theblueprint.xyz"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://v.monophonic.digital"+path));
+        assertTrue(AudiusSource.isSafeArtwork("https://creatornode.audius.co"+path));
+        assertFalse(AudiusSource.isSafeArtwork("https://val010.open-audio-validator.com.evil.example"+path));
+        JSONObject art=new JSONObject().put("480x480","https://unlisted-node.example"+path)
+                .put("mirrors",new JSONArray().put("https://evil.example").put("https://audius-content-3.figment.io"));
+        assertEquals("https://audius-content-3.figment.io"+path,AudiusSource.chooseArtwork(art));
+        assertEquals("",AudiusSource.chooseArtwork(art.put("480x480","https://unlisted-node.example"+path+"?bad=1")));
+    }
+
     private static JSONObject reviewedCreatorRecording() throws Exception {
         return new JSONObject().put("id", "4gd4y").put("title", "Our Feet Will Have Wings")
                 .put("permalink", "/pamelayuen/our-feet-will-have-wings")

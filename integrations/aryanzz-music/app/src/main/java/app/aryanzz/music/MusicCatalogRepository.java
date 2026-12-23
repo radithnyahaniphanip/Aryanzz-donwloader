@@ -25,6 +25,77 @@ public final class MusicCatalogRepository {
                 "/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
     }
 
+    // The Android verifier checks at most twelve candidates per source batch.
+    // Request that same number so raw records 13–100 are no longer skipped.
+    static final int AUDIUS_PAGE_SIZE = 12;
+    static final class AudiusPage {
+        final List<MusicTrack> tracks;
+        final boolean hasNext;
+        final AudiusSource.Creator creator;
+        AudiusPage(List<MusicTrack> tracks, boolean hasNext) { this(tracks, hasNext, null); }
+        AudiusPage(List<MusicTrack> tracks, boolean hasNext, AudiusSource.Creator creator) {
+            this.tracks = tracks; this.hasNext = hasNext; this.creator = creator;
+        }
+    }
+
+    static String audiusPagePath(String query, int page) throws Exception {
+        String clean = query == null ? "" : query.trim();
+        if (clean.length() < 2 || clean.length() > 256 || page < 1
+                || page > (Integer.MAX_VALUE / AUDIUS_PAGE_SIZE)) return "";
+        String encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name());
+        return "/tracks/search?query=" + encoded + "&limit=" + AUDIUS_PAGE_SIZE
+                + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE) + "&sort_method=relevant";
+    }
+
+    static boolean canSearchCreator(String query) {
+        if (query == null || query.length() > 128 || query.length() < 2
+                || query.matches(".*[/:\\x22].*") || query.contains(" - ") || query.contains(" — ")
+                || !VeloraTitleDirectory.search(query).isEmpty()
+                || MusicSearchRelevance.isEvidencePreset(query)
+                || MusicSearchRelevance.isBroadRemixQuery(query)
+                || MusicSearchRelevance.requestsRemix(query)) return false;
+        String normalized = MusicSearchRelevance.normalize(query);
+        return !normalized.isEmpty() && normalized.split(" ").length <= 4;
+    }
+
+    static String creatorPagePath(AudiusSource.Creator creator, int page) {
+        if (creator == null || !creator.id.matches("[A-Za-z0-9]{3,24}")
+                || page < 1 || page > Integer.MAX_VALUE / AUDIUS_PAGE_SIZE) return "";
+        return "/users/" + creator.id + "/tracks?limit=" + AUDIUS_PAGE_SIZE
+                + "&offset=" + ((page - 1) * AUDIUS_PAGE_SIZE);
+    }
+
+    // Search exact titles/creators without blocking on a separate profile lookup.
+    static List<MusicTrack> searchAudiusDirectFirstPage(String query) throws Exception {
+        String path = audiusPagePath(query, 1);
+        if(path.isEmpty())return new ArrayList<>();
+        return filterPresetEvidence(query, AudiusSource.fetchPage(path).tracks);
+    }
+
+    static AudiusPage searchAudiusPage(String query, int page) throws Exception {
+        return searchAudiusPage(query, page, null);
+    }
+
+    static AudiusPage searchAudiusPage(String query, int page, AudiusSource.Creator previous) throws Exception {
+        String path = audiusPagePath(query, page);
+        if (path.isEmpty()) return new AudiusPage(new ArrayList<>(), false);
+        AudiusSource.Creator creator = previous;
+        if (creator == null && page == 1 && canSearchCreator(query)) creator = AudiusSource.findCreator(query);
+        if (creator != null) {
+            String profilePath = creatorPagePath(creator, page);
+            AudiusSource.Page profile = AudiusSource.fetchPage(profilePath);
+            if (profile.success && (profile.rawCount > 0 || page > 1)) {
+                final String prefix = "https://audius.co/" + creator.handle + "/";
+                profile.tracks.removeIf(t -> !t.sourceUrl.regionMatches(true, 0, prefix, 0, prefix.length()));
+                return new AudiusPage(profile.tracks, profile.rawCount >= AUDIUS_PAGE_SIZE, creator);
+            }
+            if (page > 1 && !profile.success) throw new java.io.IOException("Audius creator catalogue unavailable");
+        }
+        AudiusSource.Page incoming = AudiusSource.fetchPage(path);
+        if (!incoming.success) throw new java.io.IOException("Audius catalogue unavailable");
+        return new AudiusPage(filterPresetEvidence(query, incoming.tracks), incoming.rawCount >= AUDIUS_PAGE_SIZE);
+    }
+
     /**
      * One user-triggered continuation for the current search. Intentionally skip
      * the same 100 provider entries requested by searchAudius, not the number of
@@ -57,6 +128,45 @@ public final class MusicCatalogRepository {
         }
         if (results.isEmpty() && lastError != null) throw lastError;
         return filterPresetEvidence(query, results);
+    }
+
+    /** Independent search of Jamendo recordings indexed by the official Openverse API.
+     * The media is streamed directly from Jamendo, not from an arbitrary proxy. */
+    static List<MusicTrack> searchIndexedJamendo(String query) throws Exception {
+        List<MusicTrack> tracks = new ArrayList<>();
+        Exception lastError = null;
+        for (String variant : queryVariants(query, 2)) {
+            try {
+                List<MusicTrack> candidate = OpenverseSource.search(variant, 20, "jamendo");
+                candidate.removeIf(t -> !isIndexedJamendo(t));
+                addUnique(tracks, candidate, 40);
+                if (!tracks.isEmpty()) break;
+            } catch (Exception error) { lastError = error; }
+        }
+        if (tracks.isEmpty() && lastError != null) throw lastError;
+        return filterPresetEvidence(query, tracks);
+    }
+
+    static boolean isIndexedJamendo(MusicTrack track) {
+        if (track == null || !"openverse".equals(track.source)
+                || !"jamendo".equalsIgnoreCase(track.provider) || track.durationMs <= 0
+                || VeloraFullTrackPolicy.isClip(track.title)
+                || OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()
+                || track.attribution.isEmpty()) return false;
+        try {
+            java.net.URI source = new java.net.URI(track.sourceUrl);
+            java.net.URI audio = new java.net.URI(track.streamUrl);
+            String path = source.getPath();
+            if (!"https".equals(source.getScheme()) || !"www.jamendo.com".equalsIgnoreCase(source.getHost())
+                    || source.getPort() != -1 || source.getRawUserInfo() != null
+                    || !path.matches("/track/[0-9]+") || source.getRawQuery() != null) return false;
+            String id = path.substring("/track/".length());
+            return "https".equals(audio.getScheme()) && audio.getHost() != null
+                    && audio.getHost().matches("prod-[0-9]+\\.storage\\.jamendo\\.com")
+                    && audio.getPort() == -1 && audio.getRawUserInfo() == null
+                    && audio.getRawFragment() == null && "/".equals(audio.getPath())
+                    && ("trackid=" + id + "&format=mp32").equals(audio.getRawQuery());
+        } catch (Exception error) { return false; }
     }
 
     public static List<MusicTrack> searchInternetArchive(String query) throws Exception {
@@ -182,6 +292,7 @@ public final class MusicCatalogRepository {
             queries.add(clean);
             queries.add(core);
             queries.add(core + " remix");
+            if(BuildConfig.VELORA_STANDALONE) queries.add(core + " DJ");
         }
 
         Set<String> seen = new HashSet<>();
@@ -193,8 +304,11 @@ public final class MusicCatalogRepository {
                 List<MusicTrack> candidates = AudiusSource.fetch(
                         "/tracks/search?query=" + search + "&limit=24&sort_method=relevant");
                 for (MusicTrack candidate : candidates) {
-                    if (candidate == null || MusicSearchRelevance.score(clean, candidate.title, candidate.artist) < 0
-                            || !seen.add(candidate.key())) continue;
+                    if (candidate == null) continue;
+                    int score = BuildConfig.VELORA_STANDALONE
+                            ? VeloraSearchEdition.scoreTrack(VeloraSearchEdition.parse(clean),clean,candidate)
+                            : MusicSearchRelevance.score(clean,candidate.title,candidate.artist);
+                    if(score < 0 || !seen.add(candidate.key())) continue;
                     results.add(candidate);
                     if (results.size() >= 120) return results;
                 }
@@ -203,6 +317,35 @@ public final class MusicCatalogRepository {
             }
         }
         return results;
+    }
+
+    static boolean canSearchAlternates(String query){
+        String q=MusicSearchRelevance.normalize(query);
+        if(q.isEmpty()||query.length()>128||query.contains(" - ")||query.contains(" — ")
+                ||MusicSearchRelevance.requestsRemix(query)||MusicSearchRelevance.isEvidencePreset(query)
+                ||VeloraReleaseFeed.isLatestQuery(query)||q.matches(".*(?:^| )(?:asli|original|cover|akustik|acoustic)(?: |$).*"))return false;
+        int words=q.split(" ").length;
+        return words>=2&&words<=6;
+    }
+
+    /** Broaden plain-title search to explicitly credited alternate performances, without
+     * treating another uploader's copy as the original artist. */
+    static List<MusicTrack> searchLicensedAlternates(String query)throws Exception{
+        if(!canSearchAlternates(query))return new ArrayList<>();
+        List<MusicTrack> result=new ArrayList<>();
+        for(String suffix:new String[]{" cover"," acoustic"}){
+            if(Thread.currentThread().isInterrupted())break;
+            String q=URLEncoder.encode(query.trim()+suffix,StandardCharsets.UTF_8.name());
+            addUnique(result,AudiusSource.fetch("/tracks/search?query="+q+"&limit=12&sort_method=relevant"),24);
+        }
+        if(!Thread.currentThread().isInterrupted()){
+            try{addUnique(result,OpenverseSource.search(query.trim()+" cover",12),36);}
+            catch(Exception unavailable){Log.w(TAG,"Open alternate recording index unavailable",unavailable);}
+        }
+        VeloraSearchEdition.Search intention=VeloraSearchEdition.parse(query);
+        result.removeIf(t->VeloraSearchEdition.scoreTrack(intention,query,t)<0
+                ||!VeloraTitleDirectory.matchesKnownTrack(query,t));
+        return result;
     }
 
     private static List<String> queryVariants(String query, int limit) {
@@ -230,7 +373,9 @@ public final class MusicCatalogRepository {
         // contract here for these presets while the catalog lacks real genre metadata.
         List<MusicTrack> relevant = new ArrayList<>();
         for (MusicTrack track : tracks) if (track != null
-                && MusicSearchRelevance.score(query, track.title, track.artist) >= 0) relevant.add(track);
+                && (BuildConfig.VELORA_STANDALONE
+                ? VeloraSearchEdition.scoreTrack(VeloraSearchEdition.parse(query),query,track)>=0
+                : MusicSearchRelevance.score(query,track.title,track.artist)>=0)) relevant.add(track);
         return relevant;
     }
 

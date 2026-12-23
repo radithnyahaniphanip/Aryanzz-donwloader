@@ -5,6 +5,16 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 
 public class AudiusSearchPaginationTest {
+    @Test public void sequentialPlayableSearchDoesNotSkipUnverifiedProviderPositions() throws Exception {
+        assertEquals("/tracks/search?query=deadmau5&limit=12&offset=0&sort_method=relevant",
+                MusicCatalogRepository.audiusPagePath("deadmau5", 1));
+        assertEquals("/tracks/search?query=deadmau5&limit=12&offset=12&sort_method=relevant",
+                MusicCatalogRepository.audiusPagePath("deadmau5", 2));
+        assertEquals("/tracks/search?query=deadmau5&limit=12&offset=24&sort_method=relevant",
+                MusicCatalogRepository.audiusPagePath("deadmau5", 3));
+        assertEquals("", MusicCatalogRepository.audiusPagePath("deadmau5", 0));
+        assertEquals("", MusicCatalogRepository.audiusPagePath("deadmau5", Integer.MAX_VALUE));
+    }
     @Test public void nextPageUsesProviderOffsetNotVisibleResultCount() throws Exception {
         assertEquals("/tracks/search?query=DJ+Teh+Hijau&limit=20&offset=100&sort_method=relevant",
                 MusicCatalogRepository.audiusNextPagePath("  DJ Teh Hijau  "));

@@ -53,6 +53,14 @@ public final class VeloraSearchEditionTest {
         assertTrue(score("On My Way", "On My Way (DJ Remix)", "Alan Walker") < 0);
     }
 
+    @Test public void exactTitleWithRealHyphenIsNotMistakenForAnArtistQuery(){
+        String q="Producers World Cup 2022 - Indonesia";
+        assertTrue(score(q,q,"Alva Gracia")>0);
+        assertTrue(VeloraSearchEdition.permitsDisplay(VeloraSearchEdition.parse(q),q,q,"Alva Gracia"));
+        assertTrue(score("Alva Gracia - Producers World Cup 2022", "Producers World Cup 2022","Other artist")<0);
+        assertTrue(score("DJ Tabola Bale","Tabola Bale","Silet Open Up")<0);
+    }
+
     @Test public void infoGateUsesExplicitVerifiedEditionData() {
         String dj = "DJ Tabola Bale";
         assertFalse(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse(dj), dj,

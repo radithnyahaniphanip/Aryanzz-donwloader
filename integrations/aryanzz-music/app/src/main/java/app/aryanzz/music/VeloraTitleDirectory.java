@@ -49,6 +49,54 @@ public final class VeloraTitleDirectory {
     private static final Reference ON_MY_WAY = new Reference(
             "On My Way", "Alan Walker, Sabrina Carpenter & Farruko", "Versi asli", video("dhYOPzcsbGM"));
 
+    // A known artist or official original title is not interchangeable with a different recording.
+    static boolean matchesKnownIntent(String query,String title,String artist) {
+        String q=MusicSearchRelevance.normalize(query);
+        for(Reference ref:Arrays.asList(TABOLA_ORIGINAL,TEH_HIJAU,ON_MY_WAY)){
+            for(String credit:VeloraCatalogueMatch.artistCredits(ref.artist)){
+                if(q.equals(credit)) return VeloraCatalogueMatch.artistCredits(artist).contains(credit)
+                        || q.equals(MusicSearchRelevance.normalize(artist));
+            }
+        }
+        List<Reference> refs=search(query);
+        if(refs.size()==1 && !MusicSearchRelevance.requestsRemix(query)){
+            Reference ref=refs.get(0);
+            if(ref.version==null || "Versi asli".equals(ref.version))
+                return MusicSearchRelevance.normalize(ref.title).equals(MusicSearchRelevance.normalize(title))
+                        && VeloraCatalogueMatch.sameArtistCredits(ref.artist,artist);
+        }
+        return true;
+    }
+
+    /** A bare title can match a separately credited, licensed recording. Explicit
+     * original/artist searches still require the named performer. */
+    static boolean licensedAlternate(String query,String title,String artist,String licenseUrl){
+        if(OpenverseMusicContract.reusableLicenseUrl(licenseUrl).isEmpty()
+                ||artist==null||artist.trim().isEmpty()||VeloraFullTrackPolicy.isClip(title))return false;
+        String q=MusicSearchRelevance.normalize(query);
+        String t=MusicSearchRelevance.normalize(title);
+        for(Reference ref:Arrays.asList(TABOLA_ORIGINAL,TEH_HIJAU,ON_MY_WAY)){
+            String original=MusicSearchRelevance.normalize(ref.title);
+            if(!q.equals(original))continue;
+            if(t.equals(original))return true;
+            // Recognize an actual cover/acoustic/instrumental rendition, not
+            // 'song title - original artist' uploaded under another name.
+            return t.matches(java.util.regex.Pattern.quote(original)
+                    +" (?:cover|acoustic(?: cover| version)?|akustik(?: cover| versi)?|piano(?: cover| version)?|instrumental(?: version)?|live version)(?: (?:by|oleh) .+)?");
+        }
+        return false;
+    }
+
+    static boolean matchesKnownTrack(String query,MusicTrack track){
+        return track!=null&&(matchesKnownIntent(query,track.title,track.artist)
+                || licensedAlternate(query,track.title,track.artist,track.licenseUrl));
+    }
+
+    static boolean explicitCoverLabel(String title){
+        String t=MusicSearchRelevance.normalize(title);
+        return t.matches(".* (?:cover|acoustic cover|piano cover|versi akustik|instrumental version)(?: (?:by|oleh) .+)?");
+    }
+
     /** Returns a reference only for a verified title/version or exact performer alias. */
     public static List<Reference> search(String query) {
         if (query == null || query.length() > 128) return Collections.emptyList();

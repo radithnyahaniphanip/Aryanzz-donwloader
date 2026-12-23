@@ -8,7 +8,7 @@ public final class VeloraSearchAvailabilityTest {
     public static void main(String[] args) {
         String idle = VeloraSearchAvailability.noAudio(false, false, false, false);
         String warning = VeloraSearchAvailability.noAudio(false, false, false, true);
-        expect(idle.contains("sumber Velora") && !idle.contains("Coba judul"), "Do not blame query");
+        expect(idle.contains("di Velora") && !idle.contains("Coba judul"), "Do not blame query");
         expect(warning.contains("tidak merespons") && !warning.equals(idle), "Report incomplete providers");
         expect(VeloraSearchAvailability.noAudio(false, true, false, true).startsWith("Memeriksa"), "Pending takes priority");
         expect(VeloraSearchAvailability.noAudio(true, false, false, true).contains("tersimpan"), "Local independent of network");
