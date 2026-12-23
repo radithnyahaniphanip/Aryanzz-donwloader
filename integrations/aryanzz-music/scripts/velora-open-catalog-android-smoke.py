@@ -678,7 +678,11 @@ if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "ind
     if CASE.startswith("dj-"):
         deadline=time.monotonic()+28
         while time.monotonic()<deadline:
-            stage=dump()
+            try:
+                stage=dump()
+            except (subprocess.SubprocessError, ET.ParseError, AssertionError):
+                time.sleep(.35)
+                continue
             if not any(n.get("content-desc") in ("Progres pencarian","Memuat hasil tambahan","Batalkan pencarian") for n in stage.iter("node")):break
             time.sleep(.35)
         result,_=find(lambda n:(n.get("content-desc","")==f"Lagu: {TITLE}" or n.get("content-desc","").startswith(f"Lagu: {TITLE} · ")) and f"Artis: {ARTIST}" in n.get("content-desc",""),"stable exact DJ recording")
