@@ -241,6 +241,8 @@ document.addEventListener("click",event=>{
  if(card){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();const record=routeBySlug.get(card.dataset.toolRoute);
+  if(record?.panelId==="toolbox100"){location.assign("https://aryanzz-tools.aryanz.workers.dev/");return;}
+  if(record?.panelId==="v1LightTools"&&record.toolId){location.assign("https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug);return;}
   if(record&&(record.category!=="personal"&&record.panelId!=="history"||record.panelId==="motionStudio")){location.assign("/tools/"+record.slug);return;}
   if(record)activateToolRecord(record,"push");
   return;

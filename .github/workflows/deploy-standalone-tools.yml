@@ -2,10 +2,10 @@ name: Aryanzz Tools independent site
 on:
   pull_request:
     branches: [main]
-    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
   push:
     branches: [main]
-    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,8 +26,12 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools-qa" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
           echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/tools-qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
           echo "CHROMIUM_PATH=$(node --input-type=module -e "import chromium from '$RUNNER_TEMP/tools-qa/node_modules/@sparticuz/chromium/build/index.js';process.stdout.write(await chromium.executablePath())")" >> "$GITHUB_ENV"
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Test every standalone tool in Chromium
-        run: node tests/standalone-tools-functional-browser.mjs
+        run: |
+          node tests/standalone-tools-functional-browser.mjs
+          ARYANZZ_STAGE_STANDALONE=1 CHROMIUM_EXECUTABLE="$CHROMIUM_PATH" node tests/stage1-media-functional-browser.mjs
+          ARYANZZ_STAGE_STANDALONE=1 node tests/local-utility-functional-browser.mjs
       - name: Validate independent asset deployment
         run: npx --yes wrangler@4.167.0 deploy --config wrangler.tools.toml --dry-run --outdir "$RUNNER_TEMP/tools-worker"
       - name: Deploy separate static-only worker
@@ -40,6 +44,11 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           origin=https://aryanzz-tools.aryanz.workers.dev
-          curl -fsSL --retry 5 --retry-delay 3 "$origin/tools/lab-unix-timestamp" | grep -F 'Unix Timestamp Converter'
+          for attempt in $(seq 1 24); do
+            if curl -fsSL --max-time 10 "$origin/tools/video-frame-extractor" -o /tmp/standalone.html && grep -qF "Video Frame Extractor" /tmp/standalone.html; then break; fi
+            test "$attempt" != 24 || exit 1
+            sleep 5
+          done
+          curl -fsSL --max-time 15 "$origin/tools/lab-unix-timestamp" | grep -qF "Unix Timestamp Converter"
           code=$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/auth")
           test "$code" = 404

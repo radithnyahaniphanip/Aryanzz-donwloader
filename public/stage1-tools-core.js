@@ -218,7 +218,7 @@ function openTool(id){
 function back(){if(document.body.dataset.aryToolSlug&&typeof window.aryanzzShowPanel==="function"){window.aryanzzShowPanel("allTools");return}openTool("")}
 const api={q,qa,status,formatBytes,safeName,uniqueName,downloadBlob,resultPairs,fileRow,readFile,imageBitmap,canvasBlob,waitEvent,createZip,extractZip,parseCsv,csvString,openTool,back,MAX_FILE,MAX_TOTAL,MAX_ENTRIES};
 window.ARYANZZStage1Core=api;
-window.ARYANZZStage1={register(name,init){if(typeof init==="function")modules.push({name,init})},open:openTool,back};
+window.ARYANZZStage1={register(name,init){if(typeof init!=="function")return;modules.push({name,init});if(loaded){try{init(root,api)}catch(error){console.error("[ARYANZZ Stage1] module init failed:",name,error)}}},open:openTool,back};
 document.addEventListener("click",event=>{
  const open=event.target.closest("[data-v1lt-open]");
  if(open){openTool(open.dataset.v1ltOpen);return}
@@ -229,11 +229,14 @@ document.addEventListener("aryanzz:panel-opened",event=>{
 });
 async function boot(){
  try{
-  const response=await fetch("/stage1-tools-panel.html",{cache:"no-cache"});
-  if(!response.ok)throw new Error("Panel alat tidak dapat dimuat (HTTP "+response.status+").");
-  const markup=await response.text();
-  if(!markup.includes('id="v1ltApp"'))throw new Error("Struktur panel alat tidak valid.");
-  root.innerHTML=markup;loaded=true;
+  // Static independent tool documents already contain the audited panel markup.
+  if(!root.querySelector("#v1ltApp")){
+   const response=await fetch("/stage1-tools-panel.html",{cache:"no-cache"});
+   if(!response.ok)throw new Error("Panel alat tidak dapat dimuat (HTTP "+response.status+").");
+   const markup=await response.text();
+   if(!markup.includes('id="v1ltApp"'))throw new Error("Struktur panel alat tidak valid.");
+   root.innerHTML=markup;
+  }loaded=true;
   for(const item of modules){try{item.init(root,api)}catch(error){console.error("[ARYANZZ Stage1] module init failed:",item.name,error)}}
   const routedTool=String(document.body.dataset.aryToolId||"");
   if(routedTool)pendingTool=routedTool;

@@ -854,6 +854,15 @@ jobs:
             fi
           done
           unset DOMAINS
+      - name: Confirm standalone tools are live before publishing their catalog links
+        run: |
+          origin=https://aryanzz-tools.aryanz.workers.dev
+          for attempt in $(seq 1 30); do
+            if curl -fsSL --max-time 10 "$origin/tools/video-frame-extractor" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Video Frame Extractor' /tmp/aryanzz-standalone-check.html && curl -fsSL --max-time 10 "$origin/tools/lab-unix-timestamp" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Unix Timestamp Converter' /tmp/aryanzz-standalone-check.html; then exit 0; fi
+            sleep 5
+          done
+          echo '::error::Standalone tools are not live; retain the prior public catalog.'
+          exit 1
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

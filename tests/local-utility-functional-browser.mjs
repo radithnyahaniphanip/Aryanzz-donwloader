@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import pathUtil from 'node:path';
+const standalone=process.env.ARYANZZ_STAGE_STANDALONE==='1';
+const stageRoutes={'file-zip':'zip-creator-extractor','file-rename':'batch-file-renamer','file-duplicates':'duplicate-file-finder','file-split':'file-splitter-joiner','file-csv':'csv-viewer-filter','dev-jwt':'jwt-decoder','dev-regex':'regex-playground'};
 import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
@@ -10,6 +13,7 @@ const scripts=['stage1-tools-core.js','stage1-file-tools.js','stage1-dev-tools.j
 const markup='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="v1LightTools"></div>'+scripts.map(s=>'<script defer src="/'+s+'"></script>').join('');
 const srv=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname.slice(1);
+ if(standalone){const root=pathUtil.resolve('dist-aryanzz-tools');let file=pathUtil.resolve(root,path||'index.html');if(!existsSync(file)&&existsSync(file+'.html'))file+='.html';if(!file.startsWith(root+'/')||!existsSync(file)){res.writeHead(404);return res.end()}const ext=pathUtil.extname(file),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp'};res.setHeader('Content-Type',types[ext]||'application/octet-stream');return res.end(readFileSync(file))}
  if(!path){res.setHeader('Content-Type','text/html');return res.end(markup);}
  if(path==='stage1-tools-panel.html'||scripts.includes(path)){res.setHeader('Content-Type',path.endsWith('.js')?'application/javascript':'text/html');return res.end(readFileSync(new URL('../public/'+path,import.meta.url)));}
  res.writeHead(404);res.end();
@@ -23,8 +27,8 @@ try{
  for(const mobile of [false,true]){
   const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});
   const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base);await page.locator('#v1ltApp').waitFor({state:'attached'});
-  const open=id=>page.evaluate(id=>window.ARYANZZStage1.open(id),id);
+  if(!standalone){await page.goto(base);await page.locator('#v1ltApp').waitFor({state:'attached'});}
+  const open=async id=>{if(standalone){await page.goto(base+'/tools/'+stageRoutes[id]);await page.locator('[data-v1lt-view="'+id+'"]:not([hidden])').waitFor({state:'visible'});}else await page.evaluate(id=>window.ARYANZZStage1.open(id),id);};
   const status=async(id,state='success')=>{await page.locator('#'+id+'[data-state="'+state+'"]').waitFor();return page.locator('#'+id).innerText()};
   const download=async(button)=>{const [d]=await Promise.all([page.waitForEvent('download'),page.locator(button).click()]);assert.equal(await d.failure(),null);return {name:d.suggestedFilename(),data:readFileSync(await d.path())}};
   await open('file-zip');
