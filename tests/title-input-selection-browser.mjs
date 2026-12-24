@@ -10,7 +10,7 @@ const { chromium } = await import(from && isAbsolute(from) ? pathToFileURL(from)
 const protect = await readFile(new URL("../public/text-protection.js", import.meta.url));
 const doc = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 assert.match(doc, /<input\b[^>]*\bid="titleSearch"/, "Regression must cover the actual title-field ID");
-const browser = await chromium.launch({ headless:true, executablePath:process.env.CHROMIUM_BIN || undefined });
+const browser = await chromium.launch({ headless:true, args:["--no-sandbox"], executablePath:process.env.CHROMIUM_BIN || undefined });
 try {
   // Isolate real keyboard defaults from first-visit overlays and avoid live searches.
   const origin = "https://title-edit.example";
@@ -18,7 +18,7 @@ try {
   await page.route("**/*", async route => {
     if (route.request().url() === origin + "/") {
       return route.fulfill({ contentType:"text/html", body:
-        '<input type="search" id="titleSearch"><input id="url"><input id="protected"><script src="/protect.js"></script>' });
+        '<input type="search" id="titleSearch"><input id="url"><input id="otherTool"><p id="protected">Decorative copy</p><script src="/protect.js"></script>' });
     }
     if (route.request().url() === origin + "/protect.js") {
       return route.fulfill({ contentType:"text/javascript", body:protect });
@@ -27,7 +27,7 @@ try {
   });
   await page.goto(origin);
   const selection = field => field.evaluate(i => [i.selectionStart, i.selectionEnd]);
-  for (const id of ["titleSearch", "url"]) {
+  for (const id of ["titleSearch", "url", "otherTool"]) {
     const field = page.locator("#" + id);
     await field.focus();
     await page.keyboard.type("Alpha Sample");
@@ -41,12 +41,9 @@ try {
     await page.keyboard.press("Backspace");
     assert.equal(await field.inputValue(), "", id + " should clear selected text");
   }
-  const protectedField = page.locator("#protected");
-  await protectedField.focus();
-  await page.keyboard.type("Restricted");
-  await page.keyboard.press("ControlOrMeta+a");
-  assert.deepEqual(await selection(protectedField), [10,10], "Unrelated text protection must not be weakened");
-  console.log("PASS title field Select All, replace, keyboard-range deletion, and unchanged control protections.");
+  const protectedCopy=await page.evaluate(()=>{document.activeElement?.blur();const range=document.createRange();range.selectNodeContents(document.getElementById("protected"));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event("selectionchange"));return selection.isCollapsed;});
+  assert.ok(protectedCopy,"Decorative UI text remains protected");
+  console.log("PASS title and all tool input Select All, replacement, range deletion and decorative protection.");
 } finally {
   await browser.close();
 }

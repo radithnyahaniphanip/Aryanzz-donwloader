@@ -1,7 +1,7 @@
 /* ARYANZZ V1 — selective text protection.
-   Protect decorative/UI copy, but allow normal selection, copy, cut and clearing in media inputs. */
+   Protect decorative UI copy; preserve normal native input and textbox editing. */
 (()=>{"use strict";
- const allowedSelector="#platformSearch,#url,#titleSearch,#aryOutputName,#aiStudio,.ary-copy-allowed,[data-copy-allowed='true']";
+ const allowedSelector="#platformSearch,#url,#titleSearch,#aryOutputName,#aiStudio,input,textarea,[contenteditable]:not([contenteditable='false']),[role='textbox'],.ary-copy-allowed,[data-copy-allowed='true']";
  const withinAllowed=node=>(node?.nodeType===1?node:node?.parentElement)?.closest?.(allowedSelector);
  const isAllowed=e=>{
   if(e?.target?.closest?.(allowedSelector))return true;

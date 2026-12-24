@@ -569,3 +569,13 @@ body:is([data-view="profile"],[data-view="owner"],[data-view="library"]) #toolsA
 
 /* Build identity, not a claim that the offline cache is already current. */
 #toolsArea #allTools .ary-tools-build{display:inline-block;margin:0 0 7px;font-size:10px;font-weight:650;letter-spacing:.02em;color:#b3c8e2;line-height:1.35}
+
+/* Local camera and URL diagnostics: responsive, visible, touch-friendly. */
+#checker .ary-check-result{overflow-wrap:anywhere;display:grid;gap:8px}#checker .ary-check-result[hidden]{display:none}
+#checker .ary-check-result a{justify-self:start;max-width:100%;overflow-wrap:anywhere}#checker .ary-check-result p{margin:0}
+#heart .ary-camera-controls,#heart .ary-camera-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#heart .ary-camera-controls label{display:grid;gap:5px;flex:1;min-width:150px;font-size:12px}#heart .ary-camera-controls button,#heart .ary-camera-actions button,#heart .ary-camera-actions a{min-height:44px}
+#heart .ary-camera-stage{display:grid;place-items:center;min-height:180px;background:#0b1423;border:1px solid var(--ary-tools-border);border-radius:16px;overflow:hidden}
+#heart #camera,#heart #camSnapshotImage{display:block;width:100%;max-height:360px;object-fit:contain;aspect-ratio:auto;margin:0;background:#0b1423}#heart #camera[hidden],#heart #camPlaceholder[hidden],#heart .ary-camera-snapshot[hidden]{display:none!important}
+#heart #camPlaceholder{padding:50px 18px;color:#90a7c2}#heart .ary-camera-snapshot{padding:12px;border:1px solid var(--ary-tools-border);border-radius:16px;margin-top:16px}#heart .ary-camera-snapshot h4{margin:0 0 10px}
+@media(max-width:480px){#heart .ary-camera-controls label{flex-basis:100%}#heart .ary-camera-controls button{flex:1}#checker .inputrow{flex-wrap:wrap}#checker .inputrow input{min-width:0;flex-basis:100%}#checker .inputrow button{flex:1}}

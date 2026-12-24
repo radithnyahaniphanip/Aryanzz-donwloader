@@ -24,8 +24,8 @@ about:'<path d="m16 3 2.7 8.3L27 14l-8.3 2.7L16 25l-2.7-8.3L5 14l8.3-2.7z"/><pat
 help:'<circle cx="16" cy="16" r="12"/><path d="M12.5 12a3.7 3.7 0 1 1 6.4 2.5c-1.5 1.4-2.9 2-2.9 4.5M16 23h.01"/>'
 };
 const META={
-checker:{kicker:"WEB UTILITIES · 01",title:"Website Checker",desc:"Periksa format URL, validasi tautan, dan buka situs dengan aman.",icon:"checker"},
-heart:{kicker:"DEVICE LAB · 02",title:"Camera Lab",desc:"Uji akses kamera perangkat. Kamera hanya aktif setelah izin diberikan.",icon:"heart"},
+checker:{kicker:"WEB UTILITIES · 01",title:"Website Checker",desc:"Validasi tautan dan periksa respons HTTP jika browser mengizinkan.",icon:"checker"},
+heart:{kicker:"DEVICE LAB · 02",title:"Camera Lab",desc:"Uji kamera dan unduh foto PNG lokal. Kamera berhenti saat meninggalkan ruang kerja.",icon:"heart"},
 install:{kicker:"APP EXPERIENCE · 03",title:"Install ARYANZZ",desc:"Pasang ARYANZZ ke layar utama untuk akses yang lebih praktis.",icon:"install"},
 queue:{kicker:"DOWNLOAD MANAGER · 04",title:"Smart Download Queue",desc:"Susun beberapa tautan dan jalankan antrean satu per satu.",icon:"queue"},
 // Pustaka now owns its semantic header in public/index.html; never inject a second one.

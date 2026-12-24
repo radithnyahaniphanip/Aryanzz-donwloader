@@ -7,6 +7,12 @@ on:
       - 'public/toolbox-100.js'
       - 'public/speed-test.js'
       - 'public/advanced.js'
+      - 'public/local-utility-tools.js'
+      - 'public/download-queue.js'
+      - 'public/downloader.js'
+      - 'public/studio-avatar-language.js'
+      - 'public/text-protection.js'
+      - 'public/text-protection.css'
       - 'public/vendor/**'
       - 'public/v680.js'
       - 'public/wa-quote-generator.js'
@@ -16,6 +22,7 @@ on:
       - 'public/arya-effects-settings.js'
       - 'tests/full-shell-pwa-upgrade-browser.mjs'
       - 'tests/pwa-update-lifecycle.mjs'
+      - 'tests/title-input-selection-browser.mjs'
       - 'tests/*functional-browser.mjs'
       - 'tests/network-speed-cancel-browser.mjs'
       - 'tests/pdf-qr-password-browser.mjs'
@@ -54,6 +61,8 @@ jobs:
           node tests/network-speed-cancel-browser.mjs
           node tests/pdf-qr-password-browser.mjs
           node tests/gradient-hash-quote-functional-browser.mjs
+          node tests/camera-checker-queue-avatar-functional-browser.mjs
+          CHROMIUM_BIN="$CHROMIUM_PATH" node tests/title-input-selection-browser.mjs
       - name: Verify complete mobile PWA upgrade and protected activity
         run: |
           node tests/full-shell-pwa-upgrade-browser.mjs
