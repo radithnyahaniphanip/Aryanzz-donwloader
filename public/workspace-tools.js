@@ -54,7 +54,7 @@ document.addEventListener("keydown",event=>{
  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
  const target=event.target;
  const editing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
- if(event.key==="/"&&!editing){event.preventDefault();input.focus();input.select();return;}
+ if(event.key==="/"&&!editing&&!root.hidden&&!root.querySelector("#allTools")?.hidden){event.preventDefault();input.focus();input.select();return;}
  if(event.key==="Escape"&&document.activeElement===input){
   if(input.value){input.value="";apply();}
   else if(category!=="all"){
@@ -99,6 +99,7 @@ function syncBackbar(){
 const panelObserver=new MutationObserver(syncBackbar);
 panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
 syncBackbar();
+document.addEventListener("aryanzz:panel-opened",syncBackbar);
 const gridObserver=new MutationObserver(apply);
 gridObserver.observe(grid,{childList:true,subtree:true});
 window.ARYANZZToolsWorkspace=Object.freeze({apply,syncBackbar});

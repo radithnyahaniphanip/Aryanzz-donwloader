@@ -17,17 +17,20 @@
       return value && typeof value === "object" ? value : fallback;
     } catch { return fallback; }
   };
+  // Client-side presentation only: the server still authorizes every moderation request.
+  const verifiedOwner=()=>{const user=window.aryanzzAuthUser;return window.aryanzzIsDeveloper===true&&!!user&&!user.guest&&!user.localOnly&&String(user.role||"").toLowerCase()!=="guest";};
   function validLink(raw) {
     if (!raw) return "";
     try {
       const u = new URL(String(raw));
-      return ["http:", "https:"].includes(u.protocol) ? u.href : "";
+      return ["http:", "https:"].includes(u.protocol)&&!u.username&&!u.password ? u.href : "";
     } catch { return ""; }
   }
   function validImage(raw) {
     return typeof raw === "string" && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(raw) ? raw : "";
   }
   function linksRead() {
+    if(!verifiedOwner())return {...DEFAULTS};
     const stored = safeRead(KEY, {});
     const hasSavedWhatsapp = Object.prototype.hasOwnProperty.call(stored, "whatsapp");
     const savedWhatsapp = validLink(stored.whatsapp);
@@ -77,8 +80,10 @@
     });
   }
   function renderOwnerProfile() {
-    const profile = safeRead(PROFILE_KEY, safeRead("aryanzz.profile.v2", {}));
-    const design = safeRead(DESIGN_KEY, {});
+    const owner=verifiedOwner();
+    // Never label a visitor's local profile, avatar, bio or history as the public creator.
+    const profile = owner?safeRead(PROFILE_KEY, safeRead("aryanzz.profile.v2", {})):{};
+    const design = owner?safeRead(DESIGN_KEY, {}):{};
     const name = String(profile.name || "").trim() || "ARYANZZ";
     const bio = String(profile.bio || "").trim() || "Merancang, membangun, dan mengembangkan ekosistem digital ARYANZZ.";
     const nameNode = $("ownerName"), bioNode = $("ownerBio"), avatar = $("ownerAvatar"), cover = $("ownerCover");
@@ -102,12 +107,15 @@
       cover.style.backgroundSize = "cover";
       cover.style.backgroundPosition = "center";
     }
-    const history = safeRead("aryanzz.history.v2", safeRead("aryanzz-download-history-v1", []));
-    if ($("ownerHistoryCount")) $("ownerHistoryCount").textContent = Array.isArray(history) ? history.length : 0;
+    const history = owner?safeRead("aryanzz.history.v2", safeRead("aryanzz-download-history-v1", [])):[];
+    const historyCount=$("ownerHistoryCount");
+    if(historyCount){historyCount.textContent=owner?(Array.isArray(history)?String(history.length):"0"):"—";historyCount.parentElement.hidden=!owner;}
+    for(const id of ["ownerLinkEditor","securityCenter","ownerEditProfile"])if($(id))$(id).hidden=!owner;
     if ($("ownerToolsCount")) $("ownerToolsCount").textContent = document.querySelectorAll("#allTools .tool").length;
     if ($("ownerYear")) $("ownerYear").textContent = new Date().getFullYear();
   }
   function saveLinks() {
+    if(!verifiedOwner())return;
     const values = {
       whatsapp: $("ownerWhatsappUrl")?.value.trim() || "",
       github: $("ownerGithubUrl")?.value.trim() || "",
@@ -136,6 +144,7 @@
     const state = $("securityCenterState");
     const refresh = $("securityCenterRefresh");
     const draw = async () => {
+      if(!verifiedOwner())return;
       if (refresh) refresh.disabled = true;
       try {
         const response = await fetch("/api/security/status", { cache: "no-store", headers: { accept: "application/json" } });
@@ -157,6 +166,7 @@
     refresh?.addEventListener("click", draw);
     const banStatus=$("ownerBanStatus"),banId=$("ownerBanAccountId"),banReason=$("ownerBanReason");
     async function moderate(action){
+      if(!verifiedOwner())return;
       const userId=String(banId?.value||"").trim().toUpperCase();
       if(!/^ARY-[A-Z0-9]{10}$/.test(userId)){if(banStatus)banStatus.textContent="Masukkan ID akun yang valid.";return;}
       const reason=String(banReason?.value||"").trim();
@@ -175,7 +185,8 @@
     }
     $("ownerBanSubmit")?.addEventListener("click",()=>moderate("ban"));
     $("ownerUnbanSubmit")?.addEventListener("click",()=>moderate("unban"));
-    draw();
+    window.addEventListener("aryanzz:auth-change",()=>{if(verifiedOwner())void draw();});
+    if(verifiedOwner())void draw();
   }
   function initMembersDashboard(){
     const panel=$("members"),admin=$("aryMembersAdmin"),rows=$("aryMembersRows");
@@ -240,7 +251,13 @@
         rows.append(row);
       }
     }
+    function clearAdmin(){
+      loaded=[];nextOffset=0;rows.replaceChildren();admin.hidden=true;if(notice)notice.hidden=false;
+      for(const id of ["aryMembersTotal","aryMembersGuests","aryMembersAccounts","aryMembersActive24","aryMembersActive7","aryMembersDevices","aryMembersDeviceBreakdown","aryMembersStatus"])if($(id))$(id).textContent="—";
+    }
     async function loadAdmin(reset=false){
+      if(!verifiedOwner()){clearAdmin();return;}
+      const requestOwner=String(window.aryanzzAuthUser?.id||"");
       if(pending)return;
       const offset=reset?0:nextOffset;
       if(offset===null)return;
@@ -249,7 +266,7 @@
       try{
         const response=await fetch("/api/auth/admin/visitors?offset="+encodeURIComponent(offset),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}});
         const data=await response.json().catch(()=>({}));
-        if(response.status===401||response.status===403){admin.hidden=true;if(notice)notice.hidden=false;return;}
+        if(!verifiedOwner()||String(window.aryanzzAuthUser?.id||"")!==requestOwner||response.status===401||response.status===403){clearAdmin();return;}
         if(!response.ok||!data.ok)throw Error(data.error||"Statistik belum tersedia.");
         admin.hidden=false;if(notice)notice.hidden=true;
         const security=$("securityCenter");if(security)security.hidden=false;
@@ -277,6 +294,8 @@
     document.addEventListener("click",event=>{
       if(event.target?.closest?.('[data-panel="members"]'))void loadAdmin(true);
     });
+    window.addEventListener("aryanzz:auth-change",()=>{if(!verifiedOwner())clearAdmin();else if(panel.classList.contains("active"))void loadAdmin(true);});
+    document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.panelId==="members")void loadAdmin(true);});
     showConsent();
     if(getConsent()==="allow")void sendConsent(true,false);
     else if(getConsent()==="revoke")void sendConsent(false,false);
@@ -303,6 +322,7 @@
       if (!event.key || [PROFILE_KEY, DESIGN_KEY, "aryanzz.profile.v2", "aryanzz.history.v2", "aryanzz-download-history-v1"].includes(event.key)) renderOwnerProfile();
       if (!event.key || event.key === KEY) renderLinks();
     });
+    window.addEventListener("aryanzz:auth-change",()=>{renderOwnerProfile();renderLinks();});
     window.addEventListener("aryanzz:profile-assets-updated", renderOwnerProfile);
     window.addEventListener("aryanzz:history-updated", renderOwnerProfile);
   }

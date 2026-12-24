@@ -482,3 +482,7 @@ body[data-view="owner"] .nav button[data-nav="owner"]{font-weight:1000}
  #members .ary-members-admin-head h3{font-size:17px}
  #members .ary-members-table-scroll table{min-width:700px}
 }
+
+#owner :is(#ownerLinkEditor,#securityCenter,#ownerEditProfile)[hidden],#owner .ary-owner2-stats>div[hidden]{display:none!important}
+
+#owner .ary-owner2-stats:has(>div[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -19,7 +19,8 @@
     if (localOnly || user.guest) { try { ensureDeviceLockCookie(); } catch {} }
     if (!localOnly) { try { localStorage.setItem(LOCAL_ID_KEY, String(user.id)); } catch {} }
     const role = String(user.role || "guest").toLowerCase();
-    const isAdmin = ["owner", "admin", "developer"].includes(role) || String(user.id).toUpperCase() === "ARY-ZFTLQPEX92";
+    user={...user,guest:user.guest===true||role==="guest",localOnly:!!localOnly};
+    const isAdmin = !localOnly&&!user.guest&&(["owner", "admin", "developer"].includes(role) || String(user.id).toUpperCase() === "ARY-ZFTLQPEX92");
     window.aryanzzAuthUser = user;
     window.aryanzzIsDeveloper = isAdmin;
     const id = $("profileRandomId"), copy = $("profileCopyId"), logout = $("accountLogout"), accountButton=$("aryAccountOpen"),accountStatus=$("aryAccountStatus");
