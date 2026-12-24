@@ -5,6 +5,9 @@ on:
     paths:
       - 'public/stage1-*'
       - 'public/toolbox-100.js'
+      - 'public/toolbox-100.css'
+      - 'public/tool-click-sfx.js'
+      - 'public/assets/ui/**'
       - 'public/speed-test.js'
       - 'public/advanced.js'
       - 'public/local-utility-tools.js'

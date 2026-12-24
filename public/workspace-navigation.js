@@ -37,7 +37,7 @@ function registerToolRoutes(){
   let slug=(guideId==="all"?"pusat-panduan-interaktif":stageSlugs[toolId]||panelSlugs[panelId])||labelSlug;
   if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId||guideId)||"tool");
   if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
-  const record={slug,title,description:String(card.querySelector("small")?.textContent||"").trim(),panelId:panelId||"allTools",toolId,guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
+  const record={slug,title,description:String(card.querySelector("small")?.textContent||"").trim(),panelId:panelId||"allTools",toolId,guideId,category:String(card.dataset.category||"tools"),icon:String(card.dataset.toolGlyph||card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
   card.dataset.toolRoute=slug;
   card.setAttribute("data-tool-route",slug);
   card.dataset.toolTitle=title;
