@@ -26,6 +26,7 @@ function patchActiveV351(s){
  exact('if(file&&path==="/"){file=','if(file&&path==="/shiro.js"){file=[shiroLocalEnhancements396(file[0]),file[1]];}\n if(file&&path==="/settings.js"){file=[shiroSettingsScope396(file[0]),file[1]];}\n if(file&&path==="/"){file=');
  exact('release:"shiro-395",naturalTaskRouting:true','release:"shiro-396",naturalTaskRouting:true,localFullCsvAnalysis:true,scopedPreferenceMemory:true');
  exact('/shiro.js?v=project-flow-395','/shiro.js?v=local-memory-396');
+ exact('/settings.js?v=account-simplify-345','/settings.js?v=local-memory-396');
  return s+'\n'+shiroLocalEnhancements396.toString()+'\n'+shiroSettingsScope396.toString()+'\n';
 }
 
