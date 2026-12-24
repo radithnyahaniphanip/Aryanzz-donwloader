@@ -424,7 +424,7 @@ if(labGrid){
   const arrow=document.createElement("span");arrow.textContent="›";arrow.setAttribute("aria-hidden","true");button.append(icon,copy,arrow);fragment.append(button);
  }
  labGrid.append(fragment);
- labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;location.assign("https://aryanzz-tools.aryanz.workers.dev/tools/lab-"+id);});
+ labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;const url="https://aryanzz-tools.aryanz.workers.dev/tools/lab-"+id;location.assign(window.ARYANZZSemanticScenes?.destination(url,button.querySelector(".ary-tool-cover"),event)||url);});
 }
 filters.addEventListener("click",event=>{
  const button=event.target.closest("[data-tool-filter]");
@@ -501,14 +501,6 @@ panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attribut
 syncBackbar();
 document.addEventListener("aryanzz:panel-opened",syncBackbar);
 
-const seenCovers=new WeakSet(),activeCovers=new Map();
-if("IntersectionObserver" in window){
- const reduced=matchMedia("(prefers-reduced-motion: reduce)");
- const clear=()=>{for(const [cover,timer] of activeCovers){clearTimeout(timer);delete cover.dataset.coverMotion;}activeCovers.clear();};
- const observer=new IntersectionObserver(entries=>{for(const e of entries){const cover=e.target;if(!e.isIntersecting||e.intersectionRatio<.3||seenCovers.has(cover)||document.hidden||reduced.matches||document.documentElement.dataset.aryaEffects!=="full"||document.body.dataset.motion!=="on")continue;seenCovers.add(cover);cover.dataset.coverMotion="once";activeCovers.set(cover,setTimeout(()=>{delete cover.dataset.coverMotion;activeCovers.delete(cover)},900));observer.unobserve(cover);}},{threshold:[.3]});
- const watch=()=>{document.querySelectorAll(".ary-tool-cover[data-cover-scene]").forEach(c=>{if(!seenCovers.has(c))observer.observe(c);});};
- document.addEventListener("aryanzz:panel-opened",()=>{clear();watch();});document.addEventListener("visibilitychange",()=>{if(document.hidden)clear();else watch();});reduced.addEventListener?.("change",()=>{clear();watch();});window.addEventListener("aryanzz:visual-effects-changed",()=>{clear();watch();});watch();
-}
 const gridObserver=new MutationObserver(apply);
 gridObserver.observe(grid,{childList:true,subtree:true});
 window.ARYANZZToolsWorkspace=Object.freeze({apply,syncBackbar});

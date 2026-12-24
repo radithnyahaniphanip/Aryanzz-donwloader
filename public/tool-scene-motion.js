@@ -1,6 +1,6 @@
 /* Aryanzz original, purpose-specific animated micro-scenes.
  * Static examples are decorative and never represent a user's real data.
- * Only visible covers animate, with finite entrances and OS reduced-motion.
+ * Only an activated tool animates; scrolling, filtering, hover and direct visits stay still.
  */
 (()=>{"use strict";
 const main={
@@ -47,19 +47,47 @@ function artwork(kind,a,b){
  svg.append(pic);const sample=g({class:"ary-scene-samples"});
  sample.append(rect(7,44,78,15,5,"#35302b"),label(46,54.8,a,"ary-scene-before"),rect(7,64,78,14,5,"#5a4633"),label(46,74.7,b,"ary-scene-after"),path("M46 59v5m-2-2 2 2 2-2",{stroke:ink,"stroke-width":1.1,class:"ary-scene-arrow"}));svg.append(sample);return svg
 }
-const reduced=matchMedia("(prefers-reduced-motion: reduce)"),seen=new WeakSet(),timers=new Map();
-function cleanup(c){clearTimeout(timers.get(c));timers.delete(c);delete c.dataset.scenePlay}
-function play(c){if(reduced.matches||document.hidden||!c.isConnected||c.dataset.scenePlay)return; c.dataset.scenePlay="once";timers.set(c,setTimeout(()=>cleanup(c),2400))}
-const io="IntersectionObserver" in window?new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting&&e.intersectionRatio>.3&&!seen.has(e.target)){seen.add(e.target);play(e.target);io.unobserve(e.target)}else if(!e.isIntersecting)cleanup(e.target)}},{threshold:[.35]}):null;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+let active=null,timer=0,pending="",pendingUntil=0;
+function allowed(){return !reduced.matches&&!document.hidden&&document.documentElement.dataset.aryaEffects!=="reduced"&&document.body?.dataset.motion!=="off"}
+function cleanup(){clearTimeout(timer);timer=0;if(active)delete active.dataset.scenePlay;active=null}
+function known(key){return Object.hasOwn(main,key)||(key.startsWith("lab-")&&Object.hasOwn(lab,key.slice(4)))}
+function visible(c){return c?.isConnected&&c.getClientRects().length>0&&!c.closest("[hidden],[inert]")}
+function play(c){cleanup();if(!allowed()||!visible(c)||!c.dataset.semanticDetail)return false;active=c;c.dataset.scenePlay="once";timer=setTimeout(cleanup,2400);return true}
 function attach(cover,key,item){
  if(!cover||cover.dataset.semanticDetail)return;
  const id=item?.id||String(key||"").replace(/^lab-/,""),isLab=!!item||String(key||"").startsWith("lab-"),scene=(isLab?lab:main)[id];
  if(!scene)return;
- cover.dataset.semanticDetail=isLab?"lab-"+id:id;cover.dataset.sceneKind=scene[0];cover.append(artwork(...scene));io?.observe(cover);
- if(!io)play(cover);
+ cover.dataset.semanticDetail=isLab?"lab-"+id:id;cover.dataset.sceneKind=scene[0];cover.append(artwork(...scene));
 }
 function scan(node=document){if(node.matches?.(".ary-tool-cover[data-cover-scene]"))attach(node,node.dataset.coverScene);for(const c of node.querySelectorAll?.(".ary-tool-cover[data-cover-scene]")||[])attach(c,c.dataset.coverScene)}
-function init(){scan();new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node.nodeType===1)scan(node)}).observe(document.body,{childList:true,subtree:true}); document.addEventListener("pointerover",e=>{const c=e.target.closest?.(".ary-tool-cover[data-semantic-detail]");if(c&&(!e.relatedTarget||!c.contains(e.relatedTarget)))play(c)},{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden)for(const c of [...timers.keys()])cleanup(c)});reduced.addEventListener?.("change",()=>{if(reduced.matches)for(const c of [...timers.keys()])cleanup(c)})}
-window.ARYANZZSemanticScenes=Object.freeze({attach,counts:Object.freeze({main:Object.keys(main).length,lab:Object.keys(lab).length}),main:Object.freeze(main),lab:Object.freeze(lab)});
+// Cross-origin navigation carries only a public scene identifier. Strip the
+// one-shot fragment immediately; reload, share and Back cannot replay it.
+const marker=location.hash.match(/^#ary-scene=([a-zA-Z0-9-]{1,80})$/);
+if(marker){try{history.replaceState(history.state,"",location.pathname+location.search)}catch{}if(known(marker[1])){pending=marker[1];pendingUntil=performance.now()+8000}}
+function destination(url,cover,event){const key=cover?.dataset.semanticDetail||cover?.dataset.coverScene||"";if(!event?.isTrusted||!allowed()||!known(key))return url;const target=new URL(url,location.href);if(target.hash)return url;target.hash="ary-scene="+key;return target.href}
+function landing(){
+ if(!pending||performance.now()>pendingUntil){pending="";return}
+ if(!allowed()){pending="";return}
+ const standalone=document.body?.dataset.tool;
+ const targetKey=standalone?(document.body.dataset.aryToolId||"lab-"+standalone):null;
+ if(targetKey&&targetKey!==pending){pending="";return}
+ const candidates=[...document.querySelectorAll(".ary-tool-cover[data-semantic-detail]")].filter(c=>c.dataset.semanticDetail===pending&&visible(c)&&!c.closest("#allTools,#catalog,#stageCatalog"));
+ if(!candidates.length)return;
+ const c=candidates[0];pending="";play(c);
+}
+let raf=0;function scheduleLanding(){if(!pending||raf)return;raf=requestAnimationFrame(()=>{raf=0;landing()})}
+function init(){scan();scheduleLanding();new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node.nodeType===1)scan(node);scheduleLanding()}).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener("click",e=>{
+  if(!e.isTrusted||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const target=e.target.closest?.("#toolGrid .tool,#aryLabCatalogGrid [data-lab-id],.tile,.ary-tool-cover,.t100-card,[data-v1lt-open]");
+  if(!target||target.closest("[hidden],[inert]")||target.matches(":disabled,[aria-disabled=true]"))return;
+  const c=target.matches(".ary-tool-cover")?target:target.querySelector(".ary-tool-cover");if(c){play(c);const a=target.closest("a.tile[href]");if(a){const href=a.getAttribute("href"),next=destination(href,c,e);if(next!==href){a.href=next;setTimeout(()=>a.setAttribute("href",href),0)}}}
+  // Same-document legacy cards may replace their selected hero asynchronously.
+  if(target.matches(".t100-card,[data-v1lt-open]")){const key=target.dataset.toolId?"lab-"+target.dataset.toolId:target.dataset.v1ltOpen;if(key&&known(key)){pending=key;pendingUntil=performance.now()+1500;scheduleLanding()}}
+ },true);
+ document.addEventListener("aryanzz:panel-opened",()=>{cleanup();scheduleLanding()});document.addEventListener("visibilitychange",()=>{if(document.hidden){cleanup();pending=""}});window.addEventListener("pagehide",()=>{cleanup();pending=""});window.addEventListener("popstate",()=>{cleanup();pending=""});window.addEventListener("aryanzz:visual-effects-changed",()=>{if(!allowed()){cleanup();pending=""}else scheduleLanding()});reduced.addEventListener?.("change",()=>{if(reduced.matches){cleanup();pending=""}})
+}
+window.ARYANZZSemanticScenes=Object.freeze({attach,destination,counts:Object.freeze({main:Object.keys(main).length,lab:Object.keys(lab).length}),main:Object.freeze(main),lab:Object.freeze(lab)});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

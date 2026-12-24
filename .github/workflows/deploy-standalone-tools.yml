@@ -50,5 +50,6 @@ jobs:
             sleep 5
           done
           curl -fsSL --max-time 15 "$origin/tools/lab-unix-timestamp" | grep -qF "Unix Timestamp Converter"
+          curl -fsSL --max-time 15 "$origin/tool-scene-motion.js" | grep -qF "Only an activated tool animates"
           code=$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/auth")
           test "$code" = 404
