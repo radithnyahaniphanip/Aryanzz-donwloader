@@ -333,7 +333,7 @@ function makeArtwork(key,title,category,labItem){
  svg.setAttribute("data-art-key",labItem?"lab-"+labItem.id:key);svg.append(subject,detail);return {svg,kind};
 }
 const coverFrom=(key,title,category,labItem)=>{
- const cover=document.createElement("span");cover.className="ary-tool-cover";cover.setAttribute("aria-hidden","true");const asset=makeArtwork(key,title,category,labItem);cover.dataset.coverKind=asset.kind;cover.dataset.coverScene=labItem?"lab-"+labItem.id:key;cover.append(asset.svg);return cover;
+ const cover=document.createElement("span");cover.className="ary-tool-cover";cover.setAttribute("aria-hidden","true");const asset=makeArtwork(key,title,category,labItem);cover.dataset.coverKind=asset.kind;cover.dataset.coverScene=labItem?"lab-"+labItem.id:key;cover.append(asset.svg);window.ARYANZZModelCovers?.enhance(cover,key,labItem);return cover;
 };
 window.ARYANZZToolArtwork=Object.freeze({makeCover:coverFrom});
 for(const card of cards()){
@@ -341,7 +341,7 @@ for(const card of cards()){
  const key=card.dataset.v1ltOpen||card.dataset.panel||"guide";
  card.dataset.toolGlyph=icon.textContent.trim();
  const scene=makeArtwork(key,card.querySelector("b")?.textContent,card.dataset.category);
- icon.classList.add("ary-tool-cover");icon.dataset.coverKind=scene.kind;icon.dataset.coverScene=key;icon.setAttribute("aria-hidden","true");icon.append(scene.svg);
+ icon.classList.add("ary-tool-cover");icon.dataset.coverKind=scene.kind;icon.dataset.coverScene=key;icon.setAttribute("aria-hidden","true");icon.append(scene.svg);window.ARYANZZModelCovers?.enhance(icon,key);
 }
 
 // Upgrade the existing functional headers only. Preserve all inputs, status,
@@ -424,7 +424,7 @@ if(labGrid){
   const arrow=document.createElement("span");arrow.textContent="›";arrow.setAttribute("aria-hidden","true");button.append(icon,copy,arrow);fragment.append(button);
  }
  labGrid.append(fragment);
- labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;window.ARYANZZWorkspaceNavigation?.openRoute("lab-"+id,"push");});
+ labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;location.assign("/tools/lab-"+id);});
 }
 filters.addEventListener("click",event=>{
  const button=event.target.closest("[data-tool-filter]");
@@ -475,10 +475,18 @@ back.type="button";back.className="ary-tools-back";back.dataset.panel="allTools"
 back.setAttribute("aria-label","Kembali ke daftar semua alat");
 const arrow=document.createElement("span");arrow.setAttribute("aria-hidden","true");arrow.textContent="←";
 const label=document.createElement("span");label.textContent="Semua alat";
-back.append(arrow,label);backbar.append(crumb,back);root.insertBefore(backbar,root.firstChild);
+back.append(arrow,label);
+const controls=document.createElement("div");controls.className="ary-tools-back-controls";
+const standalone=document.createElement("a");standalone.className="ary-tool-standalone-link";standalone.target="_blank";standalone.rel="noopener noreferrer";standalone.setAttribute("aria-label","Buka alat ini di tab baru");standalone.title="Buka alat ini di tab baru";standalone.hidden=true;standalone.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+controls.append(standalone,back);backbar.append(crumb,controls);root.insertBefore(backbar,root.firstChild);
 function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
  backbar.hidden=!active||document.body.dataset.view!=="tool";
+ const slug=String(document.body.dataset.aryToolSlug||"");
+ const direct=slug&&/^[a-z0-9-]+$/.test(slug)&&document.body.dataset.view==="tool";
+ standalone.hidden=!direct;
+ if(direct)standalone.href="/tools/"+slug;
+ else standalone.removeAttribute("href");
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
  // The observer covers this backbar too. Replacing identical text nodes
  // would schedule another observer batch forever and stall route startup.
