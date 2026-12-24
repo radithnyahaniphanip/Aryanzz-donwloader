@@ -17,6 +17,8 @@ on:
       - 'public/workspace-tools.js'
       - 'public/workspace-tools.css'
       - 'public/workspace-library.js'
+      - 'public/workspace-library.css'
+      - 'public/workspace-navigation.css'
       - 'public/owner.js'
       - 'public/owner.css'
       - 'public/auth-gate.js'
@@ -72,6 +74,7 @@ jobs:
           node tests/camera-checker-queue-avatar-functional-browser.mjs
           CHROMIUM_BIN="$CHROMIUM_PATH" node tests/title-input-selection-browser.mjs
           node tests/personal-navigation-library-functional-browser.mjs
+          node tests/catalog-library-layout-functional-browser.mjs
       - name: Verify complete mobile PWA upgrade and protected activity
         run: |
           node tests/full-shell-pwa-upgrade-browser.mjs

@@ -599,3 +599,80 @@ body #toolsArea #allTools.panel .tool .v674-tool-category{font-size:9px!importan
  #toolsArea #allTools .tool .ico{width:44px;height:44px}
  #toolsArea #allTools .tool::after{right:13px;font-size:21px}
 }
+
+/* Tool discovery: a mobile app-style two-column catalog, independent of studio interiors. */
+body #toolsArea #allTools.panel{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
+body #toolsArea #allTools.panel::before,body #toolsArea #allTools.panel::after{display:none!important}
+body #toolsArea #allTools.panel .v674-tools-head{display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:12px!important;margin:0 0 16px!important;padding:4px 2px!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important}
+body #toolsArea #allTools.panel .v674-tools-head h2{font-size:clamp(27px,6vw,38px)!important;margin:4px 0!important;line-height:1.08!important;color:#f4f7fd!important}
+body #toolsArea #allTools.panel .v674-tools-head p{font-size:12px!important;margin:6px 0 0!important;color:#9fadc0!important}
+body #toolsArea #allTools.panel .v674-tools-head .section-kicker{color:#8ad9cc!important;letter-spacing:1.3px;font-size:10px!important}
+body #toolsArea #allTools.panel #aryToolsBuild{align-self:flex-start;white-space:nowrap;font-size:9px!important;color:#91a6bb!important;padding:5px 6px!important;border:0!important;background:transparent!important;box-shadow:none!important}
+body #toolsArea #allTools.panel .v674-search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+body #toolsArea #allTools.panel .ary-catalog-search{display:flex;align-items:center;gap:10px;padding:3px 14px;background:#111c2b;border:1px solid #304053;border-radius:13px}
+body #toolsArea #allTools.panel .ary-catalog-search svg{width:22px;height:22px;flex:none;color:#a1b3cc}
+body #toolsArea #allTools.panel .ary-catalog-search input#toolSearch{min-height:44px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;min-width:0;flex:1;font-size:14px!important}
+body #toolsArea #allTools.panel .ary-catalog-search button{min-width:34px;min-height:36px;border:0!important;background:transparent!important;color:#bccce0!important;font-size:22px!important;box-shadow:none!important}
+body #toolsArea #allTools.panel .ary-catalog-search button[hidden]{display:none!important}
+body #toolsArea #allTools.panel #toolFilters{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;gap:7px!important;margin:13px 0!important;padding:0!important;border:0!important;background:transparent!important}
+body #toolsArea #allTools.panel #toolFilters button{flex:0 0 auto!important;min-height:36px!important;padding:6px 11px!important;border-radius:20px!important;border:1px solid #344355!important;background:#121e2b!important;font-size:12px!important;color:#b7c6d7!important;box-shadow:none!important}
+body #toolsArea #allTools.panel #toolFilters button.active{background:#a0e4d5!important;border-color:#a0e4d5!important;color:#0a2925!important}
+body #toolsArea #allTools.panel #toolFilters button.active .ary-tools-filter-count{color:inherit!important}
+body #toolsArea #allTools.panel #toolResultsMeta{margin:8px 0 13px!important;color:#a6b7ca!important;font-size:12px!important;letter-spacing:.2px}
+body #toolsArea #allTools.panel #toolGrid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;grid-auto-flow:row!important}
+body #toolsArea #allTools.panel #toolGrid .tool{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:7px!important;position:relative!important;min-height:0!important;height:100%!important;padding:10px!important;grid-column:auto!important;grid-row:auto!important;text-align:left!important;border-radius:15px!important;border:1px solid #2a3949!important;background:#111c2a!important;box-shadow:none!important;overflow:hidden!important}
+body #toolsArea #allTools.panel #toolGrid .tool[hidden]{display:none!important}
+body #toolsArea #allTools.panel #toolGrid .tool::after{content:"›"!important;position:absolute;right:10px!important;top:auto!important;bottom:10px!important;transform:none!important;color:#a0bad0!important;font-size:21px!important}
+body #toolsArea #allTools.panel #toolGrid .tool .ico{display:grid!important;place-items:center!important;width:100%!important;height:76px!important;min-height:76px!important;aspect-ratio:auto!important;border:0!important;border-radius:10px!important;font-size:0!important;background:radial-gradient(circle at 75% 14%,var(--catalog-accent,#75c5f3) 0%,transparent 48%),linear-gradient(125deg,#20374c,#122436 72%)!important;color:#f1f7fd!important;box-shadow:inset 0 0 0 1px #ffffff12!important}
+body #toolsArea #allTools.panel #toolGrid .tool .ico svg{width:44px;height:44px;filter:drop-shadow(0 6px 12px #071323a0)}
+body #toolsArea #allTools.panel #toolGrid .tool b{font-size:14px!important;line-height:1.3!important;color:#eef4fc!important;white-space:normal!important;overflow-wrap:anywhere;text-align:left!important}
+body #toolsArea #allTools.panel #toolGrid .tool small{font-size:11px!important;line-height:1.42!important;color:#afbed0!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical;overflow:hidden;text-align:left!important}
+body #toolsArea #allTools.panel #toolGrid .v674-tool-category{margin-top:auto!important;width:fit-content!important;max-width:calc(100% - 18px)!important;padding:3px 0!important;border:0!important;background:transparent!important;color:#8ba9bd!important;font-size:9px!important;letter-spacing:0!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body #toolsArea #allTools.panel #toolGrid .tool[aria-label]:focus-visible{outline:2px solid #9ae7d7!important;outline-offset:2px}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="creative"]{--catalog-accent:#815bb1}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="video"]{--catalog-accent:#437c86}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="image"]{--catalog-accent:#ac6d8e}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="file"]{--catalog-accent:#a87b48}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="media"]{--catalog-accent:#387f91}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="personal"]{--catalog-accent:#746cb0}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="guide"]{--catalog-accent:#b79757}
+body #toolsArea #allTools.panel #toolGrid .tool[data-category="utility"]{--catalog-accent:#537db3}
+@media(max-width:900px){body #toolsArea #allTools.panel #toolGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:620px){body #toolsArea #allTools.panel #toolGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}body #toolsArea #allTools.panel #toolGrid .tool{padding:9px!important}body #toolsArea #allTools.panel #toolGrid .tool .ico{height:65px!important;min-height:65px!important}body #toolsArea #allTools.panel .v674-tools-head{align-items:flex-start!important}}
+@media(max-width:340px){body #toolsArea #allTools.panel #toolGrid{gap:7px!important}body #toolsArea #allTools.panel #toolGrid .tool{padding:7px!important}body #toolsArea #allTools.panel #toolGrid .tool b{font-size:13px!important}}
+body:is([data-view="profile"],[data-view="owner"],[data-view="library"]) #toolsArea>.ary-tools-backbar{display:none!important}
+body #toolsArea #allTools.panel .v674-tools-head h2 .v674-tools-orb{display:inline-grid!important;vertical-align:middle;place-items:center!important;width:28px!important;height:28px!important;min-width:0!important;flex-basis:28px!important;box-shadow:none!important;border:0!important;background:#1c3946!important;border-radius:8px!important;font-size:15px!important;color:#a0e4d5!important;margin-left:4px!important}
+body #toolsArea #allTools.panel #aryCatalogEffects{margin:0 0 11px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+body #toolsArea #allTools.panel #aryCatalogEffects summary{width:max-content;max-width:100%;font-size:12px;color:#a1cfca;cursor:pointer;padding:6px 10px;border:1px solid #38525d;border-radius:8px;list-style:none}
+body #toolsArea #allTools.panel #aryCatalogEffects summary::after{content:"  ⌄"}
+body #toolsArea #allTools.panel #aryCatalogEffects[open] summary::after{content:"  ⌃"}
+body #toolsArea #allTools.panel #aryCatalogEffects .arya-effects-control{margin:7px 0 0!important}
+body #toolsArea #allTools.panel #toolGrid .tool b,body #toolsArea #allTools.panel #toolGrid .tool small,body #toolsArea #allTools.panel #toolGrid .v674-tool-category{align-self:stretch!important;text-align:left!important;justify-self:auto!important}
+body #toolsArea #allTools.panel #toolGrid .tool .ico{position:relative}
+body #toolsArea #allTools.panel #toolGrid .tool .ico svg{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
+body #toolsArea #allTools.panel .v674-tools-head{margin-bottom:10px!important}
+body #toolsArea #allTools.panel .v674-tools-head h2 .v674-tools-orb{color:#a0e4d5!important;text-shadow:none!important;opacity:1!important}
+body #toolsArea #allTools.panel #aryLabCatalog[hidden]{display:none!important}
+body #toolsArea #allTools.panel #aryLabCatalog{margin:12px 0 0!important}
+body #toolsArea #allTools.panel #aryLabCatalog h3{font-size:16px;margin:8px 0 12px;color:#dce9f4}
+body #toolsArea #allTools.panel #aryLabCatalogGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card{display:grid;grid-template-columns:35px minmax(0,1fr) 12px;align-items:center;gap:9px;text-align:left;min-width:0;min-height:65px;border:1px solid #304352;border-radius:11px;background:#13202f;color:#dce8f6;padding:9px;box-shadow:none}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card[hidden]{display:none!important}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card b{display:block;font-size:13px;line-height:1.3;text-align:left;overflow-wrap:anywhere}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card small{display:block;color:#a7b8ca;font-size:11px;line-height:1.4;text-align:left;margin-top:3px}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:9px;color:#a9e8d9;font-weight:bold;background:#1d3946;font-size:16px}
+@media(max-width:620px){body #toolsArea #allTools.panel #aryLabCatalogGrid{grid-template-columns:minmax(0,1fr)}}
+#toolbox100[data-lab-focused="1"] .t100-library,#toolbox100[data-lab-focused="1"] #t100Toolbar{display:none!important}
+#toolbox100[data-lab-focused="1"] #t100Layout{display:block!important;grid-template-columns:minmax(0,1fr)!important}
+#toolbox100 .t100-focus-back{margin-bottom:9px;padding:8px 12px;color:#b5e5d9;background:#1a3441;border:1px solid #41606c;border-radius:9px}
+#toolbox100 .t100-focus-back[hidden]{display:none!important}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-icon{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;background:linear-gradient(145deg,hsl(var(--lab-hue,195) 39% 26%),hsl(var(--lab-hue,195) 37% 18%));color:hsl(var(--lab-hue,195) 80% 88%);line-height:1}
+body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-icon small{margin:0!important;font-size:7px!important;color:inherit!important;letter-spacing:.4px}
+body #toolsArea #allTools.panel .v674-tools-head{padding-inline:4px!important;overflow:visible!important}
+body #toolsArea #allTools.panel .v674-tools-head .section-kicker{display:block!important;overflow:visible!important;padding:0 0 1px!important;margin:0!important;text-indent:0!important}
+body #toolsArea #allTools.panel .v674-tools-head h2 .v674-tools-orb svg{display:block!important;width:17px;height:17px;opacity:1!important;color:#a0e4d5!important}
+body #toolsArea #allTools.panel .v674-tools-head{position:relative!important}
+body #toolsArea #allTools.panel .v674-tools-head>div:first-child{flex:1!important;min-width:0!important}
+body #toolsArea #allTools.panel .v674-tools-head #aryToolsBuild{position:absolute!important;right:0!important;top:4px!important}
+body #toolsArea #allTools.panel .v674-tools-head h2{display:flex!important;align-items:center!important;gap:7px!important;flex-wrap:nowrap!important;min-width:0!important}
+body #toolsArea #allTools.panel .v674-tools-head h2 .v674-tools-orb{flex:0 0 28px!important;margin-left:0!important}

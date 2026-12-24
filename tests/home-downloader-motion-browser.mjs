@@ -22,7 +22,7 @@ try{
       :{ok:true,results:[]};
      return route.fulfill({json});
     }
-    const path=u.pathname==="/"?"index.html":u.pathname.slice(1);
+    const path=u.pathname==="/"||u.pathname.startsWith("/tools")?"index.html":u.pathname.slice(1);
     try{return await route.fulfill({body:readFileSync(new URL(path,publicDir)),contentType:type[extname(path)]||"application/octet-stream"});}
     catch{return route.fulfill({status:404,body:"Missing fixture asset"});}
    });
@@ -103,7 +103,7 @@ try{
     const home=page.locator('[data-nav="home"]').first(),tools=page.locator('[data-nav="allTools"]').first();
     await tools.tap();
     const toggle=page.locator("#aryaEffectsToggle");
-    await toggle.tap();
+    await page.locator("#aryCatalogEffects summary").tap();await toggle.tap();
     assert.match(await toggle.textContent(),/Mode ringan aktif/);
     await home.tap();
     assert.equal(await hero.isDisabled(),true);

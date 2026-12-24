@@ -68,3 +68,8 @@
  .nav button{font-size:8px!important}
 }
 @media(prefers-reduced-motion:reduce){.nav button,.nav button.active .nav-icon{transition:none!important;animation:none!important}}
+/* Consistent vector icon family, with fully readable labels. */
+nav.nav button .nav-icon{width:25px!important;height:25px!important;flex:none!important}
+nav.nav button .nav-icon svg{display:block;width:22px;height:22px}
+nav.nav button.active .nav-icon{color:#a0e4d5!important}
+@media(max-width:680px){nav.nav button{font-size:10px!important;min-height:49px!important;gap:4px!important}}

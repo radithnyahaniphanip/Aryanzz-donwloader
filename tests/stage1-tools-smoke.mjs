@@ -45,7 +45,7 @@ for (const [id, label] of tools) {
 }
 assert.equal(tools.length, 14, "Stage 1 must contain exactly 14 tools");
 const gridStart = html.indexOf('<div class="all-tools-grid v674-tool-grid" id="toolGrid">');
-const gridEnd = html.indexOf('</div>\n<p class="v674-no-tools"', gridStart);
+const gridEnd = html.indexOf('</div>\n<section id="aryLabCatalog"', gridStart);
 assert.ok(gridStart >= 0 && gridEnd > gridStart, "main tools grid has a clear closing boundary");
 const gridMarkup = html.slice(gridStart, gridEnd);
 for (const [id] of tools) {

@@ -66,7 +66,9 @@
     const clear=make("button","","Clear cache lama");clear.id="aryaClearCache";clear.type="button";clear.addEventListener("click",()=>{void clearOldSiteCaches(clear)});
     actions.append(styleLabel,toggle,clear);
     const status=make("p","arya-effects-status","Pengaturan disimpan di perangkat ini.");status.id="aryaEffectsStatus";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-    panel.append(copy,actions,status);heading.after(panel);applyPreference();applyToolsStyle();
+    panel.append(copy,actions,status);
+    const details=make("details","ary-catalog-effects");details.id="aryCatalogEffects";
+    details.append(make("summary","","Efek & performa"),panel);heading.after(details);applyPreference();applyToolsStyle();
   }
   async function clearOldSiteCaches(button){
     if(!("caches" in window)){setStatus("Browser ini tidak menyediakan Cache Storage. Cache tidak diubah.",true);return}

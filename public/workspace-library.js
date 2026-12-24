@@ -215,7 +215,8 @@
           return el;
         };
         if(kind === "history") {
-          button(favorites.some(saved => saved.url === item.url) ? "★" : "☆","Tambah atau hapus favorit",()=>toggleFavorite(item));
+          const selected=favorites.some(saved=>saved.url===item.url);
+          button(selected?"★":"☆","Tambah atau hapus favorit",()=>toggleFavorite(item)).setAttribute("aria-pressed",String(selected));
         }
         button("⧉","Salin tautan",async event => {
           const target=event.currentTarget;
