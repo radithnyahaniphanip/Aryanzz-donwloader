@@ -24,8 +24,8 @@ function gradientCanvas(ctx,width,height){
  const type=$("gradientType")?.value||"linear";
  const colors=[1,2,3].map(i=>$("gradientColor"+i)?.value||["#7557FF","#E96BB8","#FFC66E"][i-1]);
  let g;
- if(type==="radial"){g=ctx.createRadialGradient(width*.5,height*.45,0,width*.5,height*.45,Math.max(width,height)*.72)}
- else{const a=(Number($("gradientAngle")?.value||135)-90)*Math.PI/180,cx=width/2,cy=height/2,dx=Math.cos(a)*width/2,dy=Math.sin(a)*height/2;g=ctx.createLinearGradient(cx-dx,cy-dy,cx+dx,cy+dy)}
+ if(type==="radial"){g=ctx.createRadialGradient(width*.5,height*.45,0,width*.5,height*.45,Math.hypot(width*.5,height*.55))}
+ else{const a=Number($("gradientAngle")?.value||135)*Math.PI/180,cx=width/2,cy=height/2,ux=Math.sin(a),uy=-Math.cos(a),extent=(Math.abs(ux)*width+Math.abs(uy)*height)/2,dx=ux*extent,dy=uy*extent;g=ctx.createLinearGradient(cx-dx,cy-dy,cx+dx,cy+dy)}
  g.addColorStop(0,colors[0]);g.addColorStop(.5,colors[1]);g.addColorStop(1,colors[2]);return g;
 }
 function initGradient(){
@@ -38,31 +38,32 @@ function initGradient(){
  });
  $("gradientCopy")?.addEventListener("click",async()=>safeText("gradientMessage",await copyText("background: "+gradientCss()+";")?"CSS berhasil disalin.":"Gagal menyalin CSS. Pilih teks lalu salin."));
  $("gradientPng")?.addEventListener("click",()=>{
-  try{const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=900;const ctx=canvas.getContext("2d");ctx.fillStyle=gradientCanvas(ctx,canvas.width,canvas.height);ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="rgba(255,255,255,.9)";ctx.font="700 34px system-ui";ctx.textAlign="center";ctx.fillText("ARYANZZ GRADIENT",800,840);canvas.toBlob(blob=>{if(!blob){safeText("gradientMessage","Browser gagal membuat PNG.");return}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="aryanzz-gradient.png";a.click();URL.revokeObjectURL(url);safeText("gradientMessage","PNG berhasil diekspor · 1600 × 900.")},"image/png")}catch{safeText("gradientMessage","Ekspor PNG tidak didukung browser ini.")}
+  try{const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=900;const ctx=canvas.getContext("2d");ctx.fillStyle=gradientCanvas(ctx,canvas.width,canvas.height);ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="rgba(255,255,255,.9)";ctx.font="700 34px system-ui";ctx.textAlign="center";ctx.fillText("ARYANZZ GRADIENT",800,840);canvas.toBlob(blob=>{if(!blob){safeText("gradientMessage","Browser gagal membuat PNG.");return}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="aryanzz-gradient.png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);safeText("gradientMessage","PNG berhasil diekspor · 1600 × 900.")},"image/png")}catch{safeText("gradientMessage","Ekspor PNG tidak didukung browser ini.")}
  });
  renderGradient();
 }
 function initHash(){
  const fileInput=$("hashFile"),compute=$("hashCompute"),copy=$("hashCopy"),output=$("hashOutput");
  if(!fileInput||!compute||!output)return;
- let selected=null;
+ let selected=null,revision=0;
+ const invalidate=()=>{revision++;output.value="";if(copy)copy.disabled=true;compute.disabled=!selected||selected.size>50*1024*1024;safeText("hashStatus",!selected?"Pilih file untuk mulai.":selected.size>50*1024*1024?"File melebihi batas 50 MB.":"File siap dihitung secara lokal.")};
  fileInput.addEventListener("change",()=>{
-  selected=fileInput.files?.[0]||null;output.value="";if(copy)copy.disabled=true;
-  safeText("hashFileDetails",selected?selected.name+" · "+(selected.size/1048576).toFixed(2)+" MB":"Belum ada file · maksimum 50 MB");
-  compute.disabled=!selected||selected.size>50*1024*1024;
-  safeText("hashStatus",!selected?"Pilih file untuk mulai.":selected.size>50*1024*1024?"File melebihi batas 50 MB.":"File siap dihitung secara lokal.");
+  selected=fileInput.files?.[0]||null;
+  safeText("hashFileDetails",selected?selected.name+" · "+(selected.size/1048576).toFixed(2)+" MB":"Belum ada file · maksimum 50 MB");invalidate();
  });
+ $("hashAlgorithm")?.addEventListener("change",invalidate);
  compute.addEventListener("click",async()=>{
-  if(!selected)return;
-  if(!crypto?.subtle){safeText("hashStatus","Web Crypto tidak tersedia. Buka website melalui HTTPS.");return}
-  compute.disabled=true;safeText("hashStatus","Menghitung fingerprint…");
+  if(!selected||selected.size>50*1024*1024)return;
+  if(!globalThis.crypto?.subtle){safeText("hashStatus","Web Crypto tidak tersedia. Buka website melalui HTTPS.");return}
+  const generation=++revision,file=selected,algorithm=$("hashAlgorithm")?.value||"SHA-256";
+  output.value="";if(copy)copy.disabled=true;compute.disabled=true;safeText("hashStatus","Menghitung fingerprint…");
   try{
-   const algorithm=$("hashAlgorithm")?.value||"SHA-256";
-   const digest=await crypto.subtle.digest(algorithm,await selected.arrayBuffer());
+   const digest=await crypto.subtle.digest(algorithm,await file.arrayBuffer());
+   if(generation!==revision)return;
    output.value=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
    if(copy)copy.disabled=false;safeText("hashStatus",algorithm+" berhasil dihitung. File tidak diunggah.");
-  }catch{safeText("hashStatus","Gagal menghitung hash. Coba file lain atau periksa dukungan browser.")}
-  finally{compute.disabled=!selected||selected.size>50*1024*1024}
+  }catch{if(generation===revision)safeText("hashStatus","Gagal menghitung hash. Coba file lain atau periksa dukungan browser.")}
+  finally{if(generation===revision)compute.disabled=!selected||selected.size>50*1024*1024}
  });
  copy?.addEventListener("click",async()=>safeText("hashStatus",await copyText(output.value)?"Hash berhasil disalin.":"Gagal menyalin hash."));
 }
