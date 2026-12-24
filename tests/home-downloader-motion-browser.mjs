@@ -22,7 +22,7 @@ try{
       :{ok:true,results:[]};
      return route.fulfill({json});
     }
-    const path=u.pathname==="/"?"index.html":u.pathname.slice(1);
+    const path=u.pathname==="/"||u.pathname.startsWith("/tools")?"index.html":u.pathname.slice(1);
     try{return await route.fulfill({body:readFileSync(new URL(path,publicDir)),contentType:type[extname(path)]||"application/octet-stream"});}
     catch{return route.fulfill({status:404,body:"Missing fixture asset"});}
    });

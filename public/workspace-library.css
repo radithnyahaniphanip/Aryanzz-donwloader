@@ -326,3 +326,4 @@ body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-libr
 body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-list{min-height:0!important;max-height:none!important}
 body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-item{min-height:65px!important;height:auto!important}
 body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-search input{min-height:38px!important;border:none!important;background:transparent!important;box-shadow:none!important;padding:0!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active{padding:12px!important}

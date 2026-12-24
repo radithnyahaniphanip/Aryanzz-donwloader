@@ -22,7 +22,7 @@ try{
      if(u.pathname==="/api/apify/store")json={ok:true,count:1,total:1,items:[{name:"fixture-catalog",title:"Read-only catalog fixture",author:"fixture",users:null,pricing:"FREE",url:"https://apify.com/fixture/catalog"}]};
      return route.fulfill({status:200,json});
     }
-    const path=u.pathname==="/"?"index.html":u.pathname.slice(1);
+    const path=u.pathname==="/"||u.pathname.startsWith("/tools")?"index.html":u.pathname.slice(1);
     try{return await route.fulfill({body:readFileSync(new URL(path,publicDir)),contentType:types[extname(path)]||"application/octet-stream"})}catch{return route.fulfill({status:404,body:"Missing fixture asset"})}
    });
    const page=await ctx.newPage();
@@ -66,8 +66,8 @@ try{
    await page.reload();
    await page.evaluate(()=>window.aryanzzAuthReady);
    await closeWelcome();
-   if(!await style.isVisible())await tools.tap();
-   await page.locator("#aryCatalogEffects summary").tap();
+   if(!await page.locator("#allTools").isVisible())await tools.tap();
+   if(!await style.isVisible())await page.locator("#aryCatalogEffects summary").tap();
    await style.waitFor();
    assert.equal(await style.inputValue(),"legends");
    assert.equal(await page.locator('#allTools [data-panel="apifyCatalog"]').count(),0,"No provider card in the Alat directory");
@@ -79,6 +79,7 @@ try{
    assert.equal(await actor.getAttribute("href"),"https://apify.com/fixture/catalog");
    assert.ok(api.some(([path,method])=>path==="/api/apify/store"&&method==="GET"));
    assert.ok(api.every(([path,method])=>!path.startsWith("/api/apify/")||method==="GET"));
+   await page.locator(".ary-tools-back").tap();
    await home.tap();
    await page.locator("#url").fill(clip);
    await page.locator("#analyze").tap();
