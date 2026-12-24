@@ -1,0 +1,48 @@
+/* Original animated workflow covers. No blue grids or line ornaments. */
+.ary-tool-cover[data-semantic-detail]{--scene-base:#665345;--scene-deep:#282326}
+:is(html body #toolsArea #allTools.panel #toolGrid .tool .ico,html body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card .ary-tool-cover,.ary-tool-cover)[data-semantic-detail]{background:radial-gradient(ellipse at 24% 24%,var(--scene-base),transparent 75%),linear-gradient(142deg,var(--scene-deep),#1b191d)!important;box-shadow:inset 0 1px 0 #fff2dc14!important;border:0!important;isolation:isolate;overflow:hidden}
+.ary-tool-cover[data-semantic-detail]::before{background:radial-gradient(ellipse at 10% 20%,#fff1da26,transparent 64%)!important;opacity:1!important;mask-image:none!important}
+.ary-tool-cover[data-semantic-detail]::after{background:radial-gradient(ellipse,#161311ad,transparent 72%)!important}
+.ary-tool-cover[data-scene-kind="swatch"],.ary-tool-cover[data-scene-kind="image"],.ary-tool-cover[data-scene-kind="camera"]{--scene-base:#687e68;--scene-deep:#293934}
+.ary-tool-cover[data-scene-kind="video"],.ary-tool-cover[data-scene-kind="cut"],.ary-tool-cover[data-scene-kind="motion"]{--scene-base:#81685d;--scene-deep:#3d3030}
+.ary-tool-cover[data-scene-kind="medal"],.ary-tool-cover[data-scene-kind="spark"]{--scene-base:#99764d;--scene-deep:#392d27}
+.ary-tool-cover[data-scene-kind="code"],.ary-tool-cover[data-scene-kind="scan"],.ary-tool-cover[data-scene-kind="link"],.ary-tool-cover[data-scene-kind="lock"]{--scene-base:#596d64;--scene-deep:#29342f}
+.ary-tool-cover[data-scene-kind="clock"],.ary-tool-cover[data-scene-kind="meter"]{--scene-base:#8a6f53;--scene-deep:#3c322c}
+.ary-tool-cover[data-scene-kind="chat"],.ary-tool-cover[data-scene-kind="avatar"]{--scene-base:#8a686f;--scene-deep:#42333a}
+.ary-tool-cover[data-semantic-detail]>svg:not(.ary-scene-micro){display:none!important}
+/* Override historic high-specificity cover/badge selectors without changing the
+   underlying stock atlas. The detailed illustration is visible at phone size. */
+html body #toolsArea .ary-tool-cover[data-model-key][data-semantic-detail] .ary-tool-model,.ary-tool-cover[data-model-key][data-semantic-detail] .ary-tool-model{inset:50% auto auto 0!important;width:55%!important;height:auto!important;aspect-ratio:1;transform:translateY(-50%);max-height:95%;filter:drop-shadow(0 6px 4px #100d0c7d)!important}
+:is(html body #toolsArea #allTools.panel #toolGrid .tool .ico,html body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card .ary-tool-cover,html body #toolsArea .ary-tool-cover)[data-model-key][data-semantic-detail]>.ary-scene-micro,.ary-tool-cover[data-semantic-detail]>.ary-scene-micro{display:block!important;inset:5% 2% 5% auto!important;position:absolute!important;width:51%!important;height:90%!important;max-width:none!important;max-height:none!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 4px 5px #1c100b46)!important;z-index:4!important;overflow:visible;pointer-events:none}
+.ary-tool-cover[data-semantic-detail]:not([data-model-key])>.ary-scene-micro{inset:3% auto 3% 50%!important;transform:translateX(-50%);width:75%!important}
+.ary-tool-cover .ary-scene-hand{transform-origin:46px 25px;transform-box:view-box}
+.ary-tool-cover :is(.ary-scene-bar,.ary-scene-wave,.ary-scene-spark,.ary-scene-crop,.ary-scene-swatch){transform-box:fill-box;transform-origin:center}
+.ary-tool-cover :is(.ary-scene-bar,.ary-scene-wave){transform-origin:center bottom}
+@media(prefers-reduced-motion:no-preference){
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-hand{animation:arySceneClock 1.5s cubic-bezier(.3,.65,.25,1) both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-scan{animation:arySceneScan 1.3s ease-in-out both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-wave{animation:arySceneWave .48s ease-in-out 3 alternate both;animation-delay:var(--ary-scene-delay,0ms)}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-bar{animation:arySceneBar .65s cubic-bezier(.17,.67,.25,1.08) both;animation-delay:var(--ary-scene-delay,0ms)}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-swatch{animation:arySceneBar .5s cubic-bezier(.17,.67,.25,1.08) both;animation-delay:var(--ary-scene-delay,0ms)}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-spark{animation:arySceneSpark .8s ease-out both .2s}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-pulse{animation:aryScenePulse .6s ease-in-out 2 .15s}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-crop{animation:arySceneCrop .9s cubic-bezier(.17,.67,.25,1) both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-cursor{animation:aryScenePulse .4s steps(2) 3}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-slide{animation:arySceneSlide .65s cubic-bezier(.17,.67,.25,1) both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-before{animation:arySceneBefore .7s ease-out both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-arrow{animation:aryScenePulse .3s ease-out .45s both}
+ .ary-tool-cover[data-scene-play="once"] .ary-scene-after{animation:arySceneAfter .62s cubic-bezier(.19,.73,.3,1) .55s both}
+}
+@keyframes arySceneClock{0%{transform:rotate(-100deg)}100%{transform:rotate(260deg)}}
+@keyframes arySceneScan{0%{opacity:0;transform:translateY(0)}15%{opacity:1}85%{opacity:1;transform:translateY(25px)}100%{opacity:0;transform:translateY(25px)}}
+@keyframes arySceneWave{0%{transform:scaleY(.32)}100%{transform:scaleY(1)}}
+@keyframes arySceneBar{0%{transform:scaleY(.16);opacity:.5}100%{transform:scaleY(1);opacity:1}}
+@keyframes arySceneSpark{0%{transform:scale(.5) rotate(-22deg);opacity:.2}65%{transform:scale(1.2) rotate(9deg)}100%{transform:scale(1);opacity:1}}
+@keyframes aryScenePulse{0%,100%{opacity:1}50%{opacity:.15}}
+@keyframes arySceneCrop{0%{transform:scale(1.22);opacity:.2}100%{transform:scale(1);opacity:1}}
+@keyframes arySceneSlide{0%{opacity:0;transform:translateX(-6px)}100%{opacity:1;transform:translateX(0)}}
+@keyframes arySceneBefore{0%{opacity:.4}100%{opacity:1}}
+@keyframes arySceneAfter{0%{opacity:0;transform:translateY(-5px)}100%{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.ary-tool-cover[data-semantic-detail] *{animation:none!important;transition:none!important}}
+
+html[data-arya-effects="reduced"] .ary-tool-cover[data-semantic-detail] *{animation:none!important;transition:none!important}

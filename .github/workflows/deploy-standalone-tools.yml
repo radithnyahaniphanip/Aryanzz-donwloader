@@ -1,0 +1,45 @@
+name: Aryanzz Tools independent site
+on:
+  pull_request:
+    branches: [main]
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+  push:
+    branches: [main]
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aryanzz-tools-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium test harness
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools-qa" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/tools-qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$(node --input-type=module -e "import chromium from '$RUNNER_TEMP/tools-qa/node_modules/@sparticuz/chromium/build/index.js';process.stdout.write(await chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Test every standalone tool in Chromium
+        run: node tests/standalone-tools-functional-browser.mjs
+      - name: Validate independent asset deployment
+        run: npx --yes wrangler@4.167.0 deploy --config wrangler.tools.toml --dry-run --outdir "$RUNNER_TEMP/tools-worker"
+      - name: Deploy separate static-only worker
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.167.0 deploy --config wrangler.tools.toml
+      - name: Verify actual public origin
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          origin=https://aryanzz-tools.aryanz.workers.dev
+          curl -fsSL --retry 5 --retry-delay 3 "$origin/tools/lab-unix-timestamp" | grep -F 'Unix Timestamp Converter'
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/auth")
+          test "$code" = 404
