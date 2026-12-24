@@ -143,7 +143,8 @@ const CANONICAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const HTML_RELEASE_PATHS=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
 const CANONICAL_SHELL_ALIASES=new Map([
  ["/emote-studio.html","/emote-studio"],
- ["/vendor/pdf-lib-1.17.1/pdf-lib.min.js","/vendor/qrcodejs-1.0.0/qrcode.min.js","/stage1-tools-panel.html","/stage1-tools-panel"],
+ ["/stage1-tools-panel.html","/stage1-tools-panel"],
+ ["/motion-studio.html","/motion-studio"],
  ["/aryanzz-music-privacy.html","/aryanzz-music-privacy"]
 ]);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");

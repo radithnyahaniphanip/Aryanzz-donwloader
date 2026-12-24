@@ -566,3 +566,6 @@ body:is([data-view="profile"],[data-view="owner"],[data-view="library"]) #toolsA
   #toolsArea #allTools .tool .ico {transition:none!important}
   #toolsArea #allTools .tool:hover {transform:none}
 }
+
+/* Build identity, not a claim that the offline cache is already current. */
+#toolsArea #allTools .ary-tools-build{display:inline-block;margin:0 0 7px;font-size:10px;font-weight:650;letter-spacing:.02em;color:#b3c8e2;line-height:1.35}
