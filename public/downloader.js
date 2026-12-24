@@ -422,6 +422,7 @@
   }
   function remember(url, name, mode, quality) {
     try {
+      if(window.ARYANZZLibrary?.saveHistory&&url){window.ARYANZZLibrary.saveHistory({url,name,mode,quality,at:Date.now(),status:"handoff"});return;}
       const key = "aryanzz.history.v2";
       const old = JSON.parse(localStorage.getItem(key) || "[]");
       localStorage.setItem(key, JSON.stringify([{url,name,mode,quality,at:Date.now()}, ...old.filter(x => x.url !== url)].slice(0,40)));
@@ -430,6 +431,7 @@
   }
   function favorite(url, name, button) {
     try {
+      if(window.ARYANZZLibrary?.toggleFavorite&&url){const saved=window.ARYANZZLibrary.toggleFavorite({url,name,at:Date.now()});button.textContent=saved?"♥ Tersimpan":"♡ Favorit";return;}
       const key = "aryanzz.favorites.v2";
       const list = JSON.parse(localStorage.getItem(key) || "[]");
       const exists = list.some(x => x.url === url);

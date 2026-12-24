@@ -48,7 +48,7 @@
 
   function saveHistory(item) {
     if (!item || typeof item !== "object") return false;
-    const url = String(item.url || item.link || item.mediaUrl || "").trim();
+    const url = safeLink(item.url || item.link || item.mediaUrl);
     if (!url) return false;
     const next = [{ ...item, url, at: Number(item.at || Date.now()) }, ...readHistory().filter(entry => entry.url !== url)].slice(0, HISTORY_LIMIT);
     const saved = writeKeys(HISTORY_KEYS, next);
@@ -63,7 +63,7 @@
       const input = String(value || "").trim();
       if (!input) return "";
       const url = new URL(input);
-      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+      return (url.protocol === "https:" || url.protocol === "http:")&&!url.username&&!url.password ? url.href : "";
     } catch { return ""; }
   }
 
@@ -119,7 +119,7 @@
 
   function toggleFavorite(item) {
     if (!item || typeof item !== "object") return false;
-    const url = String(item.url || item.link || item.mediaUrl || "").trim();
+    const url = safeLink(item.url || item.link || item.mediaUrl);
     if (!url) return false;
     const current = readFavorites();
     const exists = current.some(saved => saved.url === url);
@@ -128,6 +128,8 @@
   }
 
   function mediaCategory(item) {
+    const explicit=String(item.mode||item.type||item.mediaType||"").toLowerCase();
+    if(["audio","video","image"].includes(explicit))return explicit;
     const kind = String(item.type||item.mediaType||item.ext||item.name||item.title||item.url||"").toLowerCase();
     if (/audio|mp3|m4a|wav|flac|ogg|spotify|soundcloud/.test(kind)) return "audio";
     if (/image|photo|jpg|jpeg|png|webp|gif|pic|picture/.test(kind)) return "image";
@@ -264,7 +266,9 @@
         title:clipped(item.title||item.name,240),
         platform:clipped(item.platform,70),
         uploader:clipped(item.uploader||item.author,120),
-        type:clipped(item.type||item.mediaType,32),
+        type:clipped(item.mode||item.type||item.mediaType,32),
+        ...(item.status==="handoff"?{status:"handoff"}:{}),
+        ...(Number.isFinite(Number(item.quality))&&Number(item.quality)>0?{quality:Number(item.quality)}:{}),
         at:Number.isFinite(at)?at:Date.now()
       }];
     }).slice(0,limit);
@@ -278,7 +282,7 @@
   $("aryLibraryExport")?.addEventListener("click",()=>{
     const content=JSON.stringify({
       format:"aryanzz-library-backup",version:1,createdAt:new Date().toISOString(),
-      history:readHistory(),favorites:readFavorites()
+      history:sanitizeBackupEntries(readHistory(),HISTORY_LIMIT),favorites:sanitizeBackupEntries(readFavorites(),FAVORITE_LIMIT)
     },null,2);
     const blob=new Blob([content],{type:"application/json;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -350,6 +354,11 @@
     notifyLibraryChanged();
   });
 
+  // Same-tab writers do not produce a StorageEvent. Refresh after the actual
+  // downloader changes history/favorites and when users return to Pustaka.
+  const refreshLocal=()=>{renderHistory();renderLibrary();};
+  window.addEventListener("aryanzz:history-updated",refreshLocal);
+  document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.panelId==="history")refreshLocal();});
   window.addEventListener("storage", event => {
     if (!event.key || [...HISTORY_KEYS, ...FAVORITE_KEYS].includes(event.key)) {
       renderHistory();

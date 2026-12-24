@@ -185,9 +185,10 @@
     });
   }
   function setUser(user, localOnly = false) {
-    const accountUser=user?{...user,localOnly:!!localOnly}:null;
+    const accountUser=user?{...user,guest:user.guest===true||String(user.role||"").toLowerCase()==="guest",localOnly:!!localOnly}:null;
     window.aryanzzAuthUser = accountUser;
-    const isDeveloper=!!accountUser&&(String(accountUser.id||"").toUpperCase()==="ARY-ZFTLQPEX92"||["owner","admin","developer"].includes(String(accountUser.role||"").toLowerCase()));
+    // A local/offline guest ID is not proof of administrator authentication.
+    const isDeveloper=!!accountUser&&!localOnly&&!accountUser.guest&&(String(accountUser.id||"").toUpperCase()==="ARY-ZFTLQPEX92"||["owner","admin","developer"].includes(String(accountUser.role||"").toLowerCase()));
     window.aryanzzIsDeveloper = isDeveloper;
     const id = $("profileRandomId"), copy = $("profileCopyId"), logout = $("accountLogout"), desc = $("profileIdDescription");
     if (id && user) { id.textContent = user.id; id.classList.toggle("ary-developer-id", isDeveloper); id.setAttribute("aria-label", "ID akun ARYANZZ"); }
@@ -753,7 +754,7 @@
   // Dedicated, local-only tools should not prompt for signup before use. This
   // only affects first-visit onboarding; explicit login and moderation remain.
   function isStandaloneLocalEditor(){
-    return /^\/tools\/(?:library|photo-studio|aryanzz-creator-studio|aryanzz-motion-studio|video-metadata-inspector|video-frame-extractor|video-contact-sheet|exif-inspector|color-palette-extractor|privacy-blur|sticker-maker|zip-creator-extractor|batch-file-renamer|duplicate-file-finder|file-splitter-joiner|csv-viewer-filter|jwt-decoder|regex-playground)\/?$/.test(location.pathname);
+    return /^\/tools\/?$/.test(location.pathname)||/^\/tools\/(?:pusat-panduan-interaktif|my-profile|owner-profile|library|avatar-studio|internet-speed-test|website-checker|camera-lab|photo-studio|aryanzz-creator-studio|aryanzz-motion-studio|video-editor-studio|mp4-ke-mp3-converter|emote-studio|pdf-text-tools|qr-generator|password-generator|gradient-studio|file-hash-checker|100-tools-lab|wa-quote-generator|tema-pengalaman|code-to-apk|video-metadata-inspector|video-frame-extractor|video-contact-sheet|exif-inspector|color-palette-extractor|privacy-blur|sticker-maker|zip-creator-extractor|batch-file-renamer|duplicate-file-finder|file-splitter-joiner|csv-viewer-filter|jwt-decoder|regex-playground)\/?$/.test(location.pathname);
   }
   // Auth readiness may arrive between filling a URL and tapping Periksa.
   // Suppress only unsolicited onboarding; explicit account and moderation paths are unchanged.

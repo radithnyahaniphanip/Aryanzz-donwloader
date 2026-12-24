@@ -15,7 +15,7 @@ assert.ok(client.includes('gate.hidden = !!user || (!ownerMode && !window.ARYANZ
 assert.ok(client.includes("setupLoginChallenge()")&&client.includes("turnstileToken:loginCaptchaToken"),"Login must integrate Turnstile token; signup remains a separate flow");
 assert.ok(client.includes("window.aryanzzAuthReady"),"Guest identity bootstrap must wait for account restoration");
 assert.ok(client.includes("const saved=localSession()")&&client.includes("localStorage.removeItem(SESSION_KEY)")&&client.includes("Login lokal dinonaktifkan")&&!client.includes("if(localUser){setUser(localUser,true);return;}"),"Legacy local accounts must remain available for explicit migration, but browser-stored local sessions must never be auto-restored");
-assert.ok(client.includes("accountUser=user?{...user,localOnly:!!localOnly}:null"),"The client must label local-only accounts so Membership does not treat them as server accounts");
+assert.ok(client.includes("localOnly:!!localOnly}:null")&&client.includes("!localOnly&&!accountUser.guest"),"The client must label local-only accounts so Membership does not treat them as server accounts");
 assert.ok(client.includes('post("/api/auth/login"')&&client.includes('post("/api/auth/guest/claim"'),"Online login and ID-password registration must use the account API");
 assert.ok(client.includes('post("/api/auth/reset/device/start"')&&client.includes('post("/api/auth/reset/device/verify"'),"Online password reset must verify the previously registered device");
 assert.ok(client.includes("currentDeviceHash")&&client.includes("deviceKeyHash"),"Password reset must match the registered browser device");
@@ -80,7 +80,7 @@ function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden
   return opened;
 }
 assert.equal(shouldAutoOpenSignup(),1,"untouched first visits retain optional onboarding");
-for(const pathname of ["/tools/library","/tools/photo-studio","/tools/photo-studio/","/tools/aryanzz-creator-studio","/tools/aryanzz-motion-studio"]){
+for(const pathname of ["/tools","/tools/library","/tools/my-profile","/tools/owner-profile","/tools/avatar-studio","/tools/camera-lab","/tools/file-hash-checker","/tools/pdf-text-tools","/tools/qr-generator","/tools/photo-studio","/tools/photo-studio/","/tools/aryanzz-creator-studio","/tools/aryanzz-motion-studio"]){
   assert.equal(shouldAutoOpenSignup({pathname}),0,"standalone local editors do not interrupt work with signup: "+pathname);
 }
 assert.equal(shouldAutoOpenSignup({pathname:"/tools/photo-studio-other"}),1,"unrelated tool paths are not exempt from onboarding");

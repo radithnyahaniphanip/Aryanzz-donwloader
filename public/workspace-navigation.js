@@ -19,25 +19,33 @@ function resetPanelScroll(){
   root.style.scrollBehavior=previous;
  });
 }
-const routeBySlug=new Map(),routeByPanel=new Map();
+const routeBySlug=new Map(),routeByPanel=new Map(),routeByAlias=new Map();
+// Public permalinks are identifiers, not translations or display headings.
+const panelSlugs={avatarStudio:"avatar-studio",aiStudio:"shiro-aryanzz",worldChat:"obrolan-dunia",privacy:"privasi-notifikasi",speed:"internet-speed-test",checker:"website-checker",linkBypass:"link-bypass",heart:"camera-lab",members:"anggota-pengunjung",membership:"membership-aryanzz",mediaStudio:"media-studio-pro",queue:"smart-queue",editor:"video-editor-studio",motionStudio:"aryanzz-creator-studio",musicFinder:"music-finder",audioStudio:"mp4-ke-mp3-converter",history:"library",waQuoteTools:"wa-quote-generator",toolbox100:"100-tools-lab",emoteStudio:"emote-studio",imageTools:"photo-studio",pdfTools:"pdf-text-tools",codeToApk:"code-to-apk",qrTools:"qr-generator",securityTools:"password-generator",gradientStudio:"gradient-studio",fileHash:"file-hash-checker",colorStudio:"tema-pengalaman",profile:"my-profile",owner:"owner-profile"};
+const stageSlugs={"video-metadata":"video-metadata-inspector","video-frame":"video-frame-extractor","video-sheet":"video-contact-sheet","image-exif":"exif-inspector","image-palette":"color-palette-extractor","image-blur":"privacy-blur","image-sticker":"sticker-maker","file-zip":"zip-creator-extractor","file-rename":"batch-file-renamer","file-duplicates":"duplicate-file-finder","file-split":"file-splitter-joiner","file-csv":"csv-viewer-filter","dev-jwt":"jwt-decoder","dev-regex":"regex-playground"};
+const lookupRoute=slug=>routeBySlug.get(slug)||routeByAlias.get(slug);
 const slugify=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
 function registerToolRoutes(){
- routeBySlug.clear();routeByPanel.clear();
+ routeBySlug.clear();routeByPanel.clear();routeByAlias.clear();
  toolsArea.querySelectorAll("#toolGrid .tool").forEach(card=>{
   const panelId=String(card.dataset.panel||"").trim();
   const guideId=String(card.dataset.guideOpen||"").trim();
   if(!panelId&&!guideId)return;
   const title=card.querySelector("b")?.textContent?.trim()||panelId||"Panduan";
-  let slug=slugify(title)||slugify(panelId||guideId);
+  const toolId=String(card.dataset.v1ltOpen||"");
+  const labelSlug=slugify(title)||slugify(panelId||guideId);
+  let slug=(guideId==="all"?"pusat-panduan-interaktif":stageSlugs[toolId]||panelSlugs[panelId])||labelSlug;
   if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId||guideId)||"tool");
   if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
-  const record={slug,title,description:String(card.querySelector("small")?.textContent||"").trim(),panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
+  const record={slug,title,description:String(card.querySelector("small")?.textContent||"").trim(),panelId:panelId||"allTools",toolId,guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
   card.dataset.toolRoute=slug;
   card.setAttribute("data-tool-route",slug);
   card.dataset.toolTitle=title;
   routeBySlug.set(slug,record);
+  if(labelSlug!==slug&&!routeByAlias.has(labelSlug))routeByAlias.set(labelSlug,record);
   if(panelId&&!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
  });
+ if(routeByPanel.has("motionStudio"))routeByAlias.set("aryanzz-motion-studio",routeByPanel.get("motionStudio"));
 }
 function setRouteMetadata(path,title,summary=""){
  const cleanTitle=String(title||"ARYANZZ");
@@ -56,14 +64,14 @@ function writePath(path,mode="replace"){
  if(location.pathname===path&&location.search===suffix)return;
  history[mode+"State"]({aryanzzRoute:path},"",path+suffix);
 }
-function syncPanelLocation(panelId){
+function syncPanelLocation(panelId,selectedRecord){
  if(!panelId||panelId==="home"){
   writePath("/");setRouteMetadata("/","ARYANZZ Downloader");return;
  }
  if(panelId==="allTools"){
   writePath("/tools");setRouteMetadata("/tools","Pusat Alat");return;
  }
- const record=routeByPanel.get(panelId);
+ const record=selectedRecord||routeByPanel.get(panelId);
  if(record){
   const path="/tools/"+record.slug;writePath(path);setRouteMetadata(path,record.title,record.description);
   document.body.dataset.aryToolSlug=record.slug;
@@ -89,18 +97,11 @@ function showPanel(id,options={}){
  const isHome=!panelId;
  const activePanel=panelId?document.getElementById(panelId):null;
  const panelInToolsArea=!!activePanel&&activePanel.parentElement===toolsArea;
- if(options.toolId!==undefined)document.body.dataset.aryToolId=String(options.toolId||"");
- else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
- if(options.guideId)document.body.dataset.aryGuideId=String(options.guideId);
- else delete document.body.dataset.aryGuideId;
- if(options.category)document.body.dataset.aryToolCategory=String(options.category);
- else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolCategory;
- if(options.icon)document.body.dataset.aryToolIcon=String(options.icon);
- else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolIcon;
- if(options.title)document.body.dataset.aryToolTitle=String(options.title);
- else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolTitle;
- if(options.slug)document.body.dataset.aryToolSlug=String(options.slug);
- else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolSlug;
+ const requestedRecord=options.record;
+ const actualRecord=(requestedRecord?.panelId===panelId?requestedRecord:null)||
+  (options.toolId?Array.from(routeBySlug.values()).find(r=>r.panelId===panelId&&r.toolId===options.toolId):null)||routeByPanel.get(panelId)||null;
+ const identity=actualRecord?{aryToolId:actualRecord.toolId,aryToolTitle:actualRecord.title,aryToolSlug:actualRecord.slug,aryGuideId:actualRecord.guideId,aryToolCategory:actualRecord.category,aryToolIcon:actualRecord.icon}:{};
+ for(const key of ["aryToolId","aryToolTitle","aryToolSlug","aryGuideId","aryToolCategory","aryToolIcon"]){if(identity[key])document.body.dataset[key]=identity[key];else delete document.body.dataset[key];}
  const view=isHome?"home":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="history"?"library":panelId==="allTools"?"tools":"tool";
  document.body.dataset.view=view;
  home.hidden=!isHome;
@@ -126,15 +127,14 @@ function showPanel(id,options={}){
   button.classList.toggle("active",active);
   button.setAttribute("aria-current",active?"page":"false");
  });
- if(!options.skipUrl)syncPanelLocation(panelId);
- const actualRecord=options.record||(routeByPanel.get(panelId)||null);
- if(options.toolId===undefined&&actualRecord?.toolId)document.body.dataset.aryToolId=actualRecord.toolId;
+ if(!options.skipUrl)syncPanelLocation(panelId,actualRecord);
+ else if(requestedRecord&&actualRecord&&requestedRecord!==actualRecord)writePath("/tools/"+actualRecord.slug,"replace");
  if(actualRecord&&!options.skipMetadata){
   const path="/tools/"+actualRecord.slug;
   setRouteMetadata(path,actualRecord.title,actualRecord.description);
  }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",toolDescription:actualRecord?.description||"",guideId:options.guideId||actualRecord?.guideId||"",category:options.category||actualRecord?.category||"tools",icon:options.icon||actualRecord?.icon||"✦"}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:actualRecord?.toolId||"",toolSlug:actualRecord?.slug||"",toolTitle:actualRecord?.title||"",toolDescription:actualRecord?.description||"",guideId:actualRecord?.guideId||"",category:actualRecord?.category||"tools",icon:actualRecord?.icon||"✦"}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
@@ -169,7 +169,7 @@ function restoreRoute(){
  if(match){
   const slug=match[1].toLowerCase();
   // Keep previously shared Motion Studio links working after its Creator Studio rename.
-  const record=routeBySlug.get(slug)||(slug==="aryanzz-motion-studio"?routeByPanel.get("motionStudio"):null);
+  const record=lookupRoute(slug);
   if(record){activateToolRecord(record,"replace");return;}
   writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
  }
@@ -179,7 +179,7 @@ function restoreRoute(){
 window.aryanzzShowPanel=showPanel;
 window.ARYANZZWorkspaceNavigation=Object.freeze({
  openRoute:(slug,mode="push")=>{
-  const record=routeBySlug.get(String(slug||"").toLowerCase());
+  const record=lookupRoute(String(slug||"").toLowerCase());
   if(!record)return false;
   activateToolRecord(record,mode==="replace"?"replace":"push");
   return true;
