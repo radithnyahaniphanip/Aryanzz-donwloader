@@ -1,0 +1,740 @@
+{
+  "creator": "Vijay Verma / 3dicons",
+  "source": "https://github.com/realvjy/3dicons",
+  "license": "CC0-1.0",
+  "note": "Assets from the original v1 Blender-rendered PNGs under CC0, web-optimized and packed into transparent sprite sheets; exact original URLs and hashes of optimized files below.",
+  "assets": [
+    {
+      "name": "3d-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/3d-dynamic-gradient.png",
+      "bytes": 12140,
+      "sha256": "0bda8318070a9dae12317c6cde0f0a794640d2cbd471a38441d6515fbc1ba37d"
+    },
+    {
+      "name": "3d-coin-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/3d-coin-dynamic-premium.png",
+      "bytes": 12152,
+      "sha256": "1b4f6bfd3a2852c06cd7efafed523c12700e2d485385ed409e914e4a74ffbf45"
+    },
+    {
+      "name": "at-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/at-dynamic-premium.png",
+      "bytes": 8434,
+      "sha256": "5b75db273d0cf864a786a3c9fc861e108ee1e69b187b7ed625e00b7204775e30"
+    },
+    {
+      "name": "bag-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/bag-dynamic-color.png",
+      "bytes": 9196,
+      "sha256": "a959de5f5d68fc19178bd276fc71e3e89250d30074ea6cb5e2bf0f4f939eb61c"
+    },
+    {
+      "name": "bag-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/bag-dynamic-premium.png",
+      "bytes": 8602,
+      "sha256": "aa5c682d165711e10936ca1f695a76d01bdc7a53afc0e6e275c7ce381fe92132"
+    },
+    {
+      "name": "bookmark-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/bookmark-dynamic-premium.png",
+      "bytes": 6338,
+      "sha256": "112cd50584e397bcb30c096ef54615e301e17088e8fbef6275e89d2b06b3d407"
+    },
+    {
+      "name": "bookmark-fav-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/bookmark-fav-dynamic-premium.png",
+      "bytes": 5900,
+      "sha256": "77621aa45e815c6b97b8c127cc23749dfad66f5517af7288c6856d74fe1ef8e1"
+    },
+    {
+      "name": "boy-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/boy-dynamic-color.png",
+      "bytes": 6700,
+      "sha256": "645632b7217c878bdca2af240cadf04d49be9906128dfee0c05a1f0309f84271"
+    },
+    {
+      "name": "brush-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/brush-dynamic-color.png",
+      "bytes": 8392,
+      "sha256": "4e43d9350139819ec967f3c27257eec0289ddb95e7c6939e7872713d37d52bf8"
+    },
+    {
+      "name": "brush-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/brush-dynamic-gradient.png",
+      "bytes": 7444,
+      "sha256": "7d5a49c548aea33168cf69adda5408b117882019c230a63429e17a27e8814f4d"
+    },
+    {
+      "name": "brush-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/brush-dynamic-premium.png",
+      "bytes": 8328,
+      "sha256": "c8e1c9d117b1d0e37c9754138cc2467b6f988d7b3a68cb95a77df6b22b61d754"
+    },
+    {
+      "name": "bulb-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/bulb-dynamic-premium.png",
+      "bytes": 7724,
+      "sha256": "e344776c53d8aab3c0d8404ebe2c821044fa9b6b253a905a1c58d279a80226ab"
+    },
+    {
+      "name": "calculator-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/calculator-dynamic-color.png",
+      "bytes": 9498,
+      "sha256": "353bb3d2b1b5c5494e38ee79b0d615f638669f2c01881eff14598c3866a541fa"
+    },
+    {
+      "name": "calculator-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/calculator-dynamic-gradient.png",
+      "bytes": 9684,
+      "sha256": "b3dff222a7c76df724ec8a3605b3a3a4e2ead0b89c3d8fa491cc1362a46bf613"
+    },
+    {
+      "name": "calculator-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/calculator-dynamic-premium.png",
+      "bytes": 8482,
+      "sha256": "2374038e7f5e88a80baa4454cabf7ec5381cde6aef5e39dfb56873772482672a"
+    },
+    {
+      "name": "calender-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/calender-dynamic-color.png",
+      "bytes": 10788,
+      "sha256": "2ca4ef6184f02d7b7821d812a86ba39e32b5b34de4b649492f3afa434218eea3"
+    },
+    {
+      "name": "calender-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/calender-dynamic-gradient.png",
+      "bytes": 10706,
+      "sha256": "3f37366eb87939eb076cb965156adff7cff909547109477a61693fa5b15f6f11"
+    },
+    {
+      "name": "calender-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/calender-dynamic-premium.png",
+      "bytes": 10234,
+      "sha256": "f77b48fb1cc8cb9119eef020f2b453428248206617b2feb726c73bf88cce7af4"
+    },
+    {
+      "name": "camera-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/camera-dynamic-color.png",
+      "bytes": 9824,
+      "sha256": "3e4598fe0197a7ece220a85d773fab94f6e9c0657dedd0c9c071cda6de6eb84e"
+    },
+    {
+      "name": "camera-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/camera-dynamic-premium.png",
+      "bytes": 8742,
+      "sha256": "14f8bfc0569438ac8304b29bd728bf75ac08147be04af454d782da77c1fb3dd9"
+    },
+    {
+      "name": "card-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/card-dynamic-premium.png",
+      "bytes": 8264,
+      "sha256": "da31167e206d80e12a6bf2734f79bf2795bc70e0a40b7277c71a231831fb5ee3"
+    },
+    {
+      "name": "chart-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/chart-dynamic-color.png",
+      "bytes": 14532,
+      "sha256": "84463bc191ffc71a84e7b9f30480b7805fda82a60655ef919ba55c5dc0ecfcb9"
+    },
+    {
+      "name": "chart-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/chart-dynamic-gradient.png",
+      "bytes": 8716,
+      "sha256": "da3dc0067d57d0abe840954fbe69e91d806ed2e58498db12cb9556f8e3cc43cb"
+    },
+    {
+      "name": "chart-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/chart-dynamic-premium.png",
+      "bytes": 8806,
+      "sha256": "a1934617be34f249eadb1e627e7125a288308ef3871c0ce268c0509312018715"
+    },
+    {
+      "name": "chat-bubble-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/chat-bubble-dynamic-gradient.png",
+      "bytes": 7226,
+      "sha256": "1e474e055f75a0ac8e55cc107b3a2edaaff35d57a6c0d356c58e90f9523c6be6"
+    },
+    {
+      "name": "chat-bubble-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/chat-bubble-dynamic-premium.png",
+      "bytes": 7348,
+      "sha256": "4ebe0258b0b91a88d4d004bad9ee5b42ee6e38b2570a7f5620797c492754f052"
+    },
+    {
+      "name": "chat-text-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/chat-text-dynamic-color.png",
+      "bytes": 7612,
+      "sha256": "d82b928e81d05f674523a893d101beaf21a37366eb0c4c74fe5f7751b06a2b5d"
+    },
+    {
+      "name": "chat-text-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/chat-text-dynamic-gradient.png",
+      "bytes": 8464,
+      "sha256": "53f185b7ca21b6e2b5f21d337a93d4ef7fe1b7a6b4ef1b25b19f1a2dd82a3beb"
+    },
+    {
+      "name": "chat-text-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/chat-text-dynamic-premium.png",
+      "bytes": 8062,
+      "sha256": "5bf9191cdbe6175f64e275a88f94a87832c31b370a89576a73ace1f923fef161"
+    },
+    {
+      "name": "clock-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/clock-dynamic-color.png",
+      "bytes": 11416,
+      "sha256": "33ed0cd2c2ec6e75f942fbc84f654a3acd784546a3dff91b3b634a0f636ab592"
+    },
+    {
+      "name": "clock-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/clock-dynamic-gradient.png",
+      "bytes": 10966,
+      "sha256": "8d03f5a08fcc8a0f2d7114badddcd70823d6a11a43e39b5e9e6bfb16aad20f1d"
+    },
+    {
+      "name": "clock-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/clock-dynamic-premium.png",
+      "bytes": 10346,
+      "sha256": "09e82e047dcd9b827989015c88326f185970aca359eda1228f400273ab7ca5ec"
+    },
+    {
+      "name": "color-palette-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/color-palette-dynamic-color.png",
+      "bytes": 9000,
+      "sha256": "884ca3b8544299d069ec0c3d91d17f7c2464909a8a98f8e9d070db9d7273467f"
+    },
+    {
+      "name": "color-palette-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/color-palette-dynamic-gradient.png",
+      "bytes": 7986,
+      "sha256": "9296628a217d2b4202f4fce61602c79375fab731d855f731578e8eaf5e8bfabb"
+    },
+    {
+      "name": "color-palette-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/color-palette-dynamic-premium.png",
+      "bytes": 8556,
+      "sha256": "c7f092dd5c8e22e96c3f14cce0a46e367905f6774dc34ca2a884f9c0dcbf61c5"
+    },
+    {
+      "name": "computer-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/computer-dynamic-color.png",
+      "bytes": 6378,
+      "sha256": "fe2244daf31439117e96f75b854c3affc96205ac08e236b85f50f95e5eed6f6c"
+    },
+    {
+      "name": "computer-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/computer-dynamic-gradient.png",
+      "bytes": 6552,
+      "sha256": "10713496c0495e6d9c194eb6de0f14021b31db5007afb62e567774dfdeadcded"
+    },
+    {
+      "name": "computer-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/computer-dynamic-premium.png",
+      "bytes": 5792,
+      "sha256": "8932364acb436d3f7fba34c5a44a40b16636b1f4b3eb440c5c19c7192ad06c27"
+    },
+    {
+      "name": "copy-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/copy-dynamic-color.png",
+      "bytes": 8502,
+      "sha256": "42254488e5dc54969f43b77d48cf9b2d4de1e3cb1d635f68f5750b6c64c2d881"
+    },
+    {
+      "name": "copy-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/copy-dynamic-gradient.png",
+      "bytes": 8592,
+      "sha256": "c9a77d321f10432ee904e8200acd3bb400916e3073b549e4ffad79d6aecb5f84"
+    },
+    {
+      "name": "copy-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/copy-dynamic-premium.png",
+      "bytes": 8314,
+      "sha256": "a9f985e1ab371896bc0b7450542272b654d2f2aa3070f5cc8fb0a87092d052db"
+    },
+    {
+      "name": "cube-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/cube-dynamic-color.png",
+      "bytes": 6480,
+      "sha256": "2a8c85e93c0feaf48a1aeccaa738ce5f70eae83e2e66af48c33f1ac53cd4089e"
+    },
+    {
+      "name": "cube-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/cube-dynamic-gradient.png",
+      "bytes": 6888,
+      "sha256": "5551e44155c9fb556dc0072429c09d492dd26ceab1caaed8189bb9beeba76405"
+    },
+    {
+      "name": "cube-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/cube-dynamic-premium.png",
+      "bytes": 7460,
+      "sha256": "0036150821d3a62f4738bb2612c884e2535d6a5fb9558cf2e84dd656b42abbf7"
+    },
+    {
+      "name": "dollar-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/dollar-dynamic-color.png",
+      "bytes": 8456,
+      "sha256": "c58626672c23c792b4c3fd0363bd3119bfaed54be2d86345d79572cda6fbec42"
+    },
+    {
+      "name": "eyedropper-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/eyedropper-dynamic-color.png",
+      "bytes": 13220,
+      "sha256": "9482dbe13188440f5274d48e8e488f33d9c8b4762242eb094658313677659529"
+    },
+    {
+      "name": "eyedropper-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/eyedropper-dynamic-gradient.png",
+      "bytes": 13758,
+      "sha256": "48f56427b828ac0fcefbfedcf4a40fcff66c06f359d94b7697c01c02eef78ec5"
+    },
+    {
+      "name": "eyedropper-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/eyedropper-dynamic-premium.png",
+      "bytes": 7288,
+      "sha256": "ac7a2b3d61ced06b823bdc9b42a6d07b9a2575638dc9cbacf33992b8f5e03fd7"
+    },
+    {
+      "name": "fav-folder-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/fav-folder-dynamic-premium.png",
+      "bytes": 8910,
+      "sha256": "02a39177f92b04dad06b8afa98ddcc8ad46853a8142d89ccd72b3c8df52d10cc"
+    },
+    {
+      "name": "file-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/file-dynamic-color.png",
+      "bytes": 7020,
+      "sha256": "72597b42673279e873ec4763478cbe5c44ff453d9b85b6a7d028b78020556a8c"
+    },
+    {
+      "name": "file-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/file-dynamic-gradient.png",
+      "bytes": 7444,
+      "sha256": "77b55252f1f069837404691f10afc74f4acd42ff5bbe2c8985eda00f633dd43b"
+    },
+    {
+      "name": "file-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/file-dynamic-premium.png",
+      "bytes": 5634,
+      "sha256": "79f7ae1b178977aa9762afed03dd9c053da46d3dc5f5563dcd71c16a50e9a75d"
+    },
+    {
+      "name": "file-fav-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/file-fav-dynamic-color.png",
+      "bytes": 7728,
+      "sha256": "9a829a8ed43885cc807546ed3892be33fbf25f52d8743776e78bcd4d5d2ed0fb"
+    },
+    {
+      "name": "file-fav-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/file-fav-dynamic-premium.png",
+      "bytes": 6860,
+      "sha256": "504e0ba5d771271fa88384b5993cfea3fb0317390e40cbe4be6079a3de20741a"
+    },
+    {
+      "name": "file-plus-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/file-plus-dynamic-color.png",
+      "bytes": 7612,
+      "sha256": "cb819b322d47fe957ca2cddc7ee6cabc7429fc1efad57e3d9e4ed4da01f99a59"
+    },
+    {
+      "name": "file-plus-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/file-plus-dynamic-premium.png",
+      "bytes": 6432,
+      "sha256": "6a8d2479ad37e6709256474267551a0ac17f02c8bdbd297b31a116ddd8b87cb4"
+    },
+    {
+      "name": "file-text-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/file-text-dynamic-color.png",
+      "bytes": 8788,
+      "sha256": "548611d0f468506d685814ae6dc5d3a53f0f5f65281d24eb9708f01822ae0c45"
+    },
+    {
+      "name": "file-text-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/file-text-dynamic-gradient.png",
+      "bytes": 8250,
+      "sha256": "9895f6ce70be20241b7cf4277c83ee2317c477280d5d5219f4020ecd48c46ea4"
+    },
+    {
+      "name": "file-text-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/file-text-dynamic-premium.png",
+      "bytes": 7988,
+      "sha256": "3af38b2705efec9b78c60c1d671286871d6c178f8c22514ff020f0df1b303858"
+    },
+    {
+      "name": "folder-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/folder-dynamic-gradient.png",
+      "bytes": 7180,
+      "sha256": "4fda28c6a8311e216594618038fbeb7402d2b42fedc59f9ee80deb77ad06383b"
+    },
+    {
+      "name": "folder-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/folder-dynamic-premium.png",
+      "bytes": 7892,
+      "sha256": "da4098d214212bd066a34b4f55c6cce7db8f7640e205dc4e70912e1023a2b267"
+    },
+    {
+      "name": "girl-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/girl-dynamic-color.png",
+      "bytes": 6964,
+      "sha256": "75072a0178d06f6289f0bba36c431808c636fe521e7c488420b54c63136571cd"
+    },
+    {
+      "name": "glass-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/glass-dynamic-gradient.png",
+      "bytes": 7410,
+      "sha256": "10b32abd1d7eb7cff3cebc2c1781b225c568d09473ad6532c83bc3ab4dd6950d"
+    },
+    {
+      "name": "headphone-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/headphone-dynamic-premium.png",
+      "bytes": 10004,
+      "sha256": "f25abe7f59fd1039e78e1c7f5e3c624a2b32d12c4346909142403e6657b2410f"
+    },
+    {
+      "name": "key-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/key-dynamic-color.png",
+      "bytes": 7768,
+      "sha256": "0f1039d00328e0bc692e0ae7331df6448e9f19b53300fc6f24dbccd74220a12e"
+    },
+    {
+      "name": "key-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/key-dynamic-premium.png",
+      "bytes": 9594,
+      "sha256": "72cdaf97e8e8c3abafa490e7498177e7e7981cf8cb60f7ebf438847a09152ae6"
+    },
+    {
+      "name": "link-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/link-dynamic-color.png",
+      "bytes": 9502,
+      "sha256": "159e47644f00997052cab526039bb8f301be27ebf65c3b8a03dd2765334ddc50"
+    },
+    {
+      "name": "link-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/link-dynamic-gradient.png",
+      "bytes": 9702,
+      "sha256": "da19cb0ad818a722667d4e28fb3a6f48bb3795350a315554cf1facfee08b10a7"
+    },
+    {
+      "name": "link-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/link-dynamic-premium.png",
+      "bytes": 11614,
+      "sha256": "a287b60e61acb13484d656c57fba3181594947e41a2d63c135c85173d127b7a3"
+    },
+    {
+      "name": "lock-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/lock-dynamic-color.png",
+      "bytes": 8006,
+      "sha256": "8140efe5191ff1baeb934328b3057411df957ce6f0c02294359fee217a01f967"
+    },
+    {
+      "name": "lock-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/lock-dynamic-premium.png",
+      "bytes": 7252,
+      "sha256": "72483326419df0ae243d52db059fc9826e1bfe317f61aab7d18b2679a721b172"
+    },
+    {
+      "name": "locker-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/locker-dynamic-gradient.png",
+      "bytes": 9500,
+      "sha256": "b9e8477cf0ea61af4f1291a7e23a1242b1673647f0b9646263c13e29ff9c94a5"
+    },
+    {
+      "name": "locker-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/locker-dynamic-premium.png",
+      "bytes": 9528,
+      "sha256": "d16e13339bc07903d7f1eb38f0e43f0b5e2f62b3424f264ac846ba10db3b4917"
+    },
+    {
+      "name": "magic-trick-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/magic-trick-dynamic-color.png",
+      "bytes": 7600,
+      "sha256": "a02240c417a199eb70e8ecf4386c28471fb3fc835eaba78e7098ff7ebaae56c4"
+    },
+    {
+      "name": "medal-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/medal-dynamic-premium.png",
+      "bytes": 7498,
+      "sha256": "58b8c189e64f380f419f2df75ac3b0455ae7ab7f860f7a970745e2c43a5eb36e"
+    },
+    {
+      "name": "mobile-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/mobile-dynamic-color.png",
+      "bytes": 6888,
+      "sha256": "a1731ff22ccd462451cf14038255a399ae7b5c2354afeba4c4b6f4aff703f010"
+    },
+    {
+      "name": "mobile-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/mobile-dynamic-gradient.png",
+      "bytes": 6414,
+      "sha256": "ff02befa9a8949d10ec92b1e6d5032dde1937d2aa878b40224d5923a4a4d538c"
+    },
+    {
+      "name": "mobile-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/mobile-dynamic-premium.png",
+      "bytes": 5524,
+      "sha256": "bef49b2308029e9463715ba5dafcfc2a3903754295d092eda60d38de7ce86c08"
+    },
+    {
+      "name": "moon-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/moon-dynamic-premium.png",
+      "bytes": 7516,
+      "sha256": "3e6a73f942a0117a41cceffa7809947664942db87b5dfa9622fc626f91b53a2a"
+    },
+    {
+      "name": "music-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/music-dynamic-color.png",
+      "bytes": 7238,
+      "sha256": "c210e51f8431fe279518cfdccc0de1bf28b2d84872c7881cf2f2b88bc9eca82b"
+    },
+    {
+      "name": "new-folder-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/new-folder-dynamic-color.png",
+      "bytes": 6520,
+      "sha256": "4a771651acd73d48e0618e9c79e3ef88c2d759ea08bdeca7bbb53fe219b29203"
+    },
+    {
+      "name": "new-folder-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/new-folder-dynamic-premium.png",
+      "bytes": 5850,
+      "sha256": "fa456d63ca8358c5d4809ead2a01f17642664c5b74c98ec91225a74fc9fa3fd4"
+    },
+    {
+      "name": "notebook-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/notebook-dynamic-color.png",
+      "bytes": 9080,
+      "sha256": "45bf149de06c719175a33ea60324838e10b850de9d7c831a6a1d730982ba9b4f"
+    },
+    {
+      "name": "notebook-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/notebook-dynamic-gradient.png",
+      "bytes": 8702,
+      "sha256": "59c003e3a3ea6406a1ed04f6b984563155904f65c4248961c40092f65f22e24d"
+    },
+    {
+      "name": "notebook-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/notebook-dynamic-premium.png",
+      "bytes": 8908,
+      "sha256": "f6f60a637b30e46c61c8c0c41078f15515642d213e3d60a23df5f8ece6af1723"
+    },
+    {
+      "name": "notify-heart-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/notify-heart-dynamic-color.png",
+      "bytes": 8862,
+      "sha256": "9771428bd9df46100aba217717fd7ed72e23c32c0c9b8d124e7c51c7fdb11502"
+    },
+    {
+      "name": "paint-brush-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/paint-brush-dynamic-color.png",
+      "bytes": 5872,
+      "sha256": "061cb345ae8a18cb909133b8948ea764f6c0a5c68549d89ec4c7a40f7ce414d8"
+    },
+    {
+      "name": "paint-kit-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/paint-kit-dynamic-color.png",
+      "bytes": 10402,
+      "sha256": "db4b3e7c3ae7fce89304e1dda95d041914885bd399353854c22c62a4443c4b1c"
+    },
+    {
+      "name": "paint-kit-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/paint-kit-dynamic-premium.png",
+      "bytes": 10060,
+      "sha256": "bca7c272193c3a877ad4ce5006b121a23be4b6ef7940670f6abdbc43da3fce3d"
+    },
+    {
+      "name": "pencil-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/pencil-dynamic-color.png",
+      "bytes": 6410,
+      "sha256": "74361e94ad16dcfaf5eaecf710c53b8af54acae222506f3469f9e72a83f85d2d"
+    },
+    {
+      "name": "pencil-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/pencil-dynamic-premium.png",
+      "bytes": 5966,
+      "sha256": "b08367e9472b3ab47d8a971bc30e7743c97a3059c71a727b93c91dddc1e2a073"
+    },
+    {
+      "name": "picture-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/picture-dynamic-color.png",
+      "bytes": 9940,
+      "sha256": "d8b1b3e42647d5f4047ca2412ad124a8f678af739f664a2e31b9e2d0ee6a90a4"
+    },
+    {
+      "name": "picture-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/picture-dynamic-gradient.png",
+      "bytes": 9184,
+      "sha256": "2a78f1fe4fa07b907ecf014a51e624272ad6d2a9b69e03d1018d5ef7ad8dddec"
+    },
+    {
+      "name": "picture-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/picture-dynamic-premium.png",
+      "bytes": 9522,
+      "sha256": "da3c820f2dc47faf98acf577f1e0010c9ed2dd60d3a22f79c23c44f3b8230a33"
+    },
+    {
+      "name": "play-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/play-dynamic-gradient.png",
+      "bytes": 5274,
+      "sha256": "f5aec3289c3fa244754638b452ea9baf7a8676417a93989e66853a4c73999b7f"
+    },
+    {
+      "name": "puzzle-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/puzzle-dynamic-color.png",
+      "bytes": 9656,
+      "sha256": "88723375c8c82bebddc6c44ee27026fdaaf3f707f0339c71ee8823df308aa61c"
+    },
+    {
+      "name": "puzzle-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/puzzle-dynamic-gradient.png",
+      "bytes": 9992,
+      "sha256": "b35e1afd0f046d8208f9fea23da461ebc25dd32bfb0d2840fa6df34714bbf9fb"
+    },
+    {
+      "name": "puzzle-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/puzzle-dynamic-premium.png",
+      "bytes": 11906,
+      "sha256": "d567c644f5c1b9a3cf4e13b2f8e5eae51d18d030e60569aff975519b6f8d4ff0"
+    },
+    {
+      "name": "rocket-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/rocket-dynamic-gradient.png",
+      "bytes": 7648,
+      "sha256": "00d3611bab0c5032a6f555821cc6b972daae7469c8101141cd3bdbe5acf67ce4"
+    },
+    {
+      "name": "roll-brush-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/roll-brush-dynamic-gradient.png",
+      "bytes": 8366,
+      "sha256": "2c419b94495e2df31bdb575825df49fe7f3dc23160d6c174ffe4097f6416b139"
+    },
+    {
+      "name": "scissor-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/scissor-dynamic-color.png",
+      "bytes": 12722,
+      "sha256": "4d43fb43de014a7f9e9618b4476c20bdca65d18051fa32c6c4a5887cd0c079ec"
+    },
+    {
+      "name": "scissor-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/scissor-dynamic-premium.png",
+      "bytes": 12130,
+      "sha256": "c483dee3fabf18c6a2f0279d1a1a904ba2d479160991423b55ada73f3db7ee6c"
+    },
+    {
+      "name": "sheild-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/sheild-dynamic-color.png",
+      "bytes": 10798,
+      "sha256": "415587e926b91d1269b20c33b702486f7acd8302040dfc3eb53e36cf1b9baca3"
+    },
+    {
+      "name": "sheild-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/sheild-dynamic-premium.png",
+      "bytes": 7800,
+      "sha256": "f04aba389bfcba70aae92b92ded285c32c69a3d10bd18f8eeb41a108ae28707c"
+    },
+    {
+      "name": "sphere-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/sphere-dynamic-gradient.png",
+      "bytes": 6744,
+      "sha256": "2d41139bd5edeb6a331a55fe117b9c0365b09b674b3fe84f1ae096fd5224edde"
+    },
+    {
+      "name": "star-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/star-dynamic-color.png",
+      "bytes": 6596,
+      "sha256": "8829cd5f559533f3de5a87f6ae9f698948988409eaad2f328487c18576385ef5"
+    },
+    {
+      "name": "star-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/star-dynamic-premium.png",
+      "bytes": 8108,
+      "sha256": "8e4f1a40ca8b65655856fdb45b4fd592e71bd070cd2474414729a55cfc1ec120"
+    },
+    {
+      "name": "sun-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/sun-dynamic-color.png",
+      "bytes": 10070,
+      "sha256": "a3d1568b88fb068c0a674709d5016defc7bcb93065f06eb7f98046c7abaeb122"
+    },
+    {
+      "name": "target-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/target-dynamic-gradient.png",
+      "bytes": 9862,
+      "sha256": "578f5525236f74699d5097cd5b1cb080086166673ccf8bf97340404257fe1ab5"
+    },
+    {
+      "name": "target-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/target-dynamic-premium.png",
+      "bytes": 10312,
+      "sha256": "a45746b6c302f4b77ed61445cfa66ac2026f229da3071a08f9e8d630bf7e6e69"
+    },
+    {
+      "name": "text-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/text-dynamic-color.png",
+      "bytes": 7736,
+      "sha256": "3109f65c67b26bbf5c5659099d5325704c87193d9cd651bf493f939a1197c47e"
+    },
+    {
+      "name": "text-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/text-dynamic-premium.png",
+      "bytes": 6284,
+      "sha256": "278cb238ab4443f7035b3d9b84d4c03d7d114b43e2446f82c35fd7313e7b892c"
+    },
+    {
+      "name": "tick-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/tick-dynamic-premium.png",
+      "bytes": 6214,
+      "sha256": "896ec346be4ab7c3ab44aae65150e232887d047265cb8b76072c932bd029da2d"
+    },
+    {
+      "name": "tool-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/tool-dynamic-color.png",
+      "bytes": 11802,
+      "sha256": "e887795f1b67b0adadbe0b32b84a276c85eb7c17f6730b8e92d1afcacebb1a2e"
+    },
+    {
+      "name": "tool-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/tool-dynamic-premium.png",
+      "bytes": 11914,
+      "sha256": "43e235c8ac4fabe3e9252da5d197a89f960c486b40e999deddde08f501d977d5"
+    },
+    {
+      "name": "video-camera-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/video-camera-dynamic-premium.png",
+      "bytes": 8044,
+      "sha256": "d6ee7f2435c61dddcc6ad96525631ceadf214ea697fe8271627583a1a73deab4"
+    },
+    {
+      "name": "wifi-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/wifi-dynamic-gradient.png",
+      "bytes": 11736,
+      "sha256": "e044875440353769543ab2378d604325244d328759cbb1718ed4126ce14e7363"
+    },
+    {
+      "name": "wifi-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/wifi-dynamic-premium.png",
+      "bytes": 10302,
+      "sha256": "214fdaefd5aa8679f1a324e1aa99f204cc9db6512c5097c23b57d24603725ebc"
+    },
+    {
+      "name": "zoom-color",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/zoom-dynamic-color.png",
+      "bytes": 10374,
+      "sha256": "8eca1ca4591aaee2eb342f9591e86e01b2eaac9d731ad748fd04e9aedb9abaf7"
+    },
+    {
+      "name": "zoom-gradient",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/gradient/zoom-dynamic-gradient.png",
+      "bytes": 11322,
+      "sha256": "094d8fe2925a60294df696e3bd1b491e9ef5131a404092bbad2a7fdd1694052d"
+    },
+    {
+      "name": "zoom-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/zoom-dynamic-premium.png",
+      "bytes": 6640,
+      "sha256": "7d9cb6bade43c9a198ad54a5b8a255405e60f056d2ae1ed1ee8ea39b54c35002"
+    },
+    {
+      "name": "trophy-premium",
+      "url": "https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/premium/trophy-dynamic-premium.png",
+      "bytes": 12226,
+      "sha256": "d36563efa4e7cc7e73eb01977f3fa8ecdcc1837621851e116c33b9e18fab9106"
+    }
+  ]
+}

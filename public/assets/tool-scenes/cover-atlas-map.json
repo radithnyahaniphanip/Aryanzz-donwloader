@@ -1,0 +1,785 @@
+{
+  "main": {
+    "guide": "notebook-color",
+    "avatarStudio": "boy-color",
+    "aiStudio": "sphere-gradient",
+    "worldChat": "chat-bubble-gradient",
+    "privacy": "sheild-premium",
+    "speed": "wifi-gradient",
+    "checker": "computer-premium",
+    "linkBypass": "link-premium",
+    "heart": "camera-premium",
+    "members": "girl-color",
+    "membership": "medal-premium",
+    "mediaStudio": "play-gradient",
+    "queue": "chart-premium",
+    "editor": "scissor-premium",
+    "motionStudio": "3d-gradient",
+    "musicFinder": "headphone-premium",
+    "audioStudio": "music-color",
+    "history": "fav-folder-premium",
+    "waQuoteTools": "chat-text-color",
+    "toolbox100": "tool-premium",
+    "emoteStudio": "notify-heart-color",
+    "imageTools": "picture-color",
+    "pdfTools": "file-text-premium",
+    "codeToApk": "mobile-premium",
+    "qrTools": "cube-premium",
+    "securityTools": "lock-premium",
+    "gradientStudio": "glass-gradient",
+    "fileHash": "key-premium",
+    "colorStudio": "color-palette-gradient",
+    "profile": "card-premium",
+    "owner": "trophy-premium",
+    "video-metadata": "video-camera-premium",
+    "video-frame": "picture-premium",
+    "video-sheet": "file-fav-color",
+    "image-exif": "camera-color",
+    "image-palette": "eyedropper-gradient",
+    "image-blur": "sheild-color",
+    "image-sticker": "star-color",
+    "file-zip": "bag-premium",
+    "file-rename": "pencil-premium",
+    "file-duplicates": "copy-premium",
+    "file-split": "puzzle-premium",
+    "file-csv": "file-plus-premium",
+    "dev-jwt": "locker-gradient",
+    "dev-regex": "zoom-premium"
+  },
+  "groups": {
+    "Text Editing": [
+      "text-color",
+      "pencil-color",
+      "file-text-color",
+      "notebook-premium",
+      "chat-text-gradient",
+      "brush-color",
+      "copy-color",
+      "scissor-color",
+      "file-gradient",
+      "bookmark-premium"
+    ],
+    "Text Analysis": [
+      "zoom-color",
+      "file-text-gradient",
+      "chart-color",
+      "text-premium",
+      "calculator-premium",
+      "notebook-gradient",
+      "target-gradient",
+      "file-fav-premium",
+      "computer-color",
+      "chat-bubble-premium"
+    ],
+    "Data & Documents": [
+      "file-premium",
+      "file-plus-color",
+      "folder-premium",
+      "file-text-premium",
+      "chart-gradient",
+      "copy-gradient",
+      "new-folder-premium",
+      "notebook-color",
+      "computer-gradient",
+      "bookmark-fav-premium"
+    ],
+    "Encoding & Developer": [
+      "computer-premium",
+      "key-color",
+      "locker-premium",
+      "link-gradient",
+      "cube-gradient",
+      "mobile-gradient",
+      "lock-color",
+      "tool-color",
+      "puzzle-gradient",
+      "file-color"
+    ],
+    "Math & Numbers": [
+      "calculator-color",
+      "chart-premium",
+      "calculator-gradient",
+      "target-premium",
+      "cube-color",
+      "3d-coin-premium",
+      "dollar-color",
+      "chart-gradient",
+      "calculator-premium",
+      "puzzle-color"
+    ],
+    "Date & Time": [
+      "clock-premium",
+      "calender-premium",
+      "calender-color",
+      "clock-gradient",
+      "sun-color",
+      "clock-color",
+      "calender-gradient",
+      "moon-premium",
+      "clock-premium",
+      "calender-color"
+    ],
+    "Color & Design": [
+      "color-palette-color",
+      "eyedropper-premium",
+      "paint-brush-color",
+      "glass-gradient",
+      "roll-brush-gradient",
+      "sphere-gradient",
+      "paint-kit-premium",
+      "brush-premium",
+      "color-palette-premium",
+      "eyedropper-color"
+    ],
+    "Web & Validation": [
+      "computer-color",
+      "link-color",
+      "sheild-premium",
+      "tick-premium",
+      "mobile-color",
+      "wifi-premium",
+      "at-premium",
+      "key-premium",
+      "lock-premium",
+      "zoom-gradient"
+    ],
+    "File & Data": [
+      "file-color",
+      "folder-gradient",
+      "copy-color",
+      "file-plus-premium",
+      "locker-premium",
+      "bag-color",
+      "file-text-premium",
+      "new-folder-color",
+      "computer-premium",
+      "puzzle-premium"
+    ],
+    "Creative & Content": [
+      "brush-gradient",
+      "magic-trick-color",
+      "notebook-gradient",
+      "star-premium",
+      "pencil-color",
+      "chat-text-premium",
+      "picture-gradient",
+      "paint-kit-color",
+      "rocket-gradient",
+      "bulb-premium"
+    ]
+  },
+  "atlas": {
+    "3d-coin-premium": [
+      0,
+      0,
+      0
+    ],
+    "3d-gradient": [
+      0,
+      1,
+      0
+    ],
+    "at-premium": [
+      0,
+      2,
+      0
+    ],
+    "bag-color": [
+      0,
+      3,
+      0
+    ],
+    "bag-premium": [
+      0,
+      4,
+      0
+    ],
+    "bookmark-fav-premium": [
+      0,
+      5,
+      0
+    ],
+    "bookmark-premium": [
+      0,
+      6,
+      0
+    ],
+    "boy-color": [
+      0,
+      7,
+      0
+    ],
+    "brush-color": [
+      0,
+      0,
+      1
+    ],
+    "brush-gradient": [
+      0,
+      1,
+      1
+    ],
+    "brush-premium": [
+      0,
+      2,
+      1
+    ],
+    "bulb-premium": [
+      0,
+      3,
+      1
+    ],
+    "calculator-color": [
+      0,
+      4,
+      1
+    ],
+    "calculator-gradient": [
+      0,
+      5,
+      1
+    ],
+    "calculator-premium": [
+      0,
+      6,
+      1
+    ],
+    "calender-color": [
+      0,
+      7,
+      1
+    ],
+    "calender-gradient": [
+      0,
+      0,
+      2
+    ],
+    "calender-premium": [
+      0,
+      1,
+      2
+    ],
+    "camera-color": [
+      0,
+      2,
+      2
+    ],
+    "camera-premium": [
+      0,
+      3,
+      2
+    ],
+    "card-premium": [
+      0,
+      4,
+      2
+    ],
+    "chart-color": [
+      0,
+      5,
+      2
+    ],
+    "chart-gradient": [
+      0,
+      6,
+      2
+    ],
+    "chart-premium": [
+      0,
+      7,
+      2
+    ],
+    "chat-bubble-gradient": [
+      0,
+      0,
+      3
+    ],
+    "chat-bubble-premium": [
+      0,
+      1,
+      3
+    ],
+    "chat-text-color": [
+      0,
+      2,
+      3
+    ],
+    "chat-text-gradient": [
+      0,
+      3,
+      3
+    ],
+    "chat-text-premium": [
+      0,
+      4,
+      3
+    ],
+    "clock-color": [
+      0,
+      5,
+      3
+    ],
+    "clock-gradient": [
+      0,
+      6,
+      3
+    ],
+    "clock-premium": [
+      0,
+      7,
+      3
+    ],
+    "color-palette-color": [
+      1,
+      0,
+      0
+    ],
+    "color-palette-gradient": [
+      1,
+      1,
+      0
+    ],
+    "color-palette-premium": [
+      1,
+      2,
+      0
+    ],
+    "computer-color": [
+      1,
+      3,
+      0
+    ],
+    "computer-gradient": [
+      1,
+      4,
+      0
+    ],
+    "computer-premium": [
+      1,
+      5,
+      0
+    ],
+    "copy-color": [
+      1,
+      6,
+      0
+    ],
+    "copy-gradient": [
+      1,
+      7,
+      0
+    ],
+    "copy-premium": [
+      1,
+      0,
+      1
+    ],
+    "cube-color": [
+      1,
+      1,
+      1
+    ],
+    "cube-gradient": [
+      1,
+      2,
+      1
+    ],
+    "cube-premium": [
+      1,
+      3,
+      1
+    ],
+    "dollar-color": [
+      1,
+      4,
+      1
+    ],
+    "eyedropper-color": [
+      1,
+      5,
+      1
+    ],
+    "eyedropper-gradient": [
+      1,
+      6,
+      1
+    ],
+    "eyedropper-premium": [
+      1,
+      7,
+      1
+    ],
+    "fav-folder-premium": [
+      1,
+      0,
+      2
+    ],
+    "file-color": [
+      1,
+      1,
+      2
+    ],
+    "file-fav-color": [
+      1,
+      2,
+      2
+    ],
+    "file-fav-premium": [
+      1,
+      3,
+      2
+    ],
+    "file-gradient": [
+      1,
+      4,
+      2
+    ],
+    "file-plus-color": [
+      1,
+      5,
+      2
+    ],
+    "file-plus-premium": [
+      1,
+      6,
+      2
+    ],
+    "file-premium": [
+      1,
+      7,
+      2
+    ],
+    "file-text-color": [
+      1,
+      0,
+      3
+    ],
+    "file-text-gradient": [
+      1,
+      1,
+      3
+    ],
+    "file-text-premium": [
+      1,
+      2,
+      3
+    ],
+    "folder-gradient": [
+      1,
+      3,
+      3
+    ],
+    "folder-premium": [
+      1,
+      4,
+      3
+    ],
+    "girl-color": [
+      1,
+      5,
+      3
+    ],
+    "glass-gradient": [
+      1,
+      6,
+      3
+    ],
+    "headphone-premium": [
+      1,
+      7,
+      3
+    ],
+    "key-color": [
+      2,
+      0,
+      0
+    ],
+    "key-premium": [
+      2,
+      1,
+      0
+    ],
+    "link-color": [
+      2,
+      2,
+      0
+    ],
+    "link-gradient": [
+      2,
+      3,
+      0
+    ],
+    "link-premium": [
+      2,
+      4,
+      0
+    ],
+    "lock-color": [
+      2,
+      5,
+      0
+    ],
+    "lock-premium": [
+      2,
+      6,
+      0
+    ],
+    "locker-gradient": [
+      2,
+      7,
+      0
+    ],
+    "locker-premium": [
+      2,
+      0,
+      1
+    ],
+    "magic-trick-color": [
+      2,
+      1,
+      1
+    ],
+    "medal-premium": [
+      2,
+      2,
+      1
+    ],
+    "mobile-color": [
+      2,
+      3,
+      1
+    ],
+    "mobile-gradient": [
+      2,
+      4,
+      1
+    ],
+    "mobile-premium": [
+      2,
+      5,
+      1
+    ],
+    "moon-premium": [
+      2,
+      6,
+      1
+    ],
+    "music-color": [
+      2,
+      7,
+      1
+    ],
+    "new-folder-color": [
+      2,
+      0,
+      2
+    ],
+    "new-folder-premium": [
+      2,
+      1,
+      2
+    ],
+    "notebook-color": [
+      2,
+      2,
+      2
+    ],
+    "notebook-gradient": [
+      2,
+      3,
+      2
+    ],
+    "notebook-premium": [
+      2,
+      4,
+      2
+    ],
+    "notify-heart-color": [
+      2,
+      5,
+      2
+    ],
+    "paint-brush-color": [
+      2,
+      6,
+      2
+    ],
+    "paint-kit-color": [
+      2,
+      7,
+      2
+    ],
+    "paint-kit-premium": [
+      2,
+      0,
+      3
+    ],
+    "pencil-color": [
+      2,
+      1,
+      3
+    ],
+    "pencil-premium": [
+      2,
+      2,
+      3
+    ],
+    "picture-color": [
+      2,
+      3,
+      3
+    ],
+    "picture-gradient": [
+      2,
+      4,
+      3
+    ],
+    "picture-premium": [
+      2,
+      5,
+      3
+    ],
+    "play-gradient": [
+      2,
+      6,
+      3
+    ],
+    "puzzle-color": [
+      2,
+      7,
+      3
+    ],
+    "puzzle-gradient": [
+      3,
+      0,
+      0
+    ],
+    "puzzle-premium": [
+      3,
+      1,
+      0
+    ],
+    "rocket-gradient": [
+      3,
+      2,
+      0
+    ],
+    "roll-brush-gradient": [
+      3,
+      3,
+      0
+    ],
+    "scissor-color": [
+      3,
+      4,
+      0
+    ],
+    "scissor-premium": [
+      3,
+      5,
+      0
+    ],
+    "sheild-color": [
+      3,
+      6,
+      0
+    ],
+    "sheild-premium": [
+      3,
+      7,
+      0
+    ],
+    "sphere-gradient": [
+      3,
+      0,
+      1
+    ],
+    "star-color": [
+      3,
+      1,
+      1
+    ],
+    "star-premium": [
+      3,
+      2,
+      1
+    ],
+    "sun-color": [
+      3,
+      3,
+      1
+    ],
+    "target-gradient": [
+      3,
+      4,
+      1
+    ],
+    "target-premium": [
+      3,
+      5,
+      1
+    ],
+    "text-color": [
+      3,
+      6,
+      1
+    ],
+    "text-premium": [
+      3,
+      7,
+      1
+    ],
+    "tick-premium": [
+      3,
+      0,
+      2
+    ],
+    "tool-color": [
+      3,
+      1,
+      2
+    ],
+    "tool-premium": [
+      3,
+      2,
+      2
+    ],
+    "trophy-premium": [
+      3,
+      3,
+      2
+    ],
+    "video-camera-premium": [
+      3,
+      4,
+      2
+    ],
+    "wifi-gradient": [
+      3,
+      5,
+      2
+    ],
+    "wifi-premium": [
+      3,
+      6,
+      2
+    ],
+    "zoom-color": [
+      3,
+      7,
+      2
+    ],
+    "zoom-gradient": [
+      3,
+      0,
+      3
+    ],
+    "zoom-premium": [
+      3,
+      1,
+      3
+    ]
+  },
+  "columns": 8,
+  "rows": 4
+}
