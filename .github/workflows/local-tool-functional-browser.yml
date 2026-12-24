@@ -1,0 +1,52 @@
+name: Local tool functional browser QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/stage1-*'
+      - 'public/toolbox-100.js'
+      - 'public/speed-test.js'
+      - 'public/advanced.js'
+      - 'public/vendor/**'
+      - 'public/v680.js'
+      - 'public/wa-quote-generator.js'
+      - 'public/index.html'
+      - 'public/sw.js'
+      - 'tests/*functional-browser.mjs'
+      - 'tests/network-speed-cancel-browser.mjs'
+      - 'tests/pdf-qr-password-browser.mjs'
+      - '.github/workflows/local-tool-functional-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Chromium test harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa_dir="$RUNNER_TEMP/aryanzz-local-tools-browser"
+          npm install --prefix "$qa_dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          chromium_path="$(node --input-type=module -e "import chromium from '$qa_dir/node_modules/@sparticuz/chromium/build/index.js'; process.stdout.write(await chromium.executablePath())")"
+          echo "PLAYWRIGHT_MODULE=$qa_dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$chromium_path" >> "$GITHUB_ENV"
+          echo "CHROMIUM_EXECUTABLE=$chromium_path" >> "$GITHUB_ENV"
+          "$chromium_path" --version
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Verify actual local media and utility fixture outputs
+        run: |
+          node tests/stage1-media-functional-browser.mjs
+          node tests/local-utility-functional-browser.mjs
+          node tests/network-speed-cancel-browser.mjs
+          node tests/pdf-qr-password-browser.mjs
+          node tests/gradient-hash-quote-functional-browser.mjs
