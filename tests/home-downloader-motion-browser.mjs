@@ -17,9 +17,12 @@ try{
     if(u.origin!==origin)return route.abort();
     if(u.pathname.startsWith("/api/")){
      api.push([u.pathname,req.method()]);
-     const json=u.pathname==="/api/platform/info"
-      ?{ok:true,platform:"tiktok",title:"Authorized format fixture",formats:[{height:720,mode:"video",ext:"mp4",downloadUrl:origin+"/api/social-file?fixture=1"}]}
+     if(u.pathname==="/api/social-file"&&u.searchParams.get("probe")==="1")return route.fulfill({json:{ok:true,valid:true,mimeType:"video/mp4",extension:"mp4",signature:"valid",bytes:4096,rangeSupported:true,contentRange:"bytes 0-63/4096"}});
+     let json=u.pathname==="/api/platform/info"||u.pathname==="/api/info"
+      ?{ok:true,platform:"tiktok",title:"Authorized format fixture",formats:[{height:720,width:1280,mode:"video",ext:"mp4",mimeType:"video/mp4",downloadUrl:origin+"/api/social-file?fixture=1",filesize:4096}],type:"video",duration:2,providerReady:true}
       :{ok:true,results:[]};
+     if(u.pathname==="/api/auth/config")json={ok:true,ready:true,registrationReady:true};
+     if(u.pathname==="/api/auth/me"||u.pathname==="/api/auth/guest/bootstrap")json={ok:true,user:{id:"ARY-TEST123456",role:"guest",guest:true,fullName:"Fixture"}};
      return route.fulfill({json});
     }
     const path=u.pathname==="/"||u.pathname.startsWith("/tools")?"index.html":u.pathname.slice(1);
@@ -46,11 +49,11 @@ try{
     });
    });
    await page.goto(origin+"/");
-   await page.evaluate(()=>window.aryanzzAuthReady);
+   await page.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady});
    const close=page.locator("#aryAuthClose");if(await close.isVisible())await close.tap();
    const title=page.locator("#downloadTitleMode"),link=page.locator("#downloadLinkMode"),playlist=page.locator("#downloadPlaylistMode");
    const hero=page.locator("#aryHeroReplay"),url=page.locator("#url");
-   const testRail=tab=>tab.evaluate(el=>{const s=getComputedStyle(el,"::after");return {name:s.animationName,color:s.backgroundImage,events:s.pointerEvents};});
+   const testRail=tab=>tab.evaluate(el=>{const s=getComputedStyle(el,"::after");return {name:s.animationName,display:s.display,content:s.content};});
    const findRun=async(name,id,pseudo="")=>{
     const spec={name,id,pseudo};
     await page.waitForFunction(({name,id,pseudo})=>window.aryaFrames.some(r=>r.name===name&&(!id||r.id===id)&&r.pseudo===(pseudo||null)&&r.done),spec);
@@ -66,20 +69,19 @@ try{
    assert.equal(await title.getAttribute("aria-selected"),"true");
    await page.locator("#titleModePanel").waitFor({state:"visible"});
    const rail=await testRail(title);
-   assert.match(rail.color,/gradient/);
-   assert.equal(rail.events,"none");
+   assert.equal(rail.display,"none","blue tab underline removed");
+   assert.equal(rail.content,"none");
    if(reducedMotion==="reduce"){
     assert.equal(rail.name,"none");
     assert.equal(await hero.isDisabled(),true);
     assert.equal(await page.locator("#titleModePanel").evaluate(el=>getComputedStyle(el).animationName),"none");
     assert.deepEqual(await page.evaluate(()=>window.aryaFrames),[]);
    }else{
-    assertFrames(await findRun("aryaDownloadTabRail","downloadTitleMode","::after"),"transform","0.22s");
     assertFrames(await findRun("aryaDownloadModeEnter","titleModePanel"),"opacity","0.18s");
     await playlist.tap();
     assert.equal(await playlist.getAttribute("aria-selected"),"true");
     await page.locator("#playlistModePanel").waitFor({state:"visible"});
-    assertFrames(await findRun("aryaDownloadTabRail","downloadPlaylistMode","::after"),"transform","0.22s");
+    assert.equal((await testRail(playlist)).display,"none");
     await page.evaluate(()=>{window.aryaFrames=window.aryaFrames.filter(r=>r.name!=="aryaHomeMarkSettle");});
     await hero.tap();
     assertFrames(await findRun("aryaHomeMarkSettle","aryHeroReplay"),"transform","0.52s");
@@ -102,15 +104,16 @@ try{
     assert.ok(await shortcuts.locator(".shortcut").first().isEnabled());
     const home=page.locator('[data-nav="home"]').first(),tools=page.locator('[data-nav="allTools"]').first();
     await tools.tap();
-    const toggle=page.locator("#aryaEffectsToggle");
-    await page.locator("#aryCatalogEffects summary").tap();await toggle.tap();
-    assert.match(await toggle.textContent(),/Mode ringan aktif/);
+    assert.equal(await page.locator("#aryCatalogEffects,#aryaEffectsToggle").count(),0);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.waitForFunction(()=>document.documentElement.dataset.aryaEffects==="reduced");
     await home.tap();
     assert.equal(await hero.isDisabled(),true);
     await title.tap();
-    assert.equal((await testRail(title)).name,"none");
+    assert.equal((await testRail(title)).display,"none");
     assert.equal(await page.locator("#titleModePanel").evaluate(el=>getComputedStyle(el).animationName),"none");
-    await tools.tap();await toggle.tap();await home.tap();
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.waitForFunction(()=>document.documentElement.dataset.aryaEffects==="full");
     assert.equal(await hero.isEnabled(),true);
    }
    await link.tap();
@@ -118,6 +121,7 @@ try{
    assert.equal(await link.getAttribute("aria-selected"),"true");
    assert.ok(await url.isEditable(),"returning to Link keeps the original input usable");
    // This product deliberately clears older link work when entering Title.
+   await page.evaluate(()=>window.aryanzzAutoSelectPlatform("tiktok"));
    await url.fill(clip);
    await page.locator("#analyze").tap();
    const result=page.locator("#downloadResult");

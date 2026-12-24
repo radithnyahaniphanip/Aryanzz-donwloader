@@ -14,15 +14,15 @@ assert.ok(html.includes('value="3d"')&&html.includes('value="mythos"')&&html.inc
 assert.ok(shiro.includes('"3d":')&&shiro.includes('"mythos":')&&shiro.includes('"legends":'));
 assert.ok(visual.includes('data-arya-effects="reduced"')&&visual.includes('backdrop-filter:none!important'));
 assert.ok(effects.includes('localStorage.setItem(KEY,reduced?"reduced":"full")'));
-assert.ok(effects.includes('caches.keys()')&&effects.includes('caches.delete(name)')&&effects.includes('BUILD_PREFIX+build'));
+assert.ok(!effects.includes("caches.delete(")&&!effects.includes("installControls("),"removed effects panel must not mount or clear caches");
 assert.ok(!effects.includes('localStorage.clear(')&&!effects.includes('indexedDB.deleteDatabase'));
-assert.ok(effects.includes('Cache aktif dipertahankan')&&effects.includes('Credits, riwayat, antrean unduhan, dan Pustaka'));
+assert.ok(effects.includes('document.getElementById("aryCatalogEffects")?.remove()'));
 assert.ok(html.includes('<b>Photo Studio</b>')&&html.includes('id="imageTools"')&&!html.includes('id="imageTools" data-membership-min="max"'));
 assert.ok(photoStudio.includes('window.ARYANZZPhotoStudio = Object.freeze({ openRemoteImage })'));
 assert.ok(photoStudio.includes('url.origin !== location.origin')&&photoStudio.includes('"/api/social-image-file"'));
 assert.ok(downloader.includes('✎ Edit di Photo Studio')&&downloader.includes('window.ARYANZZPhotoStudio.openRemoteImage(downloadUrl.href)'));
 for(const mode of ["video-live","video-photo","video-live-photo","video-slide","photo-mode","photo-slide","photo","photo-live","live-replay"])assert.ok(mediaKinds.includes('id:"'+mode+'"'),"Missing media type "+mode);
-console.log("PASS: Mythos/Legends visual layer, reduced-effects toggle, safe PWA cache cleanup, Shiro 3D styles, and Photo Studio handoff.");
+console.log("PASS: Mythos/Legends visual layer, device-driven reduced motion, no obsolete effects controls, Shiro 3D styles, and Photo Studio handoff.");
 
 
 function checkMotionSettings({systemReduced=false, initial={}}={}){
@@ -45,7 +45,10 @@ function checkMotionSettings({systemReduced=false, initial={}}={}){
 const moving=checkMotionSettings({initial:{"aryanzz.motion.enabled.v3":"0"}});
 assert.equal(moving.root.dataset.aryaEffects,"reduced");
 assert.equal(moving.body.dataset.motion,"off");
-moving.nodes.aryaEffectsToggle.handlers.click();
+assert.equal(moving.nodes.aryaEffectsToggle,undefined);
+assert.equal(moving.nodes.aryCatalogEffects,undefined);
+moving.switchNode.checked=true;
+moving.events.change({target:moving.switchNode});
 assert.equal(moving.root.dataset.aryaEffects,"full");
 assert.equal(moving.body.dataset.motion,"on");
 assert.equal(moving.dispatched.at(-1),"aryanzz:visual-effects-changed");

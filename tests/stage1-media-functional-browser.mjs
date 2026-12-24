@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath,pathToFileURL } from "node:url";
 
-const publicPath=fileURLToPath(new URL("../public/",import.meta.url));
+const standalone=process.env.ARYANZZ_STAGE_STANDALONE==="1";
+const publicPath=fileURLToPath(new URL(standalone?"../dist-aryanzz-tools/":"../public/",import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
 const dir=await mkdtemp(path.join(tmpdir(),"aryanzz-media-tool-test-"));
 const video=path.join(dir,"two-colors.mp4"),image=path.join(dir,"red.png"),audio=path.join(dir,"silent.wav");
@@ -18,8 +19,8 @@ const mime={".js":"text/javascript",".css":"text/css",".html":"text/html",".json
 const server=createServer(async(req,res)=>{
   try{
     const pathname=new URL(req.url,"http://127.0.0.1").pathname;
-    if(pathname.startsWith("/api/")){res.writeHead(200,{"content-type":"application/json"});res.end(JSON.stringify({ok:true,results:[],items:[],data:[]}));return}
-    const name=pathname==="/tools/aryanzz-creator-studio"?"creator-studio.html":pathname==="/"||pathname.startsWith("/tools")?"index.html":pathname.slice(1);
+    if(!standalone&&pathname.startsWith("/api/")){res.writeHead(200,{"content-type":"application/json"});res.end(JSON.stringify({ok:true,results:[],items:[],data:[]}));return}
+    const name=standalone?(pathname.startsWith("/tools/")?pathname.slice(1)+".html":pathname==="/"?"index.html":pathname.slice(1)):pathname==="/tools/aryanzz-creator-studio"?"creator-studio.html":pathname==="/"||pathname.startsWith("/tools")?"index.html":pathname.slice(1);
     const file=path.resolve(publicPath,name);
     if(!file.startsWith(publicPath))throw new Error("invalid path");
     const body=await readFile(file);res.writeHead(200,{"content-type":mime[path.extname(file)]||"application/octet-stream"});res.end(body);

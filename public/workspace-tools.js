@@ -424,7 +424,7 @@ if(labGrid){
   const arrow=document.createElement("span");arrow.textContent="›";arrow.setAttribute("aria-hidden","true");button.append(icon,copy,arrow);fragment.append(button);
  }
  labGrid.append(fragment);
- labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;location.assign("/tools/lab-"+id);});
+ labGrid.addEventListener("click",event=>{const button=event.target.closest("[data-lab-id]");if(!button)return;const id=button.dataset.labId;if(!labCatalog.some(t=>t.id===id))return;location.assign("https://aryanzz-tools.aryanz.workers.dev/tools/lab-"+id);});
 }
 filters.addEventListener("click",event=>{
  const button=event.target.closest("[data-tool-filter]");
@@ -485,7 +485,7 @@ function syncBackbar(){
  const slug=String(document.body.dataset.aryToolSlug||"");
  const direct=slug&&/^[a-z0-9-]+$/.test(slug)&&document.body.dataset.view==="tool";
  standalone.hidden=!direct;
- if(direct)standalone.href="/tools/"+slug;
+ if(direct)standalone.href=(slug.startsWith("lab-")||active?.id==="v1LightTools"?"https://aryanzz-tools.aryanz.workers.dev":"")+"/tools/"+slug;
  else standalone.removeAttribute("href");
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
  // The observer covers this backbar too. Replacing identical text nodes
