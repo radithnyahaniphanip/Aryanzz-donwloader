@@ -1,0 +1,24 @@
+function shiroResearchContext397(js){
+ const a='function shiroContextPairBudget(',i=js.indexOf(a),end=js.indexOf('\n}',i);
+ if(i<0||end<0||js.indexOf(a,i+a.length)>=0)throw Error('397 context anchor');
+ return js.slice(0,i)+"function shiroContextPairBudget(turns,limit,windowBytes,totalBytes,tail=[]){\n const enc=new TextEncoder(),size=s=>enc.encode(s).byteLength;\n let left=Math.max(0,totalBytes-tail.reduce((n,v)=>n+size(String(v??'')),0));const out=[];\n function clip(text,cap){\n  if(size(text)<=cap)return text;if(cap<8)return '';\n  let low=0,high=Math.min(text.length,cap-3);while(low<high){const mid=Math.ceil((low+high)/2);if(size(text.slice(0,mid))<=cap-3)low=mid;else high=mid-1}\n  return text.slice(0,low).replace(/[\\uD800-\\uDBFF]$/,'').trimEnd()+'…';\n }\n const pairs=shiroConversationPairs(turns).map((pair,i)=>({i,pair}));\n const stop=new Set(['tolong','coba','bantu','aku','saya','kamu','yang','dan','atau','dengan','untuk','dari','ini','itu','tadi','sebelumnya','juga','lagi','dong','woy','bagaimana','apakah','kenapa','jelaskan','apa','sudah','bisa','buat','tambah','lanjut','lanjutkan','the','and','for','with','this','that','from','please']);\n const terms=[...new Set((String(tail[0]||'').normalize('NFKC').toLowerCase().match(/[\\p{L}\\p{N}_-]{3,}/gu)||[]).filter(w=>!stop.has(w)))].slice(0,20);\n const recent=Math.min(4,Math.max(0,limit),pairs.length);\n const take=(x,allowClip=false)=>{\n  if(left<16||out.length>=limit)return false;\n  let p=x.pair.map(v=>({role:v.role,content:clip(v.content,windowBytes)})),need=p.reduce((n,v)=>n+size(v.content),0);\n  if(need>left){if(!allowClip)return false;\n   const uc=Math.min(windowBytes,Math.max(8,Math.floor(left/2))),ac=Math.min(windowBytes,left-uc);\n   p=x.pair.map((v,j)=>({role:v.role,content:clip(v.content,j?ac:uc)}));need=p.reduce((n,v)=>n+size(v.content),0);\n  }\n  if(p.some(v=>!v.content.trim())||need>left)return false;out.push({i:x.i,p});left-=need;return true;\n };\n for(const x of pairs.slice(-recent).reverse())take(x,true);\n const older=pairs.slice(0,pairs.length-recent).map(x=>{const u=x.pair[0].content.toLowerCase(),a=x.pair[1].content.toLowerCase();return {...x,score:terms.reduce((n,w)=>n+(u.includes(w)?3:a.includes(w)?1:0),0)};});\n older.sort((a,b)=>b.score-a.score||b.i-a.i);\n for(const x of older)take(x,false);\n return out.sort((a,b)=>a.i-b.i).flatMap(x=>x.p);\n}"+js.slice(end+2);
+}
+function patchActiveV353(s){
+ const exact=(a,b)=>{if(s.split(a).length!==2)throw Error('397 worker anchor '+a.slice(0,150));s=s.replace(a,()=>b);};
+ exact('if(file&&path==="/"){file=','if(file&&path==="/shiro.js"){file=[shiroResearchContext397(file[0]),file[1]];}\n if(file&&path==="/"){file=');
+ exact('release:"shiro-396",naturalTaskRouting:true','release:"shiro-397",naturalTaskRouting:true,relevantRecentContext:true,researchEvidenceOnly:true');
+ exact('/shiro.js?v=local-memory-396','/shiro.js?v=research-context-397');
+ exact("return {source:\"page\",query:links[0],links,question:question.replace(/\\s+/g,\" \").trim().slice(0,300)};","return {source:\"page\",query:links[0],links,question:question.replace(/\\s+/g,\" \").trim().slice(0,300),extractOnly:/\\b(?:tanpa(?: model)? ai|tanpa llm|hanya(?: tampilkan)? kutipan|cukup(?: tampilkan)? bukti|extract only|without ai|no llm)\\b/i.test(s)};");
+ const k="async function shiroDirectRead(",i=s.indexOf(k),end=s.indexOf("\nasync function serveResearch(",i);let b=s.slice(i,end);
+ const once=(a,c)=>{if(b.split(a).length!==2)throw Error('397 direct read anchor '+a);b=b.replace(a,()=>c);};
+ once('if(!Array.isArray(raw)||raw.length<1','const extractOnly=input.extractOnly===true||/\\b(?:tanpa(?: model)? ai|tanpa llm|hanya(?: tampilkan)? kutipan|cukup(?: tampilkan)? bukti|extract only|without ai|no llm)\\b/i.test(q);if(input.extractOnly!==undefined&&typeof input.extractOnly!=="boolean")return json({ok:false,summary:"Pilihan bukti tidak valid."},400);\n if(!Array.isArray(raw)||raw.length<1');
+ once('if(chatReady(env)){try{','if(extractOnly){answer=evidence.map(x=>"Cuplikan bukti ["+x.number+"]:\\n"+x.excerpt.trim().split(/\\s+/).slice(0,20).join(" ")).join("\\n\\n")+"\\n\\nMode bukti langsung: tanpa jawaban generatif. Buka sumber untuk konteks penuh.";}\n if(!extractOnly&&chatReady(env)){try{');
+ once('pageReadFailed:unavailable.length','pageReadFailed:unavailable.length,extractOnly');
+ s=s.slice(0,i)+b+s.slice(end);
+ const loop='Math.min(width,30)';if(s.split(loop).length!==3)throw Error('397 CSV scope');s=s.split(loop).join('width');
+ exact("(?:selisih|jarak|beda)\\s+(?:tanggal|hari)","(?:(?:selisih|jarak|beda)\\s+(?:tanggal|hari)|hari)");
+ exact("(?:selisih|jarak|beda)\\\\s+(?:tanggal|hari)","(?:(?:selisih|jarak|beda)\\\\s+(?:tanggal|hari)|hari)");
+ return s+'\n'+shiroResearchContext397.toString()+'\n';
+}
+
+export {patchActiveV353,shiroResearchContext397};
