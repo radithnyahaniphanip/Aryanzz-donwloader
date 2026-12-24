@@ -858,7 +858,7 @@ jobs:
         run: |
           origin=https://aryanzz-tools.aryanz.workers.dev
           for attempt in $(seq 1 30); do
-            if curl -fsSL --max-time 10 "$origin/tools/video-frame-extractor" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Video Frame Extractor' /tmp/aryanzz-standalone-check.html && curl -fsSL --max-time 10 "$origin/tools/lab-unix-timestamp" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Unix Timestamp Converter' /tmp/aryanzz-standalone-check.html; then exit 0; fi
+            if curl -fsSL --max-time 10 "$origin/tools/video-frame-extractor" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Video Frame Extractor' /tmp/aryanzz-standalone-check.html && curl -fsSL --max-time 10 "$origin/tools/lab-unix-timestamp" -o /tmp/aryanzz-standalone-check.html && grep -qF 'Unix Timestamp Converter' /tmp/aryanzz-standalone-check.html && curl -fsSL --max-time 10 -H 'Cache-Control: no-cache' "$origin/tool-scene-motion.js" -o /tmp/aryanzz-scene-check.js && grep -qF 'Only an activated tool animates' /tmp/aryanzz-scene-check.js; then exit 0; fi
             sleep 5
           done
           echo '::error::Standalone tools are not live; retain the prior public catalog.'

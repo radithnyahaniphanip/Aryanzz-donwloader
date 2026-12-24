@@ -1,14 +1,14 @@
 /* Original animated workflow covers. No blue grids or line ornaments. */
-.ary-tool-cover[data-semantic-detail]{--scene-base:#665345;--scene-deep:#282326}
-:is(html body #toolsArea #allTools.panel #toolGrid .tool .ico,html body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card .ary-tool-cover,.ary-tool-cover)[data-semantic-detail]{background:radial-gradient(ellipse at 24% 24%,var(--scene-base),transparent 75%),linear-gradient(142deg,var(--scene-deep),#1b191d)!important;box-shadow:inset 0 1px 0 #fff2dc14!important;border:0!important;isolation:isolate;overflow:hidden}
+.ary-tool-cover[data-semantic-detail]{--scene-base:var(--cover-a,#2d405d);--scene-deep:var(--cover-b,#111e31)}
+:is(html body #toolsArea #allTools.panel #toolGrid .tool .ico,html body #toolsArea #allTools.panel #aryLabCatalogGrid .ary-lab-catalog-card .ary-tool-cover,.ary-tool-cover)[data-semantic-detail]{background:radial-gradient(ellipse at 24% 24%,var(--scene-base),transparent 75%),linear-gradient(142deg,var(--scene-deep),#101c2c)!important;box-shadow:inset 0 1px 0 #fff2dc14!important;border:0!important;isolation:isolate;overflow:hidden}
 .ary-tool-cover[data-semantic-detail]::before{background:radial-gradient(ellipse at 10% 20%,#fff1da26,transparent 64%)!important;opacity:1!important;mask-image:none!important}
 .ary-tool-cover[data-semantic-detail]::after{background:radial-gradient(ellipse,#161311ad,transparent 72%)!important}
-.ary-tool-cover[data-scene-kind="swatch"],.ary-tool-cover[data-scene-kind="image"],.ary-tool-cover[data-scene-kind="camera"]{--scene-base:#687e68;--scene-deep:#293934}
-.ary-tool-cover[data-scene-kind="video"],.ary-tool-cover[data-scene-kind="cut"],.ary-tool-cover[data-scene-kind="motion"]{--scene-base:#81685d;--scene-deep:#3d3030}
+.ary-tool-cover[data-scene-kind="swatch"],.ary-tool-cover[data-scene-kind="image"],.ary-tool-cover[data-scene-kind="camera"]{--scene-base:#365c67;--scene-deep:#162b42}
+.ary-tool-cover[data-scene-kind="video"],.ary-tool-cover[data-scene-kind="cut"],.ary-tool-cover[data-scene-kind="motion"]{--scene-base:#444982;--scene-deep:#23223d}
 .ary-tool-cover[data-scene-kind="medal"],.ary-tool-cover[data-scene-kind="spark"]{--scene-base:#99764d;--scene-deep:#392d27}
-.ary-tool-cover[data-scene-kind="code"],.ary-tool-cover[data-scene-kind="scan"],.ary-tool-cover[data-scene-kind="link"],.ary-tool-cover[data-scene-kind="lock"]{--scene-base:#596d64;--scene-deep:#29342f}
-.ary-tool-cover[data-scene-kind="clock"],.ary-tool-cover[data-scene-kind="meter"]{--scene-base:#8a6f53;--scene-deep:#3c322c}
-.ary-tool-cover[data-scene-kind="chat"],.ary-tool-cover[data-scene-kind="avatar"]{--scene-base:#8a686f;--scene-deep:#42333a}
+.ary-tool-cover[data-scene-kind="code"],.ary-tool-cover[data-scene-kind="scan"],.ary-tool-cover[data-scene-kind="link"],.ary-tool-cover[data-scene-kind="lock"]{--scene-base:#304f66;--scene-deep:#18283d}
+.ary-tool-cover[data-scene-kind="clock"],.ary-tool-cover[data-scene-kind="meter"]{--scene-base:#526048;--scene-deep:#243944}
+.ary-tool-cover[data-scene-kind="chat"],.ary-tool-cover[data-scene-kind="avatar"]{--scene-base:#765476;--scene-deep:#2f294b}
 .ary-tool-cover[data-semantic-detail]>svg:not(.ary-scene-micro){display:none!important}
 /* Override historic high-specificity cover/badge selectors without changing the
    underlying stock atlas. The detailed illustration is visible at phone size. */
@@ -46,3 +46,8 @@ html body #toolsArea .ary-tool-cover[data-model-key][data-semantic-detail] .ary-
 @media(prefers-reduced-motion:reduce){.ary-tool-cover[data-semantic-detail] *{animation:none!important;transition:none!important}}
 
 html[data-arya-effects="reduced"] .ary-tool-cover[data-semantic-detail] *{animation:none!important;transition:none!important}
+/* Catalogue covers never enter on scroll, search, hover or initial render.
+   Explicit activation changes only the clicked/selected cover's scene class. */
+html body #toolsArea#toolsArea #allTools.active :is(.v674-tools-orb,#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card,#toolFilters button),html body #toolsArea#toolsArea #toolbox100 :is(.t100-card,.t100-card.active){animation:none!important;transition:none!important;transform:none!important}
+html body #toolsArea#toolsArea #allTools :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card):is(:hover,:active),.tile:hover{transform:none!important;transition:none!important}
+.ary-tool-cover:not([data-scene-play]) :is(.ary-scene-micro,.ary-scene-micro *, .ary-tool-model){animation:none!important;transition:none!important}

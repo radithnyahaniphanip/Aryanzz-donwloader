@@ -84,6 +84,7 @@ jobs:
           CHROMIUM_BIN="$CHROMIUM_PATH" node tests/title-input-selection-browser.mjs
           node tests/personal-navigation-library-functional-browser.mjs
           node tests/catalog-library-layout-functional-browser.mjs
+          node tests/tool-scene-activation-functional-browser.mjs
           node tests/quiet-download-progress-functional-browser.mjs
       - name: Verify complete mobile PWA upgrade and protected activity
         run: |
