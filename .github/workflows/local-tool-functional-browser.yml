@@ -13,6 +13,9 @@ on:
       - 'public/local-utility-tools.js'
       - 'public/download-queue.js'
       - 'public/downloader.js'
+      - 'public/downloader.css'
+      - 'public/playlist-workspace.js'
+      - 'public/v674.js'
       - 'public/studio-avatar-language.js'
       - 'public/text-protection.js'
       - 'public/text-protection.css'
@@ -78,6 +81,7 @@ jobs:
           CHROMIUM_BIN="$CHROMIUM_PATH" node tests/title-input-selection-browser.mjs
           node tests/personal-navigation-library-functional-browser.mjs
           node tests/catalog-library-layout-functional-browser.mjs
+          node tests/quiet-download-progress-functional-browser.mjs
       - name: Verify complete mobile PWA upgrade and protected activity
         run: |
           node tests/full-shell-pwa-upgrade-browser.mjs

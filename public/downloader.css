@@ -411,3 +411,20 @@ body[data-motion="off"] .youtube-result .progress-fill{animation:none!important;
 }
 [data-download-result-mode="video"] [data-download-handoff="native"] {word-break:normal;overflow-wrap:normal}
 #downloadResult [data-download-result-mode="video"] .download-progress-meta:empty {display:none}
+
+/* Quiet live status: empty explanatory rows never consume space. Indeterminate
+   tasks show activity only; measured progress remains in the real transfer bar. */
+#downloadResult .ary-link-loading-detail:empty,
+#downloadResult .ary-download-progress-label:empty,
+#downloadResult .download-progress-meta:empty,
+#downloadResult .progress-track.is-idle,
+#titleSearchHelp.ary-search-pending-help,
+#linkMediaKinds[data-state="loading"],
+#playlistModePanel[data-pending="true"] > p.muted {display:none!important}
+#downloadResult .ary-link-loading-title,.ary-quiet-loading{display:flex!important;align-items:center;gap:10px;min-height:36px;font-weight:650;line-height:1.4}
+#downloadResult .ary-link-loading-title::before,.ary-quiet-loading::before{content:"";flex:0 0 15px;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:aryQuietSpin .8s linear infinite;opacity:.8}
+@keyframes aryQuietSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#downloadResult .ary-link-loading-title::before,.ary-quiet-loading::before{animation:none}}
+#downloadResult .ary-link-loading-detail{margin:4px 0 0}
+#downloadResult .ary-download-progress-label{margin:6px 0}
+#downloadResult .download-progress-meta:not(:empty){padding:6px 8px;line-height:1.4}

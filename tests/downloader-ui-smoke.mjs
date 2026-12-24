@@ -25,7 +25,7 @@ assert.ok(!downloader.includes("outputNameZoom") && !downloader.includes("ary-ou
 assert.ok(!downloader.includes("Mode otomatis membaca informasi jaringan HP"), "network helper text is removed");
 assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."), "extra disclaimer below filename is removed");
 assert.ok(downloader.includes('speedSelect.id="aryDownloadSpeed"'), "download speed selector remains functional");
-assert.ok(downloader.includes("const shouldEscalateFast=!stopExtraction&&fast") && downloader.includes("source_unavailable_or_restricted") && downloader.includes("CREATOR_DOWNLOAD_DISABLED") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("otomatis mencoba pemeriksaan lengkap"), "Quick Mode automatically escalates to the full provider cascade for eligible links without a playable stream, not restricted links");
+assert.ok(downloader.includes("const shouldEscalateFast=!stopExtraction&&fast") && downloader.includes("source_unavailable_or_restricted") && downloader.includes("CREATOR_DOWNLOAD_DISABLED") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("Memeriksa kembali"), "Quick Mode automatically escalates to the full provider cascade for eligible links without a playable stream, not restricted links");
 const audioResultCss = read("../public/audio-result-clean.css");
 assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
@@ -117,7 +117,7 @@ assert.equal(kindApi.classify({info:{formats:[{mode:"audio",downloadUrl:"https:/
 assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id,"unknown",
  "A carousel claim without images must not be promoted to verified Photo Slide");
 const downloaderSource=read("../public/downloader.js");
-assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
+assert.ok(downloaderSource.includes('engineStatus.hidden=!text;engineStatus.style.display=text?"block":"none";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
 assert.ok(downloaderSource.includes('const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3";')
   && !downloaderSource.includes('outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3"'),
   "YouTube browser fallback must honor selected bitrate even when the source is already MP3");

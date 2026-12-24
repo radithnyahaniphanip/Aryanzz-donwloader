@@ -21,7 +21,7 @@ assert.match(exactSocial,/canStageExactMp4\(probedSize,exactHeight\)&&probedSize
 assert.match(exactSocial,/requireSignature:true,verifyExpectedSize:true,exactHeight/);
 assert.match(exactSocial,/return nativeHandoff\("Tanda awal MP4 terverifikasi\. Chrome mengunduh stream langsung/,
  "Native fallback promises a verified prefix, not a fully staged file");
-assert.match(downloader,/ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan/,
+assert.match(downloader,/Penyimpanan belum dipastikan/,
  "A browser handoff must not claim that Chrome stored the file");
 const providerDownloadStart=downloader.indexOf("    async function downloadFile(");
 const providerDownloadEnd=downloader.indexOf("\n  function addAudioDiscovery(",providerDownloadStart);
@@ -139,7 +139,7 @@ for(const [scenario,body] of Object.entries({good,low:fixture(1280,720),inexact:
   assert.equal(stage.dataset.downloadHandoff,"native");
   assert.equal(track.hidden,true);
   assert.match(stage.textContent,/Diserahkan ke Chrome/);
-  assert.match(meta.textContent,/tidak dapat melihat progres atau memastikan file tersimpan/);
+  assert.match(meta.textContent,/Penyimpanan belum dipastikan/);
  }else{
   await assert.rejects(execute());
   assert.ok(observed.every(x=>x[0]==="bytes"),scenario+" must not trigger Chrome at all");
