@@ -47,10 +47,36 @@ const btn=$("speedBtn"),cancel=$("speedCancel"),msg=$("speedMsg"),down=$("downVa
 if(!btn||btn.dataset.speedBound)return;btn.dataset.speedBound="1";
 function progress(n,label){if(bar)bar.style.width=n+"%";if(pct)pct.textContent=n+"%";if(step)step.textContent=label;}
 function status(t,bad=false){if(msg){msg.textContent=t;msg.dataset.state=bad?"error":"ok";}}
-async function timedFetch(url,options={},ms=15000){const c=new AbortController();const timer=setTimeout(()=>c.abort(),ms);if(controller?.signal.aborted)throw new DOMException("Dibatalkan","AbortError");const abort=()=>c.abort();controller?.signal.addEventListener("abort",abort,{once:true});try{return await fetch(url,{...options,signal:c.signal,cache:"no-store"});}finally{clearTimeout(timer);controller?.signal.removeEventListener("abort",abort);}}
-async function latency(){const samples=[];for(let i=0;i<5;i++){const t=performance.now();const r=await timedFetch("/api/speedtest/ping?x="+Math.random(),{},10000);if(!r.ok&&r.status!==204)throw new Error("Server ping tidak merespons (HTTP "+r.status+").");samples.push(performance.now()-t);}const avg=samples.reduce((a,b)=>a+b,0)/samples.length;const diffs=samples.slice(1).map((v,i)=>Math.abs(v-samples[i]));return {avg,jitter:diffs.reduce((a,b)=>a+b,0)/(diffs.length||1)};}
-async function download(bytes){const t=performance.now();const r=await timedFetch("/api/speedtest/download?bytes="+bytes+"&nonce="+Math.random(),{},25000);if(!r.ok)throw new Error("Tes download gagal (HTTP "+r.status+").");const data=await r.arrayBuffer();const sec=(performance.now()-t)/1000;if(data.byteLength!==bytes)throw new Error("Data tes download tidak lengkap.");return data.byteLength*8/sec/1e6;}
-async function uploadTest(bytes){const data=new Uint8Array(bytes);for(let i=0;i<data.length;i+=4096)data[i]=(i*13)&255;const t=performance.now();const r=await timedFetch("/api/speedtest/upload",{method:"POST",headers:{"content-type":"application/octet-stream"},body:data},25000);if(!r.ok)throw new Error("Tes upload gagal (HTTP "+r.status+").");const result=await r.json();const sec=(performance.now()-t)/1000;if(!result.ok||result.received!==bytes)throw new Error("Server belum menerima seluruh data tes upload.");return bytes*8/sec/1e6;}
-btn.addEventListener("click",async()=>{if(controller)return;controller=new AbortController();btn.disabled=true;if(cancel)cancel.hidden=false;const mode=$("speedMode")?.value||"quick";const size=mode==="full"?2097152:524288;try{down.textContent="—";upload.textContent="—";ping.textContent="—";jitter.textContent="—";progress(5,"Memeriksa koneksi ke server…");status("Menghubungkan ke server pengujian ARYANZZ…");const lat=await latency();ping.textContent=lat.avg.toFixed(0);jitter.textContent=lat.jitter.toFixed(1);progress(30,"Mengukur kecepatan download…");const d=await download(size);down.textContent=d.toFixed(2);measuredSpeed=d;renderConnectionInsight();progress(70,"Mengukur kecepatan upload…");const u=await uploadTest(mode==="full"?1048576:262144);upload.textContent=u.toFixed(2);progress(100,"Pengujian selesai");status("Tes berhasil. Hasil adalah pengukuran koneksi perangkat ke server ARYANZZ, dapat berbeda dari hasil server tes lain.");}catch(e){if(e.name==="AbortError")status("Pengujian dibatalkan.");else status((e.message||"Tes gagal.")+" Periksa koneksi lalu coba lagi.",true);progress(0,"Pengujian belum selesai");}finally{controller=null;btn.disabled=false;if(cancel)cancel.hidden=true;}});
+// Keep timeout and user cancellation connected until the full response body is consumed.
+async function timedFetch(url,options={},ms=15000,consume=async r=>{await r.arrayBuffer();return r;}){
+ const run=controller,c=new AbortController();
+ if(!run||run.signal.aborted)throw new DOMException("Dibatalkan","AbortError");
+ let expired=false;const timer=setTimeout(()=>{expired=true;c.abort()},ms);
+ const abort=()=>c.abort();run.signal.addEventListener("abort",abort,{once:true});
+ try{const response=await fetch(url,{...options,signal:c.signal,cache:"no-store"});return await consume(response)}
+ catch(error){if(expired&&!run.signal.aborted)throw new Error("Server pengujian terlalu lama merespons.");throw error}
+ finally{clearTimeout(timer);run.signal.removeEventListener("abort",abort)}
+}
+async function latency(){
+ const samples=[];
+ for(let i=0;i<5;i++){const t=performance.now();await timedFetch("/api/speedtest/ping?x="+Math.random(),{},10000,async r=>{if(!r.ok&&r.status!==204)throw new Error("Server ping tidak merespons (HTTP "+r.status+").");await r.arrayBuffer()});samples.push(performance.now()-t);progress(5+Math.round(24*(i+1)/5),"Mengukur ping "+(i+1)+"/5…")}
+ const avg=samples.reduce((a,b)=>a+b,0)/samples.length;const diffs=samples.slice(1).map((v,i)=>Math.abs(v-samples[i]));return {avg,jitter:diffs.reduce((a,b)=>a+b,0)/(diffs.length||1)};
+}
+async function download(bytes){
+ const t=performance.now(),received=await timedFetch("/api/speedtest/download?bytes="+bytes+"&nonce="+Math.random(),{},25000,async r=>{
+  if(!r.ok)throw new Error("Tes download gagal (HTTP "+r.status+").");
+  if(!r.body?.getReader){const data=await r.arrayBuffer();return data.byteLength}
+  const reader=r.body.getReader();let total=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>bytes){await reader.cancel();throw new Error("Data tes melebihi ukuran yang diminta.")}progress(30+Math.floor(39*total/bytes),"Mengukur download · "+Math.round(total/1024)+" / "+Math.round(bytes/1024)+" KB")}}finally{reader.releaseLock()}
+  return total;
+ });
+ const sec=Math.max(.001,(performance.now()-t)/1000);if(received!==bytes)throw new Error("Data tes download tidak lengkap.");return received*8/sec/1e6;
+}
+async function uploadTest(bytes){
+ const data=new Uint8Array(bytes);if(globalThis.crypto?.getRandomValues)for(let i=0;i<data.length;i+=65536)crypto.getRandomValues(data.subarray(i,Math.min(i+65536,data.length)));
+ const t=performance.now();const result=await timedFetch("/api/speedtest/upload",{method:"POST",headers:{"content-type":"application/octet-stream"},body:data},25000,async r=>{if(!r.ok)throw new Error("Tes upload gagal (HTTP "+r.status+").");return r.json()});
+ const sec=Math.max(.001,(performance.now()-t)/1000);if(!result.ok||result.received!==bytes)throw new Error("Server belum menerima seluruh data tes upload.");return bytes*8/sec/1e6;
+}
+btn.addEventListener("click",async()=>{if(controller)return;controller=new AbortController();measuredSpeed=null;renderConnectionInsight();btn.disabled=true;if(cancel)cancel.hidden=false;const mode=$("speedMode")?.value||"quick";const size=mode==="full"?2097152:524288;try{down.textContent="—";upload.textContent="—";ping.textContent="—";jitter.textContent="—";progress(5,"Memeriksa koneksi ke server…");status("Menghubungkan ke server pengujian ARYANZZ…");const lat=await latency();ping.textContent=lat.avg.toFixed(0);jitter.textContent=lat.jitter.toFixed(1);progress(30,"Mengukur kecepatan download…");const d=await download(size);down.textContent=d.toFixed(2);measuredSpeed=d;renderConnectionInsight();progress(70,"Mengukur kecepatan upload…");const u=await uploadTest(mode==="full"?1048576:262144);upload.textContent=u.toFixed(2);progress(100,"Pengujian selesai");status("Tes berhasil. Hasil adalah pengukuran koneksi perangkat ke server ARYANZZ, dapat berbeda dari hasil server tes lain.");}catch(e){if(controller?.signal.aborted||e.name==="AbortError")status("Pengujian dibatalkan.");else status((e.message||"Tes gagal.")+" Periksa koneksi lalu coba lagi.",true);progress(0,"Pengujian belum selesai");}finally{controller=null;btn.disabled=false;if(cancel)cancel.hidden=true;}});
 cancel?.addEventListener("click",()=>{controller?.abort();});
 })();

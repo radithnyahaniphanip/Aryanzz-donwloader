@@ -14,7 +14,7 @@ stage.register("file-lightweight",(root,core)=>{
   const file=$("v1ltZipArchive").files?.[0];if(!file)return;$("v1ltZipExtract").disabled=true;
   try{
    const entries=await core.extractZip(file),list=$("v1ltZipExtractList");list.replaceChildren();
-   entries.forEach(entry=>list.append(core.fileRow(entry.name,core.formatBytes(entry.data.size),{label:"Unduh",run:()=>core.downloadBlob(entry.data,entry.name)})));
+   entries.forEach(entry=>list.append(core.fileRow(entry.path&&entry.path!==entry.name?entry.path+" → "+entry.name:entry.name,core.formatBytes(entry.data.size),{label:"Unduh",run:()=>core.downloadBlob(entry.data,entry.name)})));
    set("v1ltZipExtractStatus","Ekstraksi berhasil · "+entries.length+" file lolos pemeriksaan CRC32.","success");
    if(!entries.length)list.textContent="Arsip tidak memiliki file yang dapat diekstrak.";
   }catch(error){set("v1ltZipExtractStatus",error.message||"Gagal mengekstrak ZIP.","error")}
@@ -50,7 +50,7 @@ stage.register("file-lightweight",(root,core)=>{
  });
  let duplicateReport=[];
  $("v1ltDuplicateFiles")?.addEventListener("change",()=>{
-  const files=[...$("v1ltDuplicateFiles").files||[]];$("v1ltDuplicateScan").disabled=!files.length;$("v1ltDuplicateResult").replaceChildren();$("v1ltDuplicateReport").disabled=true;
+  duplicateReport=[];const files=[...$("v1ltDuplicateFiles").files||[]];$("v1ltDuplicateScan").disabled=!files.length;$("v1ltDuplicateResult").replaceChildren();$("v1ltDuplicateReport").disabled=true;
   set("v1ltDuplicateStatus",files.length?files.length+" file dipilih.":"Pilih file untuk mulai memindai.");
  });
  $("v1ltDuplicateScan")?.addEventListener("click",async()=>{
@@ -84,39 +84,67 @@ stage.register("file-lightweight",(root,core)=>{
   core.downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"aryanzz-duplicate-report.csv");
  });
  $("v1ltSplitFile")?.addEventListener("change",()=>{$("v1ltSplitRun").disabled=!$("v1ltSplitFile").files?.length;set("v1ltSplitStatus",$("v1ltSplitFile").files?.[0]?.name||"Pilih file yang ingin dipecah.")});
+ async function digest(blob){
+  if(!globalThis.crypto?.subtle)throw new Error("Web Crypto dibutuhkan untuk memeriksa integritas bagian.");
+  const hash=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
+ }
  $("v1ltSplitRun")?.addEventListener("click",async()=>{
   const file=$("v1ltSplitFile").files?.[0];if(!file)return;$("v1ltSplitRun").disabled=true;
   try{
-   if(file.size>core.MAX_TOTAL)throw new Error("File melebihi batas 250 MB.");
-   const chunkSize=Number($("v1ltSplitSize").value)*1024*1024,parts=[],base=core.safeName(file.name);
-   if(file.size===0)parts.push({name:base+".part001",data:file});
-   for(let offset=0,index=1;offset<file.size;offset+=chunkSize,index++){
-    const partName=base+".part"+String(index).padStart(3,"0");
-    parts.push({name:partName,data:file.slice(offset,Math.min(file.size,offset+chunkSize))});
+   if(file.size>core.MAX_TOTAL-1024*1024)throw new Error("File melebihi batas 249 MB untuk menyediakan ruang manifest.");
+   const chunkSize=Number($("v1ltSplitSize").value)*1024*1024,parts=[],base=core.safeName(file.name).slice(0,108);
+   if(!Number.isInteger(chunkSize)||chunkSize<1024*1024||chunkSize>50*1024*1024)throw new Error("Ukuran bagian tidak valid.");
+   const count=Math.max(1,Math.ceil(file.size/chunkSize));if(count+1>core.MAX_ENTRIES)throw new Error("Pilih ukuran bagian lebih besar agar jumlah bagian tidak melebihi "+(core.MAX_ENTRIES-1)+".");
+   const hashes=[];
+   for(let index=1;index<=count;index++){
+    const partName=base+".part"+String(index).padStart(3,"0"),data=file.slice((index-1)*chunkSize,Math.min(file.size,index*chunkSize));
+    parts.push({name:partName,data});hashes.push({name:partName,bytes:data.size,sha256:await digest(data)});
+    set("v1ltSplitStatus","Memeriksa integritas "+index+" / "+count+" bagian…");
    }
-   const manifest={format:"ARYANZZ-SPLIT-1",originalName:file.name,originalSize:file.size,partCount:parts.length,partNames:parts.map(p=>p.name)};
+   const manifest={format:"ARYANZZ-SPLIT-2",originalName:file.name,originalSize:file.size,partCount:count,partNames:parts.map(p=>p.name),parts:hashes};
    parts.push({name:"aryanzz-parts-manifest.json",data:JSON.stringify(manifest,null,2)});
    const blob=await core.createZip(parts);core.downloadBlob(blob,base+".parts.zip");
-   set("v1ltSplitStatus","File berhasil dipecah menjadi "+manifest.partCount+" bagian dan dikemas dalam ZIP.","success");
+   set("v1ltSplitStatus","File berhasil dipecah menjadi "+count+" bagian. Manifest SHA-256 disertakan.","success");
   }catch(error){set("v1ltSplitStatus",error.message||"Gagal memecah file.","error")}
   finally{$("v1ltSplitRun").disabled=!$("v1ltSplitFile").files?.length}
  });
- $("v1ltJoinFiles")?.addEventListener("change",()=>{$("v1ltJoinRun").disabled=!($("v1ltJoinFiles").files?.length>1);set("v1ltJoinStatus",$("v1ltJoinFiles").files?.length?$("v1ltJoinFiles").files.length+" bagian dipilih.":"Pilih bagian file untuk digabungkan.")});
+ $("v1ltJoinFiles")?.addEventListener("change",()=>{$("v1ltJoinRun").disabled=!$("v1ltJoinFiles").files?.length;set("v1ltJoinStatus",$("v1ltJoinFiles").files?.length?$("v1ltJoinFiles").files.length+" file dipilih.":"Pilih ZIP bagian atau file .part beserta manifest.")});
  $("v1ltJoinRun")?.addEventListener("click",async()=>{
-  const files=[...$("v1ltJoinFiles").files||[]];if(files.length<2)return;$("v1ltJoinRun").disabled=true;
+  const files=[...$("v1ltJoinFiles").files||[]];if(!files.length)return;$("v1ltJoinRun").disabled=true;
   try{
    if(files.reduce((sum,file)=>sum+file.size,0)>core.MAX_TOTAL)throw new Error("Total bagian melebihi batas 250 MB.");
-   const parsed=files.map(file=>{const match=file.name.match(/^(.*)\.part(\d+)$/i);return {file,base:match?.[1]||"",index:match?Number(match[2]):0}});
-   if(parsed.some(item=>!item.base||!item.index))throw new Error("Nama bagian harus mengikuti pola nama.part001, nama.part002, dan seterusnya.");
+   let inputs=files.map(file=>({name:file.name,data:file}));
+   if(files.length===1&&/\.zip$/i.test(files[0].name))inputs=await core.extractZip(files[0]);
+   const manifests=inputs.filter(item=>item.name==="aryanzz-parts-manifest.json");
+   if(manifests.length>1)throw new Error("Manifest duplikat.");
+   let manifest=null;
+   if(manifests.length){
+    if(manifests[0].data.size>1024*1024)throw new Error("Manifest terlalu besar.");
+    manifest=JSON.parse(await manifests[0].data.text());
+    if(!["ARYANZZ-SPLIT-1","ARYANZZ-SPLIT-2"].includes(manifest?.format)||!Number.isSafeInteger(manifest.originalSize)||manifest.originalSize<0||typeof manifest.originalName!=="string"||!Number.isSafeInteger(manifest.partCount)||manifest.partCount<1||manifest.partCount>=core.MAX_ENTRIES||!Array.isArray(manifest.partNames)||manifest.partNames.length!==manifest.partCount)throw new Error("Manifest bagian tidak valid.");
+   }
+   const parsed=inputs.filter(item=>item.name!=="aryanzz-parts-manifest.json").map(item=>{const match=item.name.match(/^(.*)\.part(\d+)$/i);return {name:item.name,file:item.data,base:match?.[1]||"",index:match?Number(match[2]):0}});
+   if(!parsed.length||parsed.some(item=>!item.base||!Number.isSafeInteger(item.index)||item.index<1))throw new Error("Nama bagian harus mengikuti pola nama.part001, nama.part002, dan seterusnya.");
    const base=parsed[0].base;if(parsed.some(item=>item.base!==base))throw new Error("Semua bagian harus berasal dari nama file yang sama.");
    parsed.sort((a,b)=>a.index-b.index);
-   for(let i=0;i<parsed.length;i++)if(parsed[i].index!==i+1)throw new Error("Urutan bagian tidak lengkap. Bagian yang hilang: part"+String(i+1).padStart(3,"0")+".");
-   const blob=new Blob(parsed.map(item=>item.file),{type:"application/octet-stream"});core.downloadBlob(blob,base);
-   set("v1ltJoinStatus","Berhasil menggabungkan "+parsed.length+" bagian menjadi "+core.formatBytes(blob.size)+".","success");
+   for(let i=0;i<parsed.length;i++)if(parsed[i].index!==i+1)throw new Error("Urutan bagian tidak lengkap atau duplikat pada part"+String(i+1).padStart(3,"0")+".");
+   if(manifest){
+    if(parsed.length!==manifest.partCount||parsed.some((item,i)=>item.name!==manifest.partNames[i]))throw new Error("Bagian file belum lengkap atau tidak sesuai manifest.");
+    if(parsed.reduce((sum,item)=>sum+item.file.size,0)!==manifest.originalSize)throw new Error("Ukuran total tidak sesuai manifest.");
+    if(manifest.format==="ARYANZZ-SPLIT-2"){
+     if(!Array.isArray(manifest.parts)||manifest.parts.length!==parsed.length)throw new Error("Manifest checksum tidak lengkap.");
+     for(let i=0;i<parsed.length;i++){
+      const entry=manifest.parts[i],item=parsed[i];if(entry.name!==item.name||entry.bytes!==item.file.size||entry.sha256!==await digest(item.file))throw new Error("Bagian rusak atau berbeda: "+item.name+".");
+      set("v1ltJoinStatus","Memverifikasi "+(i+1)+" / "+parsed.length+" bagian…");
+     }
+    }
+   }else if(parsed.length<2)throw new Error("Pilih manifest atau minimal dua bagian untuk gabung manual.");
+   const blob=new Blob(parsed.map(item=>item.file),{type:"application/octet-stream"});core.downloadBlob(blob,manifest?.originalName||base);
+   set("v1ltJoinStatus","Berhasil menggabungkan "+parsed.length+" bagian · "+core.formatBytes(blob.size)+(manifest?.format==="ARYANZZ-SPLIT-2"?" · SHA-256 terverifikasi.":manifest?" · ukuran sesuai manifest.":" · tanpa manifest, bagian terakhir tidak dapat diverifikasi."),"success");
   }catch(error){set("v1ltJoinStatus",error.message||"Gagal menggabungkan bagian.","error")}
-  finally{$("v1ltJoinRun").disabled=!($("v1ltJoinFiles").files?.length>1)}
+  finally{$("v1ltJoinRun").disabled=!$("v1ltJoinFiles").files?.length}
  });
- let csvData=null,csvPage=0,csvSort={index:-1,direction:1};
+ let csvData=null,csvPage=0,csvSort={index:-1,direction:1},csvGeneration=0;
  function csvFiltered(){
   if(!csvData)return [];
   const query=$("v1ltCsvSearch").value.toLocaleLowerCase();
@@ -137,14 +165,14 @@ stage.register("file-lightweight",(root,core)=>{
   $("v1ltCsvPrev").disabled=csvPage<=0;$("v1ltCsvNext").disabled=csvPage>=pages-1;$("v1ltCsvExport").disabled=!rows.length;
  }
  $("v1ltCsvFile")?.addEventListener("change",async()=>{
-  const file=$("v1ltCsvFile").files?.[0];if(!file)return;
+  const generation=++csvGeneration,file=$("v1ltCsvFile").files?.[0];csvData=null;$("v1ltCsvTable").replaceChildren();$("v1ltCsvSearch").disabled=true;$("v1ltCsvPageSize").disabled=true;$("v1ltCsvPrev").disabled=true;$("v1ltCsvNext").disabled=true;$("v1ltCsvExport").disabled=true;$("v1ltCsvPage").textContent="0 / 0";if(!file)return;
   try{
    if(file.size>15*1024*1024)throw new Error("CSV melebihi batas 15 MB untuk tampilan tabel.");
-   const text=await file.text();csvData=core.parseCsv(text);if(!csvData.headers.length)throw new Error("CSV kosong atau tidak memiliki header.");
+   const text=await file.text();if(generation!==csvGeneration)return;csvData=core.parseCsv(text);if(!csvData.headers.length)throw new Error("CSV kosong atau tidak memiliki header.");
    if(csvData.rows.length>50000)throw new Error("CSV memiliki lebih dari 50.000 baris. Pecah file terlebih dahulu.");
    csvPage=0;csvSort={index:-1,direction:1};$("v1ltCsvSearch").disabled=false;$("v1ltCsvPageSize").disabled=false;renderCsv();
    set("v1ltCsvStatus","Berhasil membaca "+csvData.rows.length+" baris dan "+csvData.headers.length+" kolom. Delimiter: "+(csvData.delimiter==="\t"?"TAB":csvData.delimiter)+".","success");
-  }catch(error){csvData=null;$("v1ltCsvTable").replaceChildren();set("v1ltCsvStatus",error.message||"Gagal membaca CSV.","error")}
+  }catch(error){if(generation!==csvGeneration)return;csvData=null;$("v1ltCsvTable").replaceChildren();set("v1ltCsvStatus",error.message||"Gagal membaca CSV.","error")}
  });
  $("v1ltCsvSearch")?.addEventListener("input",()=>{csvPage=0;renderCsv()});
  $("v1ltCsvPageSize")?.addEventListener("change",()=>{csvPage=0;renderCsv()});

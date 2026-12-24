@@ -51,32 +51,50 @@ stage.register("video-lightweight",(root,core)=>{
  }
  async function parseMp4File(file){
   if(!/\.mp4$|\.m4v$/i.test(file.name)&&file.type!=="video/mp4")return null;
-  const windowSize=12*1024*1024;
-  const head=new Uint8Array(await file.slice(0,Math.min(file.size,windowSize)).arrayBuffer());
-  let result=parseMp4(head);if(result)return result;
-  if(file.size>windowSize){
-   const tail=new Uint8Array(await file.slice(Math.max(0,file.size-windowSize)).arrayBuffer());
-   result=parseMp4(tail);
+  // Walk top-level atom headers rather than scanning raw media payload for
+  // the string "moov". This also finds metadata following large mdat atoms.
+  const maxMetadata=12*1024*1024;let offset=0,guard=0;
+  while(offset+8<=file.size&&guard++<10000){
+   const head=new Uint8Array(await file.slice(offset,offset+16).arrayBuffer()),v=new DataView(head.buffer);
+   if(head.length<8)break;
+   const type=ascii(head,4,4),normalSize=v.getUint32(0,false);
+   let size=normalSize,header=8;
+   if(normalSize===1){if(head.length<16)break;size=Number(v.getBigUint64(8,false));header=16}
+   else if(normalSize===0)size=file.size-offset;
+   if(!Number.isSafeInteger(size)||size<header||offset+size>file.size)break;
+   if(type==="moov"){
+    if(size>maxMetadata)return null;
+    return parseMp4(new Uint8Array(await file.slice(offset,offset+size).arrayBuffer()));
+   }
+   offset+=size;
   }
-  return result;
+  return null;
  }
- async function loadVideo(video,file){
-  if(video.dataset.objectUrl)URL.revokeObjectURL(video.dataset.objectUrl);
-  const url=URL.createObjectURL(file);video.dataset.objectUrl=url;video.src=url;
-  const ready=video.readyState<1?core.waitEvent(video,"loadedmetadata",20000):Promise.resolve();video.load();await ready;
-  if(!Number.isFinite(video.duration)||video.videoWidth<1||video.videoHeight<1)throw new Error("Metadata video tidak dapat dibaca.");
-  return video;
+ function releaseVideo(video){
+  video.pause();video.removeAttribute("src");video.load();
+  if(video.dataset.objectUrl){URL.revokeObjectURL(video.dataset.objectUrl);delete video.dataset.objectUrl}
  }
- function seek(video,time){
+ async function waitForFrame(video){
+  if(video.readyState<2)await core.waitEvent(video,"loadeddata",20000);
+  if(video.readyState<2||video.videoWidth<1)throw new Error("Frame video belum dapat didekode.");
+ }
+ async function loadVideo(video,file,needFrame=false){
+  releaseVideo(video);video.preload=needFrame?"auto":"metadata";
+  const url=URL.createObjectURL(file);video.dataset.objectUrl=url;
+  const ready=core.waitEvent(video,"loadedmetadata",20000);video.src=url;video.load();
+  try{await ready;
+   if(!Number.isFinite(video.duration)||video.videoWidth<1||video.videoHeight<1)throw new Error("Metadata video tidak dapat dibaca.");
+   if(needFrame)await waitForFrame(video);return video;
+  }catch(error){if(video.dataset.objectUrl===url)releaseVideo(video);throw error}
+ }
+ async function seek(video,time){
+  video.pause();
   const target=Math.max(0,Math.min(Number(time)||0,Math.max(0,video.duration-.04)));
-  if(Math.abs(video.currentTime-target)<.025)return Promise.resolve();
-  return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{cleanup();reject(new Error("Gagal berpindah ke frame yang diminta."))},10000);
-   const done=()=>{cleanup();resolve()};
-   const fail=()=>{cleanup();reject(new Error("Video gagal melakukan seek."))};
-   function cleanup(){clearTimeout(timer);video.removeEventListener("seeked",done);video.removeEventListener("error",fail)}
-   video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});video.currentTime=target;
-  });
+  if(Math.abs(video.currentTime-target)>=.001||video.seeking){
+   const ready=core.waitEvent(video,"seeked",10000);
+   video.currentTime=target;await ready;
+  }
+  await waitForFrame(video);
  }
  function drawContain(ctx,video,x,y,w,h){
   const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale;
@@ -85,9 +103,9 @@ stage.register("video-lightweight",(root,core)=>{
  const metaFile=$("v1ltMetaFile");
  metaFile?.addEventListener("change",async()=>{
   const file=metaFile.files?.[0];if(!file)return;
-  setStatus("v1ltMetaStatus","Membaca metadata video…");
+  setStatus("v1ltMetaStatus","Membaca metadata video…");$("v1ltMetaResult").replaceChildren();metaFile.disabled=true;
+  const video=document.createElement("video");video.preload="metadata";video.muted=true;
   try{
-   const video=document.createElement("video");video.preload="metadata";video.muted=true;
    await loadVideo(video,file);
    const duration=video.duration,mp4=await parseMp4File(file).catch(()=>null);
    const bitrate=duration>0?(file.size*8/duration/1000).toFixed(0)+" kbps (perkiraan keseluruhan)":"Tidak tersedia";
@@ -96,21 +114,21 @@ stage.register("video-lightweight",(root,core)=>{
     ["Video codec",mp4?.videoCodec||"Tidak tersedia untuk parser ringan"],["FPS rata-rata",mp4?.fps?mp4.fps.toFixed(2)+" fps":"Tidak tersedia"],["Audio track",mp4?mp4.audio?"Terdeteksi":"Tidak terdeteksi":"Tidak dapat diperiksa"],["Container",/\.mp4$|\.m4v$/i.test(file.name)?"MP4 / M4V":"Mengikuti tipe file"],["Terakhir diubah",file.lastModified?new Date(file.lastModified).toLocaleString():"Tidak tersedia"]
    ];
    core.resultPairs("v1ltMetaResult",pairs);setStatus("v1ltMetaStatus","Metadata berhasil dibaca. Bitrate adalah estimasi berdasarkan ukuran file total; codec/FPS hanya ditampilkan bila struktur MP4 dapat dianalisis.","success");
-   video.removeAttribute("src");video.load();if(video.dataset.objectUrl){URL.revokeObjectURL(video.dataset.objectUrl);delete video.dataset.objectUrl;}
-  }catch(error){setStatus("v1ltMetaStatus",error.message||"Gagal membaca video.","error")}
+
+  }catch(error){setStatus("v1ltMetaStatus",error.message||"Gagal membaca video.","error")}finally{releaseVideo(video);metaFile.disabled=false}
  });
  function gcdRatio(w,h){let a=w,b=h;while(b){const t=b;b=a%b;a=t}return a?(w/a)+":"+(h/a):"—"}
  const frameVideo=$("v1ltFrameVideo"),frameFile=$("v1ltFrameFile"),frameCapture=$("v1ltFrameCapture"),frameCanvas=$("v1ltFrameCanvas");
  let frameBlob=null,frameName="aryanzz-frame.png";
  frameFile?.addEventListener("change",async()=>{
   const file=frameFile.files?.[0];if(!file)return;
-  frameCapture.disabled=true;frameBlob=null;$("v1ltFrameDownload").disabled=true;frameCanvas.hidden=true;
+  frameFile.disabled=true;frameCapture.disabled=true;frameBlob=null;$("v1ltFrameDownload").disabled=true;frameCanvas.hidden=true;
   try{if(file.size>core.MAX_TOTAL)throw new Error("Video melebihi batas 250 MB untuk pemrosesan frame.");
-   await loadVideo(frameVideo,file);$("v1ltFrameTime").max=String(Math.max(0,frameVideo.duration));$("v1ltFrameTime").value="0";frameCapture.disabled=false;setStatus("v1ltFrameStatus","Video siap · "+frameVideo.videoWidth+" × "+frameVideo.videoHeight+" · "+frameVideo.duration.toFixed(2)+" detik.","success")
-  }catch(error){setStatus("v1ltFrameStatus",error.message,"error")}
+   await loadVideo(frameVideo,file,true);$("v1ltFrameTime").max=String(Math.max(0,frameVideo.duration));$("v1ltFrameTime").value="0";frameCapture.disabled=false;setStatus("v1ltFrameStatus","Video siap · "+frameVideo.videoWidth+" × "+frameVideo.videoHeight+" · "+frameVideo.duration.toFixed(2)+" detik.","success")
+  }catch(error){setStatus("v1ltFrameStatus",error.message,"error")}finally{frameFile.disabled=false}
  });
  frameCapture?.addEventListener("click",async()=>{
-  frameCapture.disabled=true;
+  frameCapture.disabled=true;frameFile.disabled=true;frameBlob=null;$("v1ltFrameDownload").disabled=true;frameCanvas.hidden=true;
   try{
    const time=Number($("v1ltFrameTime").value);if(!Number.isFinite(time)||time<0||time>frameVideo.duration)throw new Error("Posisi waktu berada di luar durasi video.");
    await seek(frameVideo,time);
@@ -120,22 +138,22 @@ stage.register("video-lightweight",(root,core)=>{
    const type=$("v1ltFrameFormat").value;frameBlob=await core.canvasBlob(frameCanvas,type,.94);frameName=core.safeName(frameFile.files[0].name.replace(/\.[^.]+$/,""))+"-frame-"+time.toFixed(1)+"."+(type==="image/png"?"png":"jpg");
    frameCanvas.hidden=false;$("v1ltFrameDownload").disabled=false;setStatus("v1ltFrameStatus","Frame berhasil diambil pada "+time.toFixed(2)+" detik.","success");
   }catch(error){setStatus("v1ltFrameStatus",error.message,"error")}
-  finally{frameCapture.disabled=!Number.isFinite(frameVideo.duration)}
+  finally{frameFile.disabled=false;frameCapture.disabled=!Number.isFinite(frameVideo.duration)}
  });
  $("v1ltFrameDownload")?.addEventListener("click",()=>{if(frameBlob)core.downloadBlob(frameBlob,frameName)});
  const sheetVideo=$("v1ltSheetVideo"),sheetFile=$("v1ltSheetFile"),sheetRun=$("v1ltSheetGenerate"),sheetCanvas=$("v1ltSheetCanvas");
  let sheetBlob=null;
  sheetFile?.addEventListener("change",async()=>{
   const file=sheetFile.files?.[0];if(!file)return;
-  sheetRun.disabled=true;sheetBlob=null;$("v1ltSheetDownload").disabled=true;sheetCanvas.hidden=true;$("v1ltSheetProgress").style.width="0";
+  sheetFile.disabled=true;sheetRun.disabled=true;sheetBlob=null;$("v1ltSheetDownload").disabled=true;sheetCanvas.hidden=true;$("v1ltSheetProgress").style.width="0";
   try{if(file.size>core.MAX_TOTAL)throw new Error("Video melebihi batas 250 MB.");
-   await loadVideo(sheetVideo,file);sheetRun.disabled=false;setStatus("v1ltSheetStatus","Video siap · "+sheetVideo.duration.toFixed(1)+" detik.","success")
-  }catch(error){setStatus("v1ltSheetStatus",error.message,"error")}
+   await loadVideo(sheetVideo,file,true);sheetRun.disabled=false;setStatus("v1ltSheetStatus","Video siap · "+sheetVideo.duration.toFixed(1)+" detik.","success")
+  }catch(error){setStatus("v1ltSheetStatus",error.message,"error")}finally{sheetFile.disabled=false}
  });
  sheetRun?.addEventListener("click",async()=>{
   const count=Number($("v1ltSheetCount").value),columns=Number($("v1ltSheetColumns").value);
   if(!sheetVideo.duration||!count||!columns)return;
-  sheetRun.disabled=true;sheetBlob=null;$("v1ltSheetDownload").disabled=true;sheetCanvas.hidden=true;
+  sheetFile.disabled=true;sheetRun.disabled=true;sheetBlob=null;$("v1ltSheetDownload").disabled=true;sheetCanvas.hidden=true;
   try{
    const cellW=180,cellH=124,rows=Math.ceil(count/columns);sheetCanvas.width=columns*cellW;sheetCanvas.height=rows*cellH;
    const ctx=sheetCanvas.getContext("2d");ctx.fillStyle="#0a1423";ctx.fillRect(0,0,sheetCanvas.width,sheetCanvas.height);
@@ -148,7 +166,7 @@ stage.register("video-lightweight",(root,core)=>{
    }
    sheetBlob=await core.canvasBlob(sheetCanvas,"image/jpeg",.9);sheetCanvas.hidden=false;$("v1ltSheetDownload").disabled=false;setStatus("v1ltSheetStatus","Contact sheet berhasil dibuat · "+count+" thumbnail.","success");
   }catch(error){setStatus("v1ltSheetStatus",error.message,"error")}
-  finally{sheetRun.disabled=false}
+  finally{sheetRun.disabled=false;sheetFile.disabled=false}
  });
  $("v1ltSheetDownload")?.addEventListener("click",()=>{if(sheetBlob)core.downloadBlob(sheetBlob,"aryanzz-contact-sheet.jpg")});
  window.addEventListener("pagehide",()=>[frameVideo,sheetVideo].forEach(video=>{if(video?.dataset.objectUrl)URL.revokeObjectURL(video.dataset.objectUrl)}),{once:true});

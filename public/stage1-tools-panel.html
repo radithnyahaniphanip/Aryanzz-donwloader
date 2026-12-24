@@ -112,7 +112,7 @@
   <section class="v1lt-view" data-v1lt-view="file-split" hidden>
     <div class="v1lt-view-head"><button type="button" class="v1lt-back" data-v1lt-back>← Semua alat</button><span class="v1lt-kicker">FILES · 11</span><h3>File Splitter & Joiner</h3><p>Pecah file menjadi beberapa bagian dalam ZIP, atau gabungkan bagian yang memiliki pola nama berurutan.</p></div>
     <div class="v1lt-subtool"><h4>Pecah file</h4><label class="v1lt-upload">Pilih file<input id="v1ltSplitFile" type="file"></label><label class="v1lt-inline-label">Ukuran tiap bagian<select id="v1ltSplitSize"><option value="1">1 MB</option><option value="5" selected>5 MB</option><option value="10">10 MB</option><option value="25">25 MB</option><option value="50">50 MB</option></select></label><button type="button" class="v1lt-primary" id="v1ltSplitRun" disabled>Pecah dan unduh ZIP</button><div class="v1lt-status" id="v1ltSplitStatus" role="status" aria-live="polite">Pilih file yang ingin dipecah.</div></div>
-    <div class="v1lt-subtool"><h4>Gabungkan bagian</h4><label class="v1lt-upload">Pilih bagian file<input id="v1ltJoinFiles" type="file" multiple></label><button type="button" class="v1lt-primary" id="v1ltJoinRun" disabled>Gabungkan file</button><div class="v1lt-status" id="v1ltJoinStatus" role="status" aria-live="polite">Pilih bagian .part001, .part002, dan seterusnya.</div></div>
+    <div class="v1lt-subtool"><h4>Gabungkan bagian</h4><label class="v1lt-upload">Pilih ZIP atau bagian + manifest<input id="v1ltJoinFiles" type="file" multiple></label><button type="button" class="v1lt-primary" id="v1ltJoinRun" disabled>Gabungkan file</button><div class="v1lt-status" id="v1ltJoinStatus" role="status" aria-live="polite">Pilih ZIP hasil pecah langsung, atau semua bagian .part beserta manifest.</div></div>
   </section>
 
   <section class="v1lt-view" data-v1lt-view="file-csv" hidden>
@@ -133,7 +133,7 @@
 
   <section class="v1lt-view" data-v1lt-view="dev-regex" hidden>
     <div class="v1lt-view-head"><button type="button" class="v1lt-back" data-v1lt-back>← Semua alat</button><span class="v1lt-kicker">DEVELOPER · 14</span><h3>Regex Playground</h3><p>Uji regular expression terhadap teks. Eksekusi dilakukan di Web Worker terpisah dengan batas waktu untuk mengurangi risiko pola yang terlalu berat.</p></div>
-    <div class="v1lt-control-grid"><label>Pola regex<input id="v1ltRegexPattern" type="text" spellcheck="false" placeholder="(ary|anz)+"></label><label>Flags<input id="v1ltRegexFlags" type="text" maxlength="6" value="gi" spellcheck="false" placeholder="gi"></label></div>
+    <div class="v1lt-control-grid"><label>Pola regex<input id="v1ltRegexPattern" type="text" spellcheck="false" placeholder="(ary|anz)+"></label><label>Flags<input id="v1ltRegexFlags" type="text" maxlength="9" value="gi" spellcheck="false" placeholder="gi"></label></div>
     <label class="v1lt-field-label">Teks uji<textarea id="v1ltRegexText" rows="7" placeholder="Masukkan teks yang ingin diuji..."></textarea></label>
     <button type="button" class="v1lt-primary" id="v1ltRegexRun">Jalankan regex</button><div class="v1lt-status" id="v1ltRegexStatus" role="status" aria-live="polite">Masukkan pola dan teks untuk mulai.</div>
     <div class="v1lt-regex-result"><div id="v1ltRegexSummary"></div><pre id="v1ltRegexHighlight" class="v1lt-highlight"></pre></div>

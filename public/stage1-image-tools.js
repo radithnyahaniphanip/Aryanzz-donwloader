@@ -52,7 +52,7 @@ stage.register("image-lightweight",(root,core)=>{
  }
  $("v1ltExifFile")?.addEventListener("change",async()=>{
   const file=$("v1ltExifFile").files?.[0];if(!file)return;
-  set("v1ltExifStatus","Membaca dimensi dan metadata foto…");
+  set("v1ltExifStatus","Membaca dimensi dan metadata foto…");$("v1ltExifResult").replaceChildren();$("v1ltExifFile").disabled=true;
   try{
    const bitmap=await core.imageBitmap(file),bytes=new Uint8Array(await file.slice(0,5*1024*1024).arrayBuffer()),exif=readJpegExif(bytes),tags=exif?.tags||{};
    const orientation=tags[0x0112],date=tags[0x9003]||tags[0x0132];
@@ -65,12 +65,12 @@ stage.register("image-lightweight",(root,core)=>{
     ["EXIF",exif?"Terbaca":"Tidak ada / format bukan JPEG"]
    ];
    bitmap.close?.();core.resultPairs("v1ltExifResult",pairs);set("v1ltExifStatus",exif?"EXIF berhasil dibaca. Koordinat GPS tidak ditampilkan.":"Dimensi foto berhasil dibaca; metadata EXIF tidak ditemukan atau format tidak didukung.","success");
-  }catch(error){set("v1ltExifStatus",error.message||"Gagal membaca foto.","error")}
+  }catch(error){set("v1ltExifStatus",error.message||"Gagal membaca foto.","error")}finally{$("v1ltExifFile").disabled=false}
  });
  let paletteCss="";
  $("v1ltPaletteFile")?.addEventListener("change",async()=>{
   const file=$("v1ltPaletteFile").files?.[0];if(!file)return;
-  set("v1ltPaletteStatus","Menganalisis warna dominan…");$("v1ltPaletteDownload").disabled=true;$("v1ltPaletteResult").replaceChildren();
+  set("v1ltPaletteStatus","Menganalisis warna dominan…");$("v1ltPaletteFile").disabled=true;paletteCss="";$("v1ltPaletteDownload").disabled=true;$("v1ltPaletteResult").replaceChildren();
   try{
    const bitmap=await core.imageBitmap(file),scale=Math.min(1,120/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
@@ -85,7 +85,7 @@ stage.register("image-lightweight",(root,core)=>{
    colors.forEach(color=>{const swatch=document.createElement("div");swatch.className="v1lt-swatch";const sample=document.createElement("i");sample.style.background=hex(color);const label=document.createElement("span");label.textContent=hex(color);swatch.append(sample,label);result.append(swatch)});
    paletteCss=":root {\n"+colors.map((color,index)=>"  --aryanzz-color-"+(index+1)+": "+hex(color)+";").join("\n")+"\n}\n";
    $("v1ltPaletteDownload").disabled=false;set("v1ltPaletteStatus","Berhasil menemukan "+colors.length+" warna dominan. Unduh file CSS untuk menyimpan palet.","success");
-  }catch(error){set("v1ltPaletteStatus",error.message||"Gagal menganalisis gambar.","error")}
+  }catch(error){set("v1ltPaletteStatus",error.message||"Gagal menganalisis gambar.","error")}finally{$("v1ltPaletteFile").disabled=false}
  });
  $("v1ltPaletteDownload")?.addEventListener("click",()=>{if(paletteCss)core.downloadBlob(new Blob([paletteCss],{type:"text/css;charset=utf-8"}),"aryanzz-color-palette.css")});
  const blurCanvas=$("v1ltBlurCanvas"),blurCtx=blurCanvas?.getContext("2d"),blurSource=document.createElement("canvas");
@@ -166,7 +166,7 @@ stage.register("image-lightweight",(root,core)=>{
   const file=$("v1ltBlurFile").files?.[0];if(!file)return;
   set("v1ltBlurStatus","Menyiapkan gambar…");
   try{
-   blurBitmap?.close?.();blurBitmap=await core.imageBitmap(file);blurScale=Math.min(1,1600/Math.max(blurBitmap.width,blurBitmap.height));
+   const bitmap=await core.imageBitmap(file);blurBitmap?.close?.();blurBitmap=bitmap;blurScale=Math.min(1,1600/Math.max(blurBitmap.width,blurBitmap.height));
    blurCanvas.width=Math.max(1,Math.round(blurBitmap.width*blurScale));blurCanvas.height=Math.max(1,Math.round(blurBitmap.height*blurScale));
    blurSource.width=blurCanvas.width;blurSource.height=blurCanvas.height;blurSource.getContext("2d").drawImage(blurBitmap,0,0,blurCanvas.width,blurCanvas.height);
    blurEffects={blur:null,pixel:null};blurStrokes=[];blurDrawing=null;blurPendingPoint=null;blurPointerId=null;
@@ -211,31 +211,42 @@ stage.register("image-lightweight",(root,core)=>{
   }catch(error){set("v1ltBlurStatus",error.message||"Gagal mengekspor gambar.","error")}
  });
  const stickerCanvas=$("v1ltStickerCanvas"),stickerCtx=stickerCanvas?.getContext("2d"),stickerBase=document.createElement("canvas");
- let stickerBitmap=null,stickerDrawing=false,stickerPoint=null,stickerScale=1;
+ let stickerBitmap=null,stickerDrawing=false,stickerPoint=null,stickerScale=1,stickerPointer=null;
  function stickerCoords(event){const rect=stickerCanvas.getBoundingClientRect();return {x:(event.clientX-rect.left)*stickerCanvas.width/rect.width,y:(event.clientY-rect.top)*stickerCanvas.height/rect.height}}
  function stickerBrush(point){
   const ctx=stickerCtx,r=Number($("v1ltStickerBrush").value)/2,mode=$("v1ltStickerMode").value;
   ctx.save();ctx.beginPath();ctx.arc(point.x,point.y,r,0,Math.PI*2);ctx.clip();
   if(mode==="erase"){ctx.globalCompositeOperation="destination-out";ctx.fillStyle="#000";ctx.fillRect(point.x-r,point.y-r,r*2,r*2)}
-  else{ctx.globalCompositeOperation="source-over";ctx.drawImage(stickerBase,0,0)}
+  else{ctx.clearRect(point.x-r,point.y-r,r*2,r*2);ctx.globalCompositeOperation="source-over";ctx.drawImage(stickerBase,0,0)}
   ctx.restore();
  }
- function stickerRender(){if(!stickerBitmap)return;stickerCtx.clearRect(0,0,stickerCanvas.width,stickerCanvas.height);stickerCtx.drawImage(stickerBase,0,0);if(stickerDrawing&&stickerPoint){stickerCtx.save();stickerCtx.strokeStyle="rgba(112,175,255,.8)";stickerCtx.lineWidth=1.5;stickerCtx.beginPath();stickerCtx.arc(stickerPoint.x,stickerPoint.y,Number($("v1ltStickerBrush").value)/2,0,Math.PI*2);stickerCtx.stroke();stickerCtx.restore()}}
+ function stickerRender(){if(!stickerBitmap)return;stickerCtx.clearRect(0,0,stickerCanvas.width,stickerCanvas.height);stickerCtx.drawImage(stickerBase,0,0)}
+ function stickerSegment(point){
+  const last=stickerPoint||point,dx=point.x-last.x,dy=point.y-last.y;
+  const distance=Math.hypot(dx,dy),spacing=Math.max(1,Math.min(8,Number($("v1ltStickerBrush").value)*.18));
+  const steps=Math.max(1,Math.ceil(distance/spacing));
+  for(let i=1;i<=steps;i++)stickerBrush({x:last.x+dx*i/steps,y:last.y+dy*i/steps});
+  stickerPoint=point;
+ }
  $("v1ltStickerFile")?.addEventListener("change",async()=>{
   const file=$("v1ltStickerFile").files?.[0];if(!file)return;
   try{
-   stickerBitmap?.close?.();stickerBitmap=await core.imageBitmap(file);stickerScale=Math.min(1,1600/Math.max(stickerBitmap.width,stickerBitmap.height));
-   stickerCanvas.width=Math.round(stickerBitmap.width*stickerScale);stickerCanvas.height=Math.round(stickerBitmap.height*stickerScale);
+   const bitmap=await core.imageBitmap(file);stickerBitmap?.close?.();stickerBitmap=bitmap;stickerScale=Math.min(1,1600/Math.max(stickerBitmap.width,stickerBitmap.height));
+   stickerCanvas.width=Math.max(1,Math.round(stickerBitmap.width*stickerScale));stickerCanvas.height=Math.max(1,Math.round(stickerBitmap.height*stickerScale));
    stickerBase.width=stickerCanvas.width;stickerBase.height=stickerCanvas.height;stickerBase.getContext("2d").drawImage(stickerBitmap,0,0,stickerCanvas.width,stickerCanvas.height);
    stickerCanvas.hidden=false;stickerRender();$("v1ltStickerReset").disabled=false;$("v1ltStickerExport").disabled=false;set("v1ltStickerStatus","Gambar siap. Hapus latar dengan kuas, atau langsung tambahkan outline.","success");
   }catch(error){set("v1ltStickerStatus",error.message,"error")}
  });
  $("v1ltStickerBrush")?.addEventListener("input",()=>{$("v1ltStickerBrushValue").textContent=$("v1ltStickerBrush").value+" px"});
  $("v1ltStickerOutline")?.addEventListener("input",()=>{$("v1ltStickerOutlineValue").textContent=$("v1ltStickerOutline").value+" px"});
- stickerCanvas?.addEventListener("pointerdown",event=>{if(!stickerBitmap)return;stickerCanvas.setPointerCapture(event.pointerId);stickerDrawing=true;stickerPoint=stickerCoords(event);stickerBrush(stickerPoint)});
- stickerCanvas?.addEventListener("pointermove",event=>{if(!stickerDrawing)return;const point=stickerCoords(event);if(!stickerPoint||Math.hypot(point.x-stickerPoint.x,point.y-stickerPoint.y)>Math.max(2,Number($("v1ltStickerBrush").value)*.18)){stickerPoint=point;stickerBrush(point)}});
- function endSticker(){stickerDrawing=false;stickerPoint=null;}
- stickerCanvas?.addEventListener("pointerup",endSticker);stickerCanvas?.addEventListener("pointercancel",endSticker);
+ stickerCanvas?.addEventListener("pointerdown",event=>{
+  if(!stickerBitmap||!event.isPrimary||event.button!==0)return;
+  event.preventDefault();stickerPointer=event.pointerId;stickerDrawing=true;stickerPoint=stickerCoords(event);
+  try{stickerCanvas.setPointerCapture(event.pointerId)}catch{}stickerBrush(stickerPoint);
+ });
+ stickerCanvas?.addEventListener("pointermove",event=>{if(!stickerDrawing||event.pointerId!==stickerPointer)return;event.preventDefault();stickerSegment(stickerCoords(event))});
+ function endSticker(event){if(event&&event.pointerId!==stickerPointer)return;if(event?.type==="pointerup"&&stickerDrawing)stickerSegment(stickerCoords(event));stickerDrawing=false;stickerPoint=null;stickerPointer=null;}
+ stickerCanvas?.addEventListener("pointerup",endSticker);stickerCanvas?.addEventListener("pointercancel",endSticker);stickerCanvas?.addEventListener("lostpointercapture",endSticker);stickerCanvas?.addEventListener("contextmenu",event=>event.preventDefault());
  $("v1ltStickerReset")?.addEventListener("click",()=>{if(!stickerBitmap)return;stickerCtx.clearRect(0,0,stickerCanvas.width,stickerCanvas.height);stickerCtx.drawImage(stickerBase,0,0);set("v1ltStickerStatus","Gambar dikembalikan ke file awal.","success")});
  $("v1ltStickerExport")?.addEventListener("click",async()=>{
   try{
@@ -246,9 +257,9 @@ stage.register("image-lightweight",(root,core)=>{
    const steps=outline>0?Math.min(64,Math.max(12,Math.ceil(outline*2))):0;
    for(let i=0;i<steps;i++){const angle=i/steps*Math.PI*2;sctx.drawImage(edited,pad+Math.cos(angle)*outline,pad+Math.sin(angle)*outline)}
    if(outline>0){sctx.globalCompositeOperation="source-in";sctx.fillStyle=$("v1ltStickerColor").value;sctx.fillRect(0,0,silhouette.width,silhouette.height);sctx.globalCompositeOperation="source-over"}
-   if($("v1ltStickerShadow").checked){outCtx.shadowColor="rgba(0,0,0,.35)";outCtx.shadowBlur=15;outCtx.shadowOffsetY=5;outCtx.drawImage(silhouette,0,0);outCtx.shadowColor="transparent";outCtx.shadowBlur=0;outCtx.shadowOffsetY=0}
+   if($("v1ltStickerShadow").checked){outCtx.shadowColor="rgba(0,0,0,.35)";outCtx.shadowBlur=15;outCtx.shadowOffsetY=5;if(outline>0)outCtx.drawImage(silhouette,0,0);else outCtx.drawImage(edited,pad,pad);outCtx.shadowColor="transparent";outCtx.shadowBlur=0;outCtx.shadowOffsetY=0}
    outCtx.drawImage(silhouette,0,0);outCtx.drawImage(edited,pad,pad);
-   const blob=await core.canvasBlob(out,"image/png");core.downloadBlob(blob,"aryanzz-sticker.png");set("v1ltStickerStatus","Stiker PNG berhasil dibuat dengan latar transparan.","success");
+   const blob=await core.canvasBlob(out,"image/png");core.downloadBlob(blob,"aryanzz-sticker.png");set("v1ltStickerStatus","Stiker PNG berhasil dibuat. Bagian yang dihapus tetap transparan.","success");
   }catch(error){set("v1ltStickerStatus",error.message||"Gagal mengekspor stiker.","error")}
  });
 });
