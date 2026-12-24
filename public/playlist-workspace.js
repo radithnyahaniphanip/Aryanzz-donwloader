@@ -8,7 +8,7 @@ const items=$("playlistItems"),next=$("playlistNext");
 let current=null,controller=null,requestId=0,modeOn=false;
 const seenItems=new Set();
 const element=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
-const setStatus=(message,warning=false)=>{status.textContent=message;status.classList.toggle("warning",warning);};
+const setStatus=(message,warning=false,pending=false)=>{status.textContent=message;status.classList.toggle("warning",warning);status.classList.toggle("ary-quiet-loading",pending);panel.dataset.pending=String(pending);};
 const sourceOf=(value)=>{
  try{
   const u=new URL(value),host=u.hostname.toLowerCase().replace(/^www\./,"");
@@ -216,7 +216,7 @@ async function resolvePlaylist(url,page=1,pageToken=""){
   if(next.disabled)return;
   next.disabled=true;controller?.abort();
  }
- const id=++requestId;setStatus(append?"Memuat item berikutnya…":"Membaca metadata playlist dari sumber…");
+ const id=++requestId;setStatus(append?"Memuat item berikutnya…":"Memeriksa playlist…",false,true);
  try{
   const params=new URLSearchParams({url,page:String(page)});if(pageToken)params.set("pageToken",pageToken);
   const response=await api("/api/playlist/resolve?"+params);
@@ -234,7 +234,7 @@ async function findPlaylists(term){
  reset();const id=++requestId;
  const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
  const provider=chosen==="spotify"?"Spotify":"YouTube";
- setStatus("Mencari playlist "+provider+" yang sesuai judul…");
+ setStatus("Mencari playlist…",false,true);
  try{
   let response,usedFallback=false;
   try{
@@ -271,7 +271,7 @@ async function findPlaylists(term){
    open.addEventListener("click",()=>{query.value=item.url;resolvePlaylist(item.url)});
    card.append(open);searchResults.append(card);
   }
-  setStatus(matches.length?matches.length+" playlist "+provider+" ditemukan."+(usedFallback?" · memakai sumber cadangan YouTube.":""):
+  setStatus(matches.length?matches.length+" playlist "+provider+" ditemukan."+(usedFallback?" · hasil cadangan":""):
    "Belum ada playlist "+provider+" yang cocok. Coba judul lain atau tempel tautannya.");
  }catch(error){
   if(id!==requestId||!modeOn)return;

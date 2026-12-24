@@ -54,7 +54,7 @@ assert.ok(downloader.includes('audioBitrate.hidden=mode.value!=="audio"||!hasAud
  "Verified encoding shows bitrate only when applicable and retains a fallback Chrome save link");
 assert.ok(downloader.includes('if(canSaveOriginalAudio)audioChoices.push(["source-audio","Audio asli · tanpa konversi"])')&&
  downloader.includes('const audioEncoderFailed=!cancelled')&&
- downloader.includes('Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.'),
+ downloader.includes('Pilih Audio asli atau coba lagi.') && downloader.includes('Audio asli · tanpa konversi'),
  "Expose only an explicit original save on supported source candidates; never claim it has the selected encoded bitrate");
 assert.ok(downloader.includes("function downloadServerMp4")&&downloader.includes("function downloadSelfHostedFile")&&!downloader.includes("/api/scrapr/"),
  "Playlist video handoff uses a verified native stream or the configured same-origin yt-dlp backend; no unverified third-party job is used");

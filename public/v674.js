@@ -75,7 +75,7 @@ const releaseMediaSurface=node=>{
  node.replaceChildren();node.hidden=true;
 };
 const mp4SearchControllers=new Set();
-const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
+const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;if(help)help.classList.remove("ary-search-pending-help");};
 const setMode=(v,{preserveLinkWork=false}={})=>{
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
@@ -963,7 +963,7 @@ void offerSintelOriginals(q,kind,selected,requestId,controller);
 void offerSintelAudio(q,kind,selected,requestId,controller);
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
 const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":kind==="audio"?"audio":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
-const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari hasil audio asli dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
+const loading=document.createElement("div");loading.className="v674-search-loading ary-quiet-loading";loading.setAttribute("role","status");loading.textContent=kind==="image"?"Mencari gambar…":kind==="audio"?"Mencari audio…":"Mencari video…";results.append(loading);if(help)help.classList.add("ary-search-pending-help");
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
 try{
@@ -1181,7 +1181,7 @@ results.replaceChildren();
 const note=document.createElement("p");note.className="v674-title-help";note.textContent=String(error?.message||"Pencarian belum tersedia.").slice(0,220);results.append(note);
 showFallback(target,q,kind);
 if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Sumber indeks publik sedang membatasi pencarian atau tidak menemukan hasil yang dapat diperiksa.":selected==="tiktok"||selected==="tiktoklite"?"Hasil kosong bukan berarti video tidak ada di TikTok. Buka TikTok asli lalu tempel tautannya untuk diperiksa.":"Pencarian "+target.name+" belum mengembalikan hasil publik. Periksa sumber aslinya atau gunakan tautan video.";
-}finally{clearTimeout(timeoutId);if(requestId===searchRequestId&&btn){btn.disabled=false;btn.textContent="Cari ⌕"}}
+}finally{clearTimeout(timeoutId);if(requestId===searchRequestId){if(help)help.classList.remove("ary-search-pending-help");if(btn){btn.disabled=false;btn.textContent="Cari ⌕"}}}
 };
 window.aryanzzFindAudioByTitle=(query,platform=selected)=>{
  const title=String(query||"").trim().slice(0,140);if(!title)return;

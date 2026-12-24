@@ -85,7 +85,8 @@ assert.ok(downloader.includes("candidates=selectProviderCandidates(youtubeCandid
 assert.match(downloader, /function providerAudioForVideo\(/, "Social platforms must identify compatible separate audio streams");
 assert.match(downloader, /async function muxSocialVideo\(/, "Social adaptive video/audio streams must be muxed into one output file");
 assert.match(downloader, /!item\.videoOnly\|\|hasCompatibleProviderAudio\(item\)/, "Quality options must include adaptive video only when a compatible audio track exists");
-assert.match(downloader, /Resolusi video sumber tetap/, "Muxing must preserve and report the source video resolution");
+assert.match(downloader, /Menyatukan video dan audio tanpa mengubah resolusi/, "Muxing must state that resolution remains unchanged");
+assert.ok(downloader.includes('"-c","copy"') && downloader.includes('outputExt.toUpperCase()+" "+(Number(videoItem.height)||quality||"asli")+"p siap'), "Muxing copies source tracks and reports the actual output resolution");
 
 assert.match(worker, /const HYBRID_PROVIDER_HEALTH=new Map\(\)/, "Provider health must be cached per Worker isolate");
 assert.match(worker, /status===429\?120000/, "Rate-limited providers must receive a cooldown");

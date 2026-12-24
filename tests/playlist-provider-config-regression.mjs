@@ -44,7 +44,7 @@ assert.ok(playlistUi.includes('"/api/media/playlist-search"')&&playlistUi.includ
  "YouTube title search must retry through the independent public-search route when the primary playlist provider fails.");
 assert.ok(playlistUi.includes('url.hostname==="www.youtube.com"')&&playlistUi.includes('url.pathname==="/playlist"')&&playlistUi.includes('searchParams.get("list")'),
  "Fallback playlist cards must accept only validated public YouTube playlist URLs.");
-assert.ok(playlistUi.includes('memakai sumber cadangan YouTube'),
+assert.ok(playlistUi.includes('usedFallback?" · hasil cadangan":""'),
  "The interface must disclose when playlist results come from the fallback provider.");
 const publicStatus=await (await playlistApi(new Request(statusUrl),{})).json();
 assert.equal(publicStatus.ok,true);
