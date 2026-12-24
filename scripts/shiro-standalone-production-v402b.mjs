@@ -1,0 +1,6 @@
+// Patch exact v402 (CF361) Worker module with same-origin verified dependency.
+import fs from 'node:fs';import crypto from 'node:crypto';
+const [, , input, output]=process.argv;if(!input||!output)throw Error('Supply v402 input and output path.');
+const vendor=fs.readFileSync(new URL('../vendor/shiro/pdf-lib-1.17.1.min.js',import.meta.url),'utf8'),lic=fs.readFileSync(new URL('../vendor/shiro/pdf-lib-1.17.1.LICENSE.txt',import.meta.url),'utf8');
+if(crypto.createHash('sha384').update(vendor).digest('base64')!=='weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI')throw Error('Vendor integrity failed');
+let s=fs.readFileSync(input,'utf8');const a="script.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'";if(s.split(a).length!==2)throw Error('Unexpected input');s=s.replace(a,"script.src='/vendor/pdf-lib-1.17.1.js'").replace("Pustaka dimuat dari CDN terverifikasi.","Pustaka PDF-lib 1.17.1 dimuat dari aset Shiro terverifikasi.").replace("/shiro.js?v=tool-workflow-402","/shiro.js?v=tool-workflow-402b");s+='\n/* PDF-lib 1.17.1 MIT license and verified complete distribution */\nserved.set("/vendor/pdf-lib-1.17.1.js",['+JSON.stringify(vendor)+',"text/javascript; charset=utf-8"]);\nserved.set("/vendor/pdf-lib-1.17.1.LICENSE.txt",['+JSON.stringify(lic)+',"text/plain; charset=utf-8"]);\n';fs.writeFileSync(output,s);
