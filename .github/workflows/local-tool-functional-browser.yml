@@ -12,6 +12,10 @@ on:
       - 'public/wa-quote-generator.js'
       - 'public/index.html'
       - 'public/sw.js'
+      - 'public/update-manager.js'
+      - 'public/arya-effects-settings.js'
+      - 'tests/full-shell-pwa-upgrade-browser.mjs'
+      - 'tests/pwa-update-lifecycle.mjs'
       - 'tests/*functional-browser.mjs'
       - 'tests/network-speed-cancel-browser.mjs'
       - 'tests/pdf-qr-password-browser.mjs'
@@ -50,3 +54,7 @@ jobs:
           node tests/network-speed-cancel-browser.mjs
           node tests/pdf-qr-password-browser.mjs
           node tests/gradient-hash-quote-functional-browser.mjs
+      - name: Verify complete mobile PWA upgrade and protected activity
+        run: |
+          node tests/full-shell-pwa-upgrade-browser.mjs
+          ARYANZZ_TAP_PLAYWRIGHT="$PLAYWRIGHT_MODULE" ARYANZZ_TAP_CHROME="$CHROMIUM_PATH" node tests/pwa-update-lifecycle.mjs

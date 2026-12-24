@@ -75,8 +75,13 @@
       const build=document.querySelector('meta[name="aryanzz-build-id"]')?.content||"";
       if(!build||build.includes("__"))throw new Error("Versi build aktif belum dapat dipastikan. Tidak ada cache yang dihapus.");
       const activeCache=BUILD_PREFIX+build,keys=await caches.keys();
-      if(!keys.includes(activeCache))throw new Error("Cache versi aktif tidak ditemukan. Tidak ada cache yang dihapus.");
-      const stale=keys.filter(name=>name.startsWith(BUILD_PREFIX)&&name!==activeCache);
+      const reg=await navigator.serviceWorker?.getRegistration("/");
+      const workerBuild=worker=>{try{const url=new URL(worker.scriptURL);return url.origin===location.origin&&url.pathname==="/sw.js"?url.searchParams.get("v"):null}catch{return null}};
+      if(!keys.includes(activeCache)||workerBuild(reg?.active)!==build||workerBuild(navigator.serviceWorker?.controller)!==build||reg?.installing||reg?.waiting)throw new Error("Pembaruan cache masih berlangsung atau versi aktif belum cocok. Tidak ada cache yang dihapus.");
+      const marker=await (await caches.open(activeCache)).match("/__aryanzz-local-release-verified-"+build);
+      if(marker?.headers.get("x-aryanzz-verified-build")!==build)throw new Error("Cache versi aktif belum terverifikasi. Tidak ada cache yang dihapus.");
+      const previous=marker.headers.get("x-aryanzz-previous-build");
+      const stale=keys.filter(name=>/^aryanzz-build-\d+\.\d+\.\d+$/.test(name)&&name!==activeCache&&name!==BUILD_PREFIX+previous);
       const results=await Promise.all(stale.map(name=>caches.delete(name))),removed=results.filter(Boolean).length;
       setStatus(removed?removed+" cache PWA versi lama dibersihkan. Cache aktif dipertahankan; akun, Credits, riwayat, antrean unduhan, dan Pustaka tidak dihapus.":"Tidak ada cache PWA versi lama. Cache aktif dan seluruh data pengguna tetap aman.");
     }catch(error){setStatus(String(error?.message||"Cache tidak dapat dibersihkan."),true)}

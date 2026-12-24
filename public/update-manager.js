@@ -393,6 +393,26 @@ async function showAvailable(m){
   "available-action-"+m.buildId,details.length?details:["Rincian versi tersedia setelah tersinkron."],
   {type:"update-install",version:m.buildId,label:"Pasang pembaruan"});
 }
+// A fresh network HTML document can already match the newest release while
+// the previous service worker remains active (e.g. an interrupted cache
+// install). Repair that mismatch without asking the user to wipe storage.
+// Respect explicit pending/retry UI and do not interrupt an active edit.
+let repairTimer=0;
+async function repairCurrentWorker(m){
+ if(!SW||m.buildId!==localVersion||readPending()?.version===m.buildId)return false;
+ const reg=await SW.getRegistration("/").catch(()=>null);
+ if(!ownsRegistration(reg))return false;
+ const incumbent=SW.controller||reg.active;
+ if(!workerIsOurs(incumbent)||workerTargets(incumbent,m.buildId))return false;
+ if(protectedActivity()||document.visibilityState==="hidden"||navigator.onLine===false){
+  if(!repairTimer)repairTimer=setTimeout(()=>{repairTimer=0;void checkVersion(true);},15000);
+  return true;
+ }
+ clearTimeout(repairTimer);repairTimer=0;
+ savePending(m.buildId);
+ void startUpdate(m.buildId);
+ return true;
+}
 async function checkVersion(force=false){
  if(checking||install||phase==="checking-install"||document.visibilityState==="hidden")return;
  const now=Date.now();
@@ -403,6 +423,7 @@ async function checkVersion(force=false){
   void fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)})
     .then(r=>r.ok?r.json():null).then(data=>{if(data)checkMaintenance(data);}).catch(()=>{});
   if(await acknowledgeActive(m.buildId)||await recoverPending(m))return;
+  if(await repairCurrentWorker(m))return;
   if(newer(m.buildId,localVersion)){
    if(!["error","paused","reload-needed"].includes(phase))void showAvailable(m);
   }else if(m.buildId===localVersion&&releaseMarker()!==m.buildId){clearLocalUpdateUrl();}
