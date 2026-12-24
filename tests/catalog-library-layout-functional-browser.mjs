@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json'};
+const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav'};
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 let role='guest',rename=false,adminCalls=0;const guest={id:'ARY-FIXTURE123',role:'guest',guest:true,fullName:'Fixture Visitor'},owner={id:'ARY-ZFTLQPEX92',role:'owner',fullName:'Fixture Owner'};
 const server=createServer(async(req,res)=>{try{
@@ -30,6 +30,7 @@ try{
   const ctx=await browser.newContext({viewport:viewport||(desktop?{width:1440,height:900}:{width:390,height:844}),isMobile:!desktop,hasTouch:!desktop,acceptDownloads:true});contexts.push(ctx);
   await ctx.route('**/*',r=>r.request().url().startsWith(base)||r.request().url().startsWith('blob:')?r.continue():r.abort());
   if(seed)await ctx.addInitScript(({base,forged})=>{if(window.top!==window||location.origin!==base||sessionStorage.getItem('fixture-seeded'))return;sessionStorage.setItem('fixture-seeded','1');localStorage.setItem('aryanzz.public.guest.id.v1',forged?'ARY-ZFTLQPEX92':'ARY-FIXTURE123');localStorage.setItem('aryanzz.profile.info.v25',JSON.stringify({name:'QA VISITOR TEST',bio:'Visitor fixture only'}));localStorage.setItem('aryanzz.history.v2',JSON.stringify([{url:'https://example.com/old.mp4',name:'Old record',mode:'video',at:1}]));localStorage.setItem('aryanzz.owner.links.v28',JSON.stringify({github:'https://example.com/spoof'}));},{base,forged});
+  await ctx.addInitScript(()=>{if(window.top!==window)return;const real=HTMLMediaElement.prototype.play;window.clickSounds=[];HTMLMediaElement.prototype.play=function(){const isClick=this.currentSrc.includes("tool-click.wav")||this.src.includes("tool-click.wav");const promise=real.apply(this,arguments);if(isClick)promise.then(()=>window.clickSounds.push({played:true,volume:this.volume,duration:this.duration}),()=>window.clickSounds.push({played:false}));return promise;};});
   const page=await ctx.newPage();const cdp=await ctx.newCDPSession(page);await cdp.send('Network.setBypassServiceWorker',{bypass:true});return page;
  };
  const waitReady=async p=>{await p.waitForFunction(()=>window.ARYANZZWorkspaceNavigation);await p.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady;});};
@@ -51,15 +52,41 @@ try{
   if(process.env.ARYANZZ_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_SCREENSHOTS+"/catalog-"+width+".png"});
   assert.equal(catalog.count,45);assert.equal(catalog.missing,false);assert.equal(catalog.icons,45);assert.ok(Math.abs(catalog.firstWidth-catalog.secondWidth)<=2);assert.ok(Math.abs(catalog.firstY-catalog.secondY)<=3);assert.ok(catalog.overflow<=4);if(width<600)assert.ok(catalog.firstY<=350);
   await page.locator("#toolSearch").fill("hash");assert.equal(await page.locator("#toolGrid .tool:not([hidden])").count(),2);assert.ok(await page.locator("#aryLabCatalogGrid [data-lab-id]:not([hidden])").count()>0);await page.locator("#aryToolSearchClear").click();assert.equal(await page.locator("#toolGrid .tool:not([hidden])").count(),45);
-  await page.locator('[data-tool-filter="lab"]').click();assert.equal(await page.locator("#aryLabCatalogGrid [data-lab-id]:not([hidden])").count(),100);assert.equal(await page.locator("#toolGrid .tool:not([hidden])").count(),0);
+  await page.locator('[data-tool-filter="lab"]').click();assert.equal(await page.locator("#aryLabCatalogGrid [data-lab-id]:not([hidden])").count(),100);assert.equal(await page.locator("#aryLabCatalogGrid .ary-tool-cover svg[data-art-key]").count(),100);assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll("#aryLabCatalogGrid .ary-tool-cover svg")].map(s=>s.dataset.artKey)).size),100);assert.equal(await page.locator("#toolGrid .tool:not([hidden])").count(),0);
   await page.locator('[data-lab-id="uppercase"]').click();await active(page,"toolbox100");assert.equal(new URL(page.url()).pathname,"/tools/lab-uppercase");assert.equal(await page.locator("#t100Title").innerText(),"Uppercase Converter");await page.locator("#t100Input").fill("hello");await page.locator("#t100Run").click();await page.waitForFunction(()=>document.querySelector("#t100Output").value==="HELLO");await page.reload({waitUntil:"domcontentloaded"});await waitReady(page);await active(page,"toolbox100");assert.equal(await page.locator("#t100Title").innerText(),"Uppercase Converter");assert.equal(await page.locator("#toolbox100").getAttribute("data-lab-focused"),"1");assert.equal(await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().length),100);
   if(width===360){
-   const results=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().map(r=>{const ok=window.ARYANZZWorkspaceNavigation.openRoute(r.slug,"replace");return {ok,title:document.getElementById("t100Title").textContent===r.title,path:location.pathname==="/tools/"+r.slug,focused:document.getElementById("toolbox100").dataset.labFocused==="1",slug:r.slug};}));
-   assert.equal(new Set(results.map(r=>r.slug)).size,100);assert.ok(results.every(r=>r.ok&&r.title&&r.path&&r.focused));console.log("PASS all 100 dedicated local route selections");
+   const results=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().map(r=>{const ok=window.ARYANZZWorkspaceNavigation.openRoute(r.slug,"replace");return {ok,title:document.getElementById("t100Title").textContent===r.title,path:location.pathname==="/tools/"+r.slug,focused:document.getElementById("toolbox100").dataset.labFocused==="1",art:!!document.querySelector("#toolbox100 .t100-selected .ary-tool-cover svg"),slug:r.slug};}));
+   assert.equal(new Set(results.map(r=>r.slug)).size,100);assert.ok(results.every(r=>r.ok&&r.title&&r.path&&r.focused&&r.art));console.log("PASS all 100 dedicated local route selections");
    await page.goto(base+"/tools/uppercase-converter",{waitUntil:"domcontentloaded"});await waitReady(page);await active(page,"toolbox100");assert.equal(new URL(page.url()).pathname,"/tools/lab-uppercase");
    const cold=await make({seed:false,viewport:{width,height}});await go(cold,"lab-uppercase");await active(cold,"toolbox100");assert.equal(await cold.locator("#aryAuthGate").isVisible(),false);await cold.context().close();
   }await page.locator(".ary-tools-back").click();await active(page,"allTools");await page.locator('[data-tool-filter="all"]').click();
-  await page.locator("#aryCatalogEffects summary").click();assert.equal(await page.locator("#aryaToolsMotionStyle").isVisible(),true);await page.locator("#aryCatalogEffects summary").click();
+  await page.locator("#aryCatalogEffects summary").click();assert.equal(await page.locator("#aryaToolsMotionStyle").isVisible(),true);
+  if(width===360){
+   await page.waitForFunction(()=>window.clickSounds.some(s=>s.played));const sound=await page.evaluate(()=>window.clickSounds.find(s=>s.played));assert.equal(sound.volume,.16);assert.ok(sound.duration>0&&sound.duration<.1);
+   await page.locator("#aryToolClickSfx").click();assert.equal(await page.locator("#aryToolClickSfx").getAttribute("aria-pressed"),"false");const before=await page.evaluate(()=>window.clickSounds.length);await page.locator('nav.nav [data-nav="history"]').click();await active(page,"history");await page.locator('nav.nav [data-nav="allTools"]').click();await active(page,"allTools");await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>window.clickSounds.length),before);
+   console.log("PASS licensed click sound actual playback and persisted off toggle");
+  }
+  if(await page.locator("#aryCatalogEffects").getAttribute("open")!==null)await page.locator("#aryCatalogEffects summary").click();
+  if(width===390){
+   const main=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listRoutes());
+   const stage=main.filter(r=>r.panelId==="v1LightTools");
+   assert.equal(main.length,45);assert.equal(stage.length,14);
+   for(const r of main){
+    await page.evaluate(slug=>window.ARYANZZWorkspaceNavigation.openRoute(slug,"replace"),r.slug);
+    const actual=await page.evaluate(()=>document.querySelector("#toolsArea > .panel.active")?.id);
+    assert.ok(actual===r.panelId||actual==="membership",r.slug+" should resolve main or gated panel");
+    if(r.panelId==="v1LightTools"){
+     const view=page.locator('#v1LightTools [data-v1lt-view="'+r.toolId+'"]:not([hidden])');await view.waitFor({state:"visible"});
+     assert.equal(await page.locator("#v1LightTools .v1lt-hero").isVisible(),false);
+     assert.equal(await view.locator(".v1lt-back").isVisible(),false);
+     assert.equal(await view.locator(".ary-tool-cover svg").count(),1);
+     const y=await view.evaluate(el=>Math.round((el.querySelector(".v1lt-upload,.v1lt-field-label,.v1lt-control-grid")||el).getBoundingClientRect().top));assert.ok(y<340,r.slug+" first input "+y);
+    }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4),r.slug+" overflows");
+   }
+   console.log("PASS 45 main route identities and all 14 compact stage-one input surfaces");
+   await page.evaluate(()=>window.aryanzzShowPanel("allTools"));await active(page,"allTools");
+  }
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(100);await page.locator('nav.nav [data-nav="owner"]').click();await active(page,'owner');await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>window.scrollY<=4),"nav Owner should reset scroll");
   await page.locator('nav.nav [data-nav="history"]').click();await active(page,'history');await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>window.scrollY<=4),"nav Pustaka should reset scroll");
   await page.context().close();

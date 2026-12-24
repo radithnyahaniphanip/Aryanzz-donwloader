@@ -200,11 +200,20 @@ function csvString(headers,rows){
 function openTool(id){
  const hub=q("#v1ltHub");
  if(!loaded){pendingTool=id;return}
+ root.dataset.focusedTool=id||"";
  qa("[data-v1lt-view]").forEach(view=>view.hidden=view.dataset.v1ltView!==id);
  if(hub)hub.hidden=!!id;
  if(!id){if(hub)hub.hidden=false;return}
  const view=q('[data-v1lt-view="'+CSS.escape(id)+'"]');
- if(view)view.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ if(view){
+  const head=view.querySelector(".v1lt-view-head"),title=head?.querySelector("h3")?.textContent;
+  if(head&&!head.querySelector(".ary-tool-cover")&&window.ARYANZZToolArtwork?.makeCover){
+   const category=id.startsWith("video-")?"video":id.startsWith("image-")?"image":id.startsWith("file-")?"file":"utility";
+   head.append(window.ARYANZZToolArtwork.makeCover(id,title,category));
+  }
+  // The dedicated route owns scroll restoration. Never jump past its header.
+  if(!document.body.dataset.aryToolId)view.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ }
 }
 function back(){if(document.body.dataset.aryToolSlug&&typeof window.aryanzzShowPanel==="function"){window.aryanzzShowPanel("allTools");return}openTool("")}
 const api={q,qa,status,formatBytes,safeName,uniqueName,downloadBlob,resultPairs,fileRow,readFile,imageBitmap,canvasBlob,waitEvent,createZip,extractZip,parseCsv,csvString,openTool,back,MAX_FILE,MAX_TOTAL,MAX_ENTRIES};
