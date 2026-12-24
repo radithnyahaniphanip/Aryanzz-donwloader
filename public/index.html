@@ -625,9 +625,9 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <p id="installMsg" class="ary-android-status" role="status" aria-live="polite">Instalasi melalui Chrome Android · aplikasi web (PWA).</p>
 </section>
 <p class="v674-home-foot">Unduh konten milikmu atau yang diizinkan.</p></section><section id="toolsArea" hidden><div class="panel card all-tools-panel v674-tools-panel" id="allTools">
-<div class="v674-tools-head"><div><span class="section-kicker">EXPLORE · ARYANZZ</span><h2>Pusat Alat</h2><span id="aryToolsBuild" class="ary-tools-build" aria-label="Versi halaman">V2 · Build __ARYANZZ_VERSION__</span><p>Pilih satu alat untuk membuka ruang kerja tersendiri. Cari alat atau kategori sesuai kebutuhan.</p></div><div class="v674-tools-orb" aria-hidden="true">✦</div></div>
-<label class="v674-search-label" for="toolSearch">CARI ALAT</label><input class="field v674-tool-search" id="toolSearch" type="search" placeholder="Cari alat: video, gambar, PDF, QR, warna..." autocomplete="off">
-<div class="v674-tool-filters" id="toolFilters" role="group" aria-label="Filter kategori alat"><button class="active" type="button" data-tool-filter="all" aria-pressed="true">Semua</button><button type="button" data-tool-filter="media" aria-pressed="false">Media</button><button type="button" data-tool-filter="video" aria-pressed="false">Video</button><button type="button" data-tool-filter="image" aria-pressed="false">Gambar</button><button type="button" data-tool-filter="file" aria-pressed="false">File</button><button type="button" data-tool-filter="creative" aria-pressed="false">Kreatif</button><button type="button" data-tool-filter="utility" aria-pressed="false">Utilitas</button><button type="button" data-tool-filter="personal" aria-pressed="false">Personal</button><button type="button" data-tool-filter="guide" aria-pressed="false">Panduan</button></div>
+<div class="v674-tools-head"><div><span class="section-kicker">RUANG KERJA</span><h2>Pusat Alat <span class="v674-tools-orb" aria-hidden="true">✦</span></h2><p>Temukan alat yang kamu butuhkan.</p></div><span id="aryToolsBuild" class="ary-tools-build" aria-label="Versi halaman">V2 · Build __ARYANZZ_VERSION__</span></div>
+<label class="v674-search-label" for="toolSearch">Cari alat</label><div class="ary-catalog-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input class="field v674-tool-search" id="toolSearch" type="search" placeholder="Cari alat…" autocomplete="off"><button id="aryToolSearchClear" type="button" aria-label="Hapus pencarian alat" hidden>×</button></div>
+<div class="v674-tool-filters" id="toolFilters" role="group" aria-label="Filter kategori alat"><button class="active" type="button" data-tool-filter="all" aria-pressed="true">Semua</button><button type="button" data-tool-filter="lab" aria-pressed="false">Alat lokal</button><button type="button" data-tool-filter="media" aria-pressed="false">Media</button><button type="button" data-tool-filter="video" aria-pressed="false">Video</button><button type="button" data-tool-filter="image" aria-pressed="false">Gambar</button><button type="button" data-tool-filter="file" aria-pressed="false">File</button><button type="button" data-tool-filter="creative" aria-pressed="false">Kreatif</button><button type="button" data-tool-filter="utility" aria-pressed="false">Utilitas</button><button type="button" data-tool-filter="personal" aria-pressed="false">Personal</button><button type="button" data-tool-filter="guide" aria-pressed="false">Panduan</button></div>
 <div class="ary-tools-results-meta" id="toolResultsMeta" role="status" aria-live="polite">Memuat daftar alat…</div>
 <div class="all-tools-grid v674-tool-grid" id="toolGrid">
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
@@ -680,7 +680,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="tool" type="button" data-panel="v1LightTools" data-v1lt-open="dev-jwt" data-category="utility"><div class="ico">{ }</div><b>JWT Decoder</b><small>Baca header dan payload JWT tanpa mengirim token ke server.</small><span class="v674-tool-category">DEVELOPER · LOCAL</span></button>
 <button class="tool" type="button" data-panel="v1LightTools" data-v1lt-open="dev-regex" data-category="utility"><div class="ico">.*</div><b>Regex Playground</b><small>Uji regex dalam Web Worker dengan batas waktu.</small><span class="v674-tool-category">DEVELOPER · LOCAL</span></button>
 </div>
-<p class="v674-no-tools" id="toolEmpty" hidden>Tools tidak ditemukan. Coba kata kunci lain.</p></div>
+<section id="aryLabCatalog" class="ary-lab-catalog" hidden aria-label="100 alat lokal"><h3 id="aryLabCatalogHeading">100 alat lokal</h3><div id="aryLabCatalogGrid"></div></section><p class="v674-no-tools" id="toolEmpty" hidden>Tools tidak ditemukan. Coba kata kunci lain.</p></div>
 
 <div class="panel card ary-apk-panel" id="codeToApk" hidden>
   <div class="ary-apk-header"><div><span class="ary-apk-kicker">ARYANZZ · DEVELOPER STUDIO</span><h2>Code to APK</h2><p>Siapkan proyek aplikasi Android dari kode milikmu.</p></div><span class="ary-apk-brandicon" aria-hidden="true">⌘</span></div>
@@ -1588,8 +1588,8 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <p id="aryMembersAccessNotice" class="ary-members-empty">Dashboard daftar ID dan perangkat hanya ditampilkan untuk Admin. Kamu tetap bisa mengatur izin data perangkat sendiri di atas.</p>
 </div>
 <div class="panel card ary-library-panel" id="history">
-  <div class="ary-library-hero"><div><span class="section-kicker">KOLEKSI PRIBADI · MEDIA VAULT</span><h2>Pustaka</h2><p>Satu tempat untuk riwayat media, tautan favorit, pencarian, dan cadangan koleksi di perangkat ini.</p></div><div class="ary-library-mark">▤</div></div>
-  <div class="ary-library-stats"><div><span>RIWAYAT</span><b id="aryLibraryHistoryCount">0</b></div><div><span>FAVORIT</span><b id="aryLibraryFavoriteCount">0</b></div><div><span>PENYIMPANAN</span><b>LOKAL</b></div></div>
+  <div class="ary-library-hero"><div><span class="section-kicker">KOLEKSI PRIBADI</span><h2>Pustaka</h2><p>Riwayat dan favorit di perangkat ini.</p></div><div class="ary-library-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 4h4"/></svg></div></div>
+  <div class="ary-library-stats"><div><b id="aryLibraryHistoryCount">0</b><span>Riwayat</span></div><div><b id="aryLibraryFavoriteCount">0</b><span>Favorit</span></div><div><span class="ary-library-storage"><i></i>Lokal</span></div></div>
   <div class="ary-library-switch" role="tablist" aria-label="Kategori pustaka">
     <button type="button" class="active" id="aryLibraryHistoryTab" role="tab" aria-selected="true" aria-controls="aryLibraryHistoryView">◷ Riwayat <span id="aryLibraryHistoryBadge">0</span></button>
     <button type="button" id="aryLibraryFavoriteTab" role="tab" aria-selected="false" aria-controls="aryLibraryFavoriteView">♡ Favorit <span id="aryLibraryFavoriteBadge">0</span></button>
@@ -1597,29 +1597,29 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <div class="ary-library-toolbar">
     <label class="ary-library-search" for="aryLibrarySearch"><span aria-hidden="true">⌕</span><input id="aryLibrarySearch" type="search" autocomplete="off" placeholder="Cari dalam Pustaka…"></label>
     <div class="ary-library-filter-row">
-      <label for="aryLibraryMediaFilter">Jenis media <select id="aryLibraryMediaFilter"><option value="all">Semua</option><option value="video">Video</option><option value="audio">Audio</option><option value="image">Gambar</option></select></label>
-      <label for="aryLibrarySort">Urutkan <select id="aryLibrarySort"><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="name">Nama A–Z</option></select></label>
-      <button id="aryLibraryClearSearch" type="button" class="ary-library-clear-filter">Reset filter</button>
+      <label for="aryLibraryMediaFilter"><span class="ary-library-filter-label">Jenis media</span><select id="aryLibraryMediaFilter"><option value="all">Semua</option><option value="video">Video</option><option value="audio">Audio</option><option value="image">Gambar</option></select></label>
+      <label for="aryLibrarySort"><span class="ary-library-filter-label">Urutkan</span><select id="aryLibrarySort"><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="name">Nama A–Z</option></select></label>
+      <button id="aryLibraryClearSearch" type="button" class="ary-library-clear-filter" aria-label="Reset filter">Reset</button>
     </div>
-    <span class="ary-library-storage"><i></i> Tersimpan lokal</span>
+
   </div>
   <section class="ary-library-view active" id="aryLibraryHistoryView" role="tabpanel" aria-labelledby="aryLibraryHistoryTab">
-    <div class="ary-library-section-head"><div><h3>Aktivitas terbaru</h3><p>Riwayat pada perangkat ini.</p></div><button class="tag" id="clearHistoryV2" type="button">Hapus semua</button></div>
+    <div class="ary-library-section-head"><div><h3>Aktivitas</h3></div><button class="tag" id="clearHistoryV2" type="button">Hapus semua</button></div>
     <div id="historyList" class="ary-library-list result"><span class="ary-library-empty">Belum ada riwayat.</span></div>
   </section>
   <section class="ary-library-view" id="aryLibraryFavoriteView" role="tabpanel" aria-labelledby="aryLibraryFavoriteTab" hidden>
-    <div class="ary-library-section-head"><div><h3>Koleksi favorit</h3><p>Simpan item penting agar mudah ditemukan lagi.</p></div><button class="tag" id="clearFavoritesV2" type="button">Hapus semua</button></div>
+    <div class="ary-library-section-head"><div><h3>Koleksi favorit</h3></div><button class="tag" id="clearFavoritesV2" type="button">Hapus semua</button></div>
     <div id="favoriteList" class="ary-library-list result"><span class="ary-library-empty">Belum ada favorit.</span></div>
   </section>
   <div class="ary-library-backup">
-    <div><strong>Cadangan Pustaka</strong><p>Ekspor riwayat dan favorit ke file JSON di HP, atau pulihkan dari cadangan lama tanpa menghapus koleksi yang sudah ada.</p></div>
+    <div><strong>Cadangan Pustaka</strong><small>Simpan atau pulihkan koleksi lokal.</small></div>
     <div class="ary-library-backup-actions">
       <button id="aryLibraryExport" type="button">↓ Cadangkan</button>
       <label for="aryLibraryImport">↑ Pulihkan<input id="aryLibraryImport" type="file" accept=".json,application/json" hidden></label>
     </div>
     <p id="aryLibraryBackupStatus" role="status" aria-live="polite"></p>
   </div>
-  <div class="ary-library-note"><b>Disimpan di perangkat ini</b><p>Riwayat dan favorit tersimpan di browser ini, tidak otomatis tersinkron ke perangkat lain. Cadangkan sebelum membersihkan data Chrome atau berganti HP.</p></div>
+  <p class="ary-library-note">Cadangkan sebelum membersihkan data browser atau berganti HP.</p>
   <details class="ary-library-advanced-backup">
     <summary>Cadangan lengkap profil & pengaturan</summary>
     <section class="v25-profile-card v25-backup-card">
@@ -1982,7 +1982,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </section>
 
 <footer>© <span id="year"></span> ARYANZZ</footer></div>
-<nav class="nav" aria-label="Navigasi utama"><button class="active" data-nav="home"><span class="nav-icon">⌂</span><span>Beranda</span></button><button data-nav="allTools"><span class="nav-icon">✦</span><span>Alat</span></button><button data-nav="history"><span class="nav-icon">◷</span><span>Pustaka</span></button><button data-nav="owner"><span class="nav-icon">♛</span><span>Pemilik</span></button><button data-nav="profile"><span class="nav-icon">◉</span><span>Profil</span></button><button data-nav="membership"><span class="nav-icon">♛</span><span>Paket</span></button></nav>
+<nav class="nav" aria-label="Navigasi utama"><button class="active" data-nav="home"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8v9h-6v-6H9v6H3z"/></svg></span><span>Beranda</span></button><button data-nav="allTools"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span>Alat</span></button><button data-nav="history"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m4-10h4m-4 4h4"/></svg></span><span>Pustaka</span></button><button data-nav="owner"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 15 5l4 1 1 4-1 4-3 3-4 4-4-4-3-3-1-4 1-4 4-1z"/><path d="m9 12 2 2 4-5"/></svg></span><span>Pemilik</span></button><button data-nav="profile"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span>Profil</span></button><button data-nav="membership"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 4-8 4 8 5-5-2 13H5z"/> <path d="M6 22h12"/></svg></span><span>Paket</span></button></nav>
 <script src="/workspace-home.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-layout.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/toolbox-100.js?v=__ARYANZZ_VERSION__"></script>

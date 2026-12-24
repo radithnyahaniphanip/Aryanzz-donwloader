@@ -39,6 +39,7 @@ try{
    assert.equal(await page.getByText("Mesin platform",{exact:true}).count(),0);
    assert.equal(api.some(([path])=>path==="/api/apify/store"),false,"Nowhere on the homepage should initialize Apify");
    await tools.tap();
+   await page.locator("#aryCatalogEffects summary").tap();
    await style.waitFor();
    await style.selectOption("mythos");
    let motion=await selectedMotion();
@@ -66,6 +67,7 @@ try{
    await page.evaluate(()=>window.aryanzzAuthReady);
    await closeWelcome();
    if(!await style.isVisible())await tools.tap();
+   await page.locator("#aryCatalogEffects summary").tap();
    await style.waitFor();
    assert.equal(await style.inputValue(),"legends");
    assert.equal(await page.locator('#allTools [data-panel="apifyCatalog"]').count(),0,"No provider card in the Alat directory");

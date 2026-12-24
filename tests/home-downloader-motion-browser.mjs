@@ -103,7 +103,7 @@ try{
     const home=page.locator('[data-nav="home"]').first(),tools=page.locator('[data-nav="allTools"]').first();
     await tools.tap();
     const toggle=page.locator("#aryaEffectsToggle");
-    await toggle.tap();
+    await page.locator("#aryCatalogEffects summary").tap();await toggle.tap();
     assert.match(await toggle.textContent(),/Mode ringan aktif/);
     await home.tap();
     assert.equal(await hero.isDisabled(),true);

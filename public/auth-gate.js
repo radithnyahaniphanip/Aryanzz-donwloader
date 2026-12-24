@@ -754,6 +754,8 @@
   // Dedicated, local-only tools should not prompt for signup before use. This
   // only affects first-visit onboarding; explicit login and moderation remain.
   function isStandaloneLocalEditor(){
+    const labId=location.pathname.match(/^\/tools\/lab-([a-z0-9-]+)\/?$/)?.[1];
+    if(labId&&window.ARYANZZToolbox100?.catalog?.some(item=>item.id===labId))return true;
     return /^\/tools\/?$/.test(location.pathname)||/^\/tools\/(?:pusat-panduan-interaktif|my-profile|owner-profile|library|avatar-studio|internet-speed-test|website-checker|camera-lab|photo-studio|aryanzz-creator-studio|aryanzz-motion-studio|video-editor-studio|mp4-ke-mp3-converter|emote-studio|pdf-text-tools|qr-generator|password-generator|gradient-studio|file-hash-checker|100-tools-lab|wa-quote-generator|tema-pengalaman|code-to-apk|video-metadata-inspector|video-frame-extractor|video-contact-sheet|exif-inspector|color-palette-extractor|privacy-blur|sticker-maker|zip-creator-extractor|batch-file-renamer|duplicate-file-finder|file-splitter-joiner|csv-viewer-filter|jwt-decoder|regex-playground)\/?$/.test(location.pathname);
   }
   // Auth readiness may arrive between filling a URL and tapping Periksa.

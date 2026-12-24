@@ -19,14 +19,14 @@ function resetPanelScroll(){
   root.style.scrollBehavior=previous;
  });
 }
-const routeBySlug=new Map(),routeByPanel=new Map(),routeByAlias=new Map();
+const routeBySlug=new Map(),routeByPanel=new Map(),routeByAlias=new Map(),labRouteBySlug=new Map();
 // Public permalinks are identifiers, not translations or display headings.
 const panelSlugs={avatarStudio:"avatar-studio",aiStudio:"shiro-aryanzz",worldChat:"obrolan-dunia",privacy:"privasi-notifikasi",speed:"internet-speed-test",checker:"website-checker",linkBypass:"link-bypass",heart:"camera-lab",members:"anggota-pengunjung",membership:"membership-aryanzz",mediaStudio:"media-studio-pro",queue:"smart-queue",editor:"video-editor-studio",motionStudio:"aryanzz-creator-studio",musicFinder:"music-finder",audioStudio:"mp4-ke-mp3-converter",history:"library",waQuoteTools:"wa-quote-generator",toolbox100:"100-tools-lab",emoteStudio:"emote-studio",imageTools:"photo-studio",pdfTools:"pdf-text-tools",codeToApk:"code-to-apk",qrTools:"qr-generator",securityTools:"password-generator",gradientStudio:"gradient-studio",fileHash:"file-hash-checker",colorStudio:"tema-pengalaman",profile:"my-profile",owner:"owner-profile"};
 const stageSlugs={"video-metadata":"video-metadata-inspector","video-frame":"video-frame-extractor","video-sheet":"video-contact-sheet","image-exif":"exif-inspector","image-palette":"color-palette-extractor","image-blur":"privacy-blur","image-sticker":"sticker-maker","file-zip":"zip-creator-extractor","file-rename":"batch-file-renamer","file-duplicates":"duplicate-file-finder","file-split":"file-splitter-joiner","file-csv":"csv-viewer-filter","dev-jwt":"jwt-decoder","dev-regex":"regex-playground"};
-const lookupRoute=slug=>routeBySlug.get(slug)||routeByAlias.get(slug);
+const lookupRoute=slug=>routeBySlug.get(slug)||labRouteBySlug.get(slug)||routeByAlias.get(slug);
 const slugify=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
 function registerToolRoutes(){
- routeBySlug.clear();routeByPanel.clear();routeByAlias.clear();
+ routeBySlug.clear();routeByPanel.clear();routeByAlias.clear();labRouteBySlug.clear();
  toolsArea.querySelectorAll("#toolGrid .tool").forEach(card=>{
   const panelId=String(card.dataset.panel||"").trim();
   const guideId=String(card.dataset.guideOpen||"").trim();
@@ -46,6 +46,11 @@ function registerToolRoutes(){
   if(panelId&&!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
  });
  if(routeByPanel.has("motionStudio"))routeByAlias.set("aryanzz-motion-studio",routeByPanel.get("motionStudio"));
+ for(const item of window.ARYANZZToolbox100?.catalog||[]){
+  const slug="lab-"+item.id,record={slug,title:item.title,description:item.desc,panelId:"toolbox100",toolId:"",guideId:"",category:"utility",icon:"⌘",toolboxId:item.id};
+  labRouteBySlug.set(slug,record);
+  for(const alias of [item.id,slugify(item.title)])if(alias&&!routeBySlug.has(alias)&&!routeByAlias.has(alias))routeByAlias.set(alias,record);
+ }
 }
 function setRouteMetadata(path,title,summary=""){
  const cleanTitle=String(title||"ARYANZZ");
@@ -133,8 +138,9 @@ function showPanel(id,options={}){
   const path="/tools/"+actualRecord.slug;
   setRouteMetadata(path,actualRecord.title,actualRecord.description);
  }
+ if(actualRecord?.toolboxId)window.ARYANZZToolbox100Select?.(actualRecord.toolboxId,true);
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:actualRecord?.toolId||"",toolSlug:actualRecord?.slug||"",toolTitle:actualRecord?.title||"",toolDescription:actualRecord?.description||"",guideId:actualRecord?.guideId||"",category:actualRecord?.category||"tools",icon:actualRecord?.icon||"✦"}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:actualRecord?.toolId||"",toolSlug:actualRecord?.slug||"",toolTitle:actualRecord?.title||"",toolDescription:actualRecord?.description||"",guideId:actualRecord?.guideId||"",toolboxId:actualRecord?.toolboxId||"",category:actualRecord?.category||"tools",icon:actualRecord?.icon||"✦"}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
@@ -185,6 +191,7 @@ window.ARYANZZWorkspaceNavigation=Object.freeze({
   return true;
  },
  restore:restoreRoute,
+ listLabRoutes:()=>Array.from(labRouteBySlug.values(),r=>({...r})),
  listRoutes:()=>Array.from(routeBySlug.values(),record=>({
   slug:record.slug,title:record.title,description:record.description,panelId:record.panelId,
   toolId:record.toolId,guideId:record.guideId,category:record.category,icon:record.icon
