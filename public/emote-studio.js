@@ -142,7 +142,11 @@ async function loadIntoEditor(file){
 }
 $("emoteEditorFile")?.addEventListener("change",event=>{const file=event.target.files?.[0];if(file)loadIntoEditor(file);event.target.value=""});
 function canvasBlob(type="image/png",quality=.92){
- return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Browser gagal membuat file hasil.")),type,quality));
+ if(!state.image&&!state.strokes.length&&!state.objects.length)return Promise.reject(new Error("Tambahkan gambar, teks, atau coretan terlebih dahulu."));
+ // Selection outlines are editor-only; capture a clean canvas synchronously.
+ renderCanvas(false);
+ const promise=new Promise((resolve,reject)=>canvas.toBlob(blob=>blob&&blob.size&&blob.type===type?resolve(blob):reject(new Error("Browser gagal membuat format hasil yang diminta.")),type,quality));
+ renderCanvas(true);return promise;
 }
 function downloadBlob(blob,name){
  if(!(blob instanceof Blob)||!blob.size)throw new Error("Hasil kosong dan tidak dapat diunduh.");

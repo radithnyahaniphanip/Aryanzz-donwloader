@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const state = { bitmap: null, file: null, rotation: 0, objectUrl: "", lastImageUrl: "" };
+  const state = { bitmap: null, file: null, rotation: 0, objectUrl: "", lastImageUrl: "", rotated: null, rotatedAngle: -1, loadSerial: 0 };
   const ratioValues = {"1:1":1,"4:3":4/3,"3:2":3/2,"16:9":16/9,"9:16":9/16,"6:8":6/8};
   const MAX_PIXELS = 24000000;
   const safeText = value => String(value == null ? "" : value);
@@ -26,14 +26,16 @@
     if (resolution === "custom" || ratio === "custom") {
       outW = Math.max(1, Math.min(12000, Number($("imageCustomWidth").value) || 1080));
       outH = Math.max(1, Math.min(12000, Number($("imageCustomHeight").value) || 1080));
+      outW=Math.round(outW);outH=Math.round(outH);
     } else {
       const edge = ({low:480,medium:1080,high:1920,ultra:3840})[resolution] || 1080;
       if (!aspect) aspect = w / h;
-      const actualEdge = Math.min(edge, Math.max(w, h));
+      const actualEdge = Math.max(1,edge);
       if (aspect >= 1) { outW = Math.round(actualEdge); outH = Math.round(actualEdge / aspect); }
       else { outH = Math.round(actualEdge); outW = Math.round(actualEdge * aspect); }
     }
-    if (!outW || !outH) return null;
+    outW=Math.max(1,outW);outH=Math.max(1,outH);
+    if (!Number.isFinite(outW) || !Number.isFinite(outH)) return null;
     if (outW * outH > MAX_PIXELS) {
       const scale = Math.sqrt(MAX_PIXELS / (outW * outH));
       outW = Math.max(1, Math.floor(outW * scale)); outH = Math.max(1, Math.floor(outH * scale));
@@ -60,7 +62,7 @@
       const words=text.split(/\s+/),lines=[];let line="";const maxWidth=width*.84;
       for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word}else line=next}if(line)lines.push(line);
       const shown=lines.slice(0,5),lineHeight=size*1.18,startY=y-(shown.length-1)*lineHeight/2,boxW=Math.min(maxWidth,Math.max(...shown.map(value=>ctx.measureText(value).width))+size*.55),boxH=shown.length*lineHeight+size*.28;
-      ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.roundRect((width-boxW)/2,startY-lineHeight*.55,boxW,boxH,size*.12);ctx.fill();
+      ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();if(ctx.roundRect)ctx.roundRect((width-boxW)/2,startY-lineHeight*.55,boxW,boxH,size*.12);else ctx.rect((width-boxW)/2,startY-lineHeight*.55,boxW,boxH);ctx.fill();
       ctx.fillStyle=$("imageOverlayColor")?.value || "#ffffff";shown.forEach((value,index)=>{ctx.strokeStyle="#0009";ctx.lineWidth=Math.max(2,size*.05);ctx.strokeText(value,width/2,startY+index*lineHeight,maxWidth);ctx.fillText(value,width/2,startY+index*lineHeight,maxWidth)});ctx.restore();
     }
     if(sticker){ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=Math.max(24,width*.12)+"px system-ui";ctx.shadowColor="#000b";ctx.shadowBlur=18*scale;ctx.fillText(sticker,width*.86,height*.16);ctx.restore()}
@@ -75,6 +77,15 @@
   function updateAdvancedReadouts() {
     for(const [id,label,suffix] of [["imageBrightness","imageBrightnessValue","%"],["imageContrast","imageContrastValue","%"],["imageSaturation","imageSaturationValue","%"],["imageBlur","imageBlurValue"," px"],["imageCropX","imageCropXValue","%"],["imageCropY","imageCropYValue","%"]]){const node=$(label),input=$(id);if(node&&input)node.textContent=input.value+suffix}
   }
+  function rotatedSource(dims) {
+    if(state.rotation%360===0)return state.bitmap;
+    if(state.rotated&&state.rotatedAngle===state.rotation)return state.rotated;
+    const canvas=state.rotated||document.createElement("canvas");
+    canvas.width=dims.sourceWidth;canvas.height=dims.sourceHeight;
+    const ctx=canvas.getContext("2d");ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(state.rotation*Math.PI/180);
+    ctx.drawImage(state.bitmap,-state.bitmap.width/2,-state.bitmap.height/2);
+    state.rotated=canvas;state.rotatedAngle=state.rotation;return canvas;
+  }
   function drawPreview() {
     if (!state.bitmap) return;
     const canvas = $("imageEditorCanvas"), empty = $("imageEditorEmpty"), dims = getDimensions();
@@ -86,12 +97,7 @@
     ctx.clearRect(0,0,canvas.width,canvas.height);
     if ($("imageOutputFormat").value === "image/jpeg") { ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height); }
     ctx.filter=imageFilterString();
-    const rotated = document.createElement("canvas");
-    rotated.width = dims.sourceWidth; rotated.height = dims.sourceHeight;
-    const rctx = rotated.getContext("2d");
-    rctx.translate(rotated.width/2,rotated.height/2);
-    rctx.rotate(state.rotation * Math.PI / 180);
-    rctx.drawImage(state.bitmap,-state.bitmap.width/2,-state.bitmap.height/2);
+    const rotated=rotatedSource(dims);
     const ratio = dims.aspect, sourceRatio = rotated.width/rotated.height;
     let sx=0, sy=0, sw=rotated.width, sh=rotated.height;
     if ($("imageFit").value === "cover") {
@@ -110,16 +116,21 @@
   }
   async function loadImage(file) {
     if (!file) return;
+    const serial=++state.loadSerial;
     if (!/^image\/(jpeg|png|webp|gif|avif)$/i.test(file.type)) { status("Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, GIF, atau AVIF.",true); return; }
     try {
-      if (state.bitmap && state.bitmap.close) state.bitmap.close();
-      state.bitmap = await createImageBitmap(file); state.file = file; state.rotation = 0; resetAdvancedControls();
+      if(file.size>35*1024*1024)throw new Error("Ukuran file maksimal 35 MB.");
+      const next=await createImageBitmap(file);
+      if(serial!==state.loadSerial){next.close?.();return false;}
+      if(next.width*next.height>MAX_PIXELS){next.close?.();throw new Error("Gambar terlalu besar. Batas 24 megapiksel.");}
+      state.bitmap?.close?.();if(state.rotated){state.rotated.width=1;state.rotated.height=1;state.rotated=null;}state.rotatedAngle=-1;
+      state.bitmap=next;state.file=file;state.rotation=0;resetAdvancedControls();
       $("imageEditorEmpty").hidden = true;
       $("imageRatio").value = "source";
       syncRatioGallery();
       drawPreview();
-      status("Gambar siap diedit · " + state.bitmap.width + " × " + state.bitmap.height + " px");
-    } catch (error) { status("Gagal membuka gambar: " + safeText(error.message),true); }
+      status("Gambar siap diedit · " + state.bitmap.width + " × " + state.bitmap.height + " px");return true;
+    } catch (error) { if(serial===state.loadSerial)status("Gagal membuka gambar: " + safeText(error.message),true);return false; }
   }
   async function openRemoteImage(rawUrl) {
     let url;
@@ -143,7 +154,7 @@
     if (!blob.size) throw new Error("File gambar kosong.");
     const extension = ({ "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif", "image/avif":"avif" })[mime] || "jpg";
     const file = new File([blob], "aryanzz-photo-studio-" + Date.now() + "." + extension, { type: mime });
-    await loadImage(file);
+    if(!await loadImage(file))throw new Error("Gambar tidak dapat diproses oleh editor.");
     setMode("edit");
     status("Foto dari pemeriksaan tautan berhasil dibuka di Photo Studio.");
     return { ok: true, size: blob.size, type: mime };
@@ -165,12 +176,7 @@
     const dims = getDimensions(); if (!dims) { status("Ukuran gambar tidak valid.",true); return; }
     const button = $("imageExport"); button.disabled = true; button.textContent = "Memproses…";
     try {
-      const source = document.createElement("canvas");
-      source.width = dims.sourceWidth; source.height = dims.sourceHeight;
-      const sctx = source.getContext("2d");
-      sctx.translate(source.width/2,source.height/2);
-      sctx.rotate(state.rotation * Math.PI / 180);
-      sctx.drawImage(state.bitmap,-state.bitmap.width/2,-state.bitmap.height/2);
+      const source=rotatedSource(dims);
       const canvas = document.createElement("canvas"); canvas.width = dims.width; canvas.height = dims.height;
       const ctx = canvas.getContext("2d");
       const type = $("imageOutputFormat").value;
@@ -188,7 +194,7 @@
       }
       ctx.filter="none";drawImageOverlays(ctx,canvas.width,canvas.height);
       const quality = Number($("imageOutputQuality").value)/100;
-      const blob = await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("Browser gagal membuat file gambar.")),type,quality));
+      const blob = await new Promise((resolve,reject)=>canvas.toBlob(result=>result&&result.size&&result.type===type?resolve(result):reject(new Error("Browser gagal membuat format gambar yang diminta.")),type,quality));
       const ext = type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
       const base = (state.file.name || "aryanzz-image").replace(/\.[^.]+$/,"").replace(/[^\p{L}\p{N}._-]+/gu,"-").slice(0,70) || "aryanzz-image";
       downloadBlob(blob,base+"-"+dims.width+"x"+dims.height+"."+ext);
