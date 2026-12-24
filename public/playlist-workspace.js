@@ -271,7 +271,7 @@ async function findPlaylists(term){
    open.addEventListener("click",()=>{query.value=item.url;resolvePlaylist(item.url)});
    card.append(open);searchResults.append(card);
   }
-  setStatus(matches.length?matches.length+" playlist "+provider+" ditemukan.":
+  setStatus(matches.length?matches.length+" playlist "+provider+" ditemukan."+(usedFallback?" · hasil cadangan":""):
    "Belum ada playlist "+provider+" yang cocok. Coba judul lain atau tempel tautannya.");
  }catch(error){
   if(id!==requestId||!modeOn)return;
