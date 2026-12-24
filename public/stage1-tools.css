@@ -95,3 +95,5 @@
  #v1LightTools .v1lt-footer{align-items:flex-start;flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){#v1LightTools *{transition:none!important;scroll-behavior:auto!important}}
+
+#v1LightTools #v1ltStickerCanvas {touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-touch-callout:none}

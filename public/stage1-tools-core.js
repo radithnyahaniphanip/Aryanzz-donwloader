@@ -22,10 +22,14 @@ function safeName(value,fallback="aryanzz-file"){
  const name=String(value||fallback).replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\s+/g," ").trim().replace(/^\.+/,"").slice(0,120);
  return name||fallback;
 }
+function uniqueName(value,used){
+ const raw=String(value||"file.bin"),dot=raw.lastIndexOf("."),ext=dot>0&&raw.length-dot<=40?raw.slice(dot):"",stem=safeName(ext?raw.slice(0,dot):raw,"file");
+ const cleanExt=ext?"."+safeName(ext.slice(1),"bin"):"";let result;for(let n=1;;n++){const suffix=n===1?"":"-"+n;result=stem.slice(0,120-cleanExt.length-suffix.length).trimEnd()+suffix+cleanExt;if(!used.has(result.toLowerCase()))break}used.add(result.toLowerCase());return result;
+}
 function downloadBlob(blob,name){
- if(!(blob instanceof Blob)||!blob.size)throw new Error("Tidak ada data hasil untuk diunduh.");
+ if(!(blob instanceof Blob))throw new Error("Tidak ada data hasil untuk diunduh.");
  const url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download=safeName(name);a.rel="noopener";a.style.display="none";
+ a.href=url;a.download=uniqueName(name,new Set());a.rel="noopener";a.style.display="none";
  document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
@@ -101,11 +105,12 @@ async function transformRaw(bytes,mode,maxOutput=MAX_FILE){
 async function createZip(entries){
  if(!Array.isArray(entries)||!entries.length)throw new Error("Tambahkan minimal satu file.");
  if(entries.length>MAX_ENTRIES)throw new Error("Maksimal "+MAX_ENTRIES+" file per arsip.");
- const locals=[],centrals=[];let localOffset=0,total=0;
+ const locals=[],centrals=[],used=new Set();let localOffset=0,total=0;
  for(const entry of entries){
-  const name=safeName(entry.name||"file.bin");
+  const name=uniqueName(entry.name||"file.bin",used);
   const nameBytes=new TextEncoder().encode(name);
   if(nameBytes.length>65535)throw new Error("Nama file terlalu panjang.");
+  if(entry.data instanceof Blob&&(entry.data.size>MAX_FILE||total+entry.data.size>MAX_TOTAL))throw new Error("Total data ZIP melebihi batas "+formatBytes(MAX_TOTAL)+".");
   const source=entry.data instanceof Blob?new Uint8Array(await entry.data.arrayBuffer()):entry.data instanceof Uint8Array?entry.data:new TextEncoder().encode(String(entry.data??""));
   total+=source.length;if(source.length>MAX_FILE||total>MAX_TOTAL)throw new Error("Total data ZIP melebihi batas "+formatBytes(MAX_TOTAL)+".");
   const checksum=crc32(source),date=dosDate();
@@ -128,7 +133,7 @@ async function createZip(entries){
 }
 function findEocd(bytes){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
- for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50)return i;
+ for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50&&i+22+view.getUint16(i+20,true)===bytes.length)return i;
  return -1;
 }
 async function extractZip(file){
@@ -136,44 +141,56 @@ async function extractZip(file){
  if(eocd<0)throw new Error("Struktur ZIP tidak valid atau arsip ZIP64 tidak didukung.");
  const count=view.getUint16(eocd+10,true),cdSize=view.getUint32(eocd+12,true),cdOffset=view.getUint32(eocd+16,true);
  if(count===0xffff||cdSize===0xffffffff||cdOffset===0xffffffff)throw new Error("ZIP64 belum didukung pada mode ringan.");
- if(count>MAX_ENTRIES||cdOffset+cdSize>bytes.length)throw new Error("Daftar isi ZIP tidak valid atau terlalu besar.");
- const out=[];let offset=cdOffset,total=0;
+ if(view.getUint16(eocd+4,true)!==0||view.getUint16(eocd+6,true)!==0||view.getUint16(eocd+8,true)!==count)throw new Error("ZIP multi-disk tidak didukung.");
+ if(count>MAX_ENTRIES||cdOffset+cdSize!==eocd)throw new Error("Daftar isi ZIP tidak valid atau terlalu besar.");
+ const out=[],used=new Set();let offset=cdOffset,total=0;
  for(let index=0;index<count;index++){
-  if(offset+46>bytes.length||view.getUint32(offset,true)!==0x02014b50)throw new Error("Entri ZIP rusak pada nomor "+(index+1)+".");
+  if(offset+46>eocd||view.getUint32(offset,true)!==0x02014b50)throw new Error("Entri ZIP rusak pada nomor "+(index+1)+".");
   const flags=view.getUint16(offset+8,true),method=view.getUint16(offset+10,true),checksum=view.getUint32(offset+16,true),compressedSize=view.getUint32(offset+20,true),size=view.getUint32(offset+24,true),nameLen=view.getUint16(offset+28,true),extraLen=view.getUint16(offset+30,true),commentLen=view.getUint16(offset+32,true),localOffset=view.getUint32(offset+42,true);
+  if(offset+46+nameLen+extraLen+commentLen>eocd)throw new Error("Daftar isi ZIP terpotong.");
   if(flags&1)throw new Error("ZIP terenkripsi tidak didukung.");
   if(method!==0&&method!==8)throw new Error("Metode kompresi ZIP "+method+" tidak didukung.");
   if(size>MAX_FILE||(total+=size)>MAX_TOTAL)throw new Error("Hasil ekstraksi melewati batas "+formatBytes(MAX_TOTAL)+".");
   const name=new TextDecoder("utf-8",{fatal:false}).decode(bytes.slice(offset+46,offset+46+nameLen)).replace(/\\/g,"/");
-  if(name.startsWith("/")||name.split("/").includes(".."))throw new Error("Arsip berisi jalur file yang tidak aman.");
+  if(name.startsWith("/")||/^[A-Za-z]:/.test(name)||name.split("/").includes(".."))throw new Error("Arsip berisi jalur file yang tidak aman.");
   offset+=46+nameLen+extraLen+commentLen;
   if(name.endsWith("/"))continue;
-  if(localOffset+30>bytes.length||view.getUint32(localOffset,true)!==0x04034b50)throw new Error("Header file ZIP tidak valid.");
+  if(localOffset+30>cdOffset||view.getUint32(localOffset,true)!==0x04034b50)throw new Error("Header file ZIP tidak valid.");
   const localNameLen=view.getUint16(localOffset+26,true),localExtraLen=view.getUint16(localOffset+28,true),dataStart=localOffset+30+localNameLen+localExtraLen,dataEnd=dataStart+compressedSize;
-  if(dataEnd>bytes.length)throw new Error("Isi file ZIP terpotong.");
+  if(dataEnd>cdOffset||dataStart<localOffset+30)throw new Error("Isi file ZIP terpotong.");
+  const localName=new TextDecoder("utf-8").decode(bytes.slice(localOffset+30,localOffset+30+localNameLen)).replace(/\\/g,"/");
+  if(localName!==name||view.getUint16(localOffset+8,true)!==method||view.getUint16(localOffset+6,true)&1)throw new Error("Header lokal dan daftar isi ZIP tidak cocok.");
   const packed=bytes.slice(dataStart,dataEnd);
   const data=method===0?packed:await transformRaw(packed,"decompress",size);
   if(data.length!==size||crc32(data)!==checksum)throw new Error("Pemeriksaan integritas gagal untuk "+name+".");
-  out.push({name:safeName(name.split("/").pop()||"file.bin"),data:new Blob([data],{type:"application/octet-stream"})});
+  out.push({name:uniqueName(name.split("/").pop()||"file.bin",used),path:name,data:new Blob([data],{type:"application/octet-stream"})});
  }
+ if(offset!==eocd)throw new Error("Ukuran daftar isi ZIP tidak cocok.");
  return out;
 }
-function parseCsv(text){
- const first=String(text).split(/\r?\n/,1)[0]||"";
- const delimiters=[",",";","\t"];let delimiter=",",best=-1;
- for(const candidate of delimiters){let count=0,quoted=false;for(let i=0;i<first.length;i++){if(first[i]==='"'){if(quoted&&first[i+1]==='"')i++;else quoted=!quoted}else if(first[i]===candidate&&!quoted)count++}if(count>best){best=count;delimiter=candidate}}
- const rows=[];let row=[],cell="",quoted=false;
+function parseCsv(input){
+ const text=String(input??"").replace(/^﻿/,"");
+ // Count delimiters through the first logical record, including quoted multiline headers.
+ const counts=new Map([[",",0],[";",0],["\t",0]]);let quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"')i++;else quoted=!quoted}else if(!quoted){if(ch==="\n"||ch==="\r")break;if(counts.has(ch))counts.set(ch,counts.get(ch)+1)}}
+ const delimiter=[...counts].sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],cell="",inQuote=false,closedQuote=false,recordTouched=false;
+ function push(){row.push(cell);cell="";closedQuote=false}
+ function finish(){push();if(recordTouched||row.some(v=>v!=="")||row.length>1)rows.push(row);row=[];recordTouched=false}
  for(let i=0;i<text.length;i++){
   const ch=text[i];
-  if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}
-  else if(ch==='"'&&cell==="")quoted=true;
-  else if(ch===delimiter){row.push(cell);cell=""}
-  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v!==""))rows.push(row);row=[];cell=""}
-  else cell+=ch;
+  if(inQuote){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"'){inQuote=false;closedQuote=true}else cell+=ch;continue}
+  if(ch===delimiter){push();recordTouched=true;continue}
+  if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;finish();continue}
+  if(closedQuote)throw new Error("CSV tidak valid: karakter setelah tanda kutip pada baris "+(rows.length+1)+".");
+  if(ch==='"'){if(cell!=="")throw new Error("CSV tidak valid: tanda kutip di tengah kolom.");inQuote=true;recordTouched=true}else{cell+=ch;recordTouched=true}
  }
- row.push(cell);if(row.some(v=>v!==""))rows.push(row);
+ if(inQuote)throw new Error("CSV tidak valid: tanda kutip belum ditutup.");
+ if(recordTouched||row.length||cell!=="")finish();
  if(!rows.length)return {headers:[],rows:[],delimiter};
  const headers=rows.shift().map((value,index)=>value.trim()||"Kolom "+(index+1));
+ const width=rows.reduce((n,row)=>Math.max(n,row.length),headers.length);
+ while(headers.length<width)headers.push("Kolom "+(headers.length+1));
  return {headers,rows:rows.map(values=>headers.map((_,index)=>values[index]??"")),delimiter};
 }
 function csvString(headers,rows){
@@ -190,7 +207,7 @@ function openTool(id){
  if(view)view.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 }
 function back(){if(document.body.dataset.aryToolSlug&&typeof window.aryanzzShowPanel==="function"){window.aryanzzShowPanel("allTools");return}openTool("")}
-const api={q,qa,status,formatBytes,safeName,downloadBlob,resultPairs,fileRow,readFile,imageBitmap,canvasBlob,waitEvent,createZip,extractZip,parseCsv,csvString,openTool,back,MAX_FILE,MAX_TOTAL,MAX_ENTRIES};
+const api={q,qa,status,formatBytes,safeName,uniqueName,downloadBlob,resultPairs,fileRow,readFile,imageBitmap,canvasBlob,waitEvent,createZip,extractZip,parseCsv,csvString,openTool,back,MAX_FILE,MAX_TOTAL,MAX_ENTRIES};
 window.ARYANZZStage1Core=api;
 window.ARYANZZStage1={register(name,init){if(typeof init==="function")modules.push({name,init})},open:openTool,back};
 document.addEventListener("click",event=>{
