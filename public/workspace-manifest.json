@@ -244,8 +244,17 @@
       "root": "#checker",
       "css": [],
       "js": [
-        "/advanced.js"
-      ]
+        "/local-utility-tools.js"
+      ],
+      "purpose": "Browser-only public URL and HTTP response diagnostics."
+    },
+    {
+      "root": "#heart",
+      "css": [],
+      "js": [
+        "/local-utility-tools.js"
+      ],
+      "purpose": "Permission-based local camera preview and PNG snapshot; stop streams when leaving."
     },
     {
       "root": "#waQuoteTools",

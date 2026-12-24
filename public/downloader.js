@@ -2376,6 +2376,7 @@ function socialNetworkPlan(selected=0){
 
   async function checkLink(url, button, options={}) {
     const fast=options.deep!==true;
+    const queueSourceUrl=options.queueSourceUrl||url.href;
     stopYouTubeLiveMonitor();
     const runId=++analysisRunId;
     // Capture playlist intent before network resolution: this also determines
@@ -3770,6 +3771,9 @@ function socialNetworkPlan(selected=0){
         delete progress.dataset.exactPreparation;
         progress.hidden=false;
         const runController=new AbortController();activeDownloadController=runController;activeDownloadFfmpeg=null;publishDownloadState();
+        const queueTransferId=crypto.randomUUID?.()||String(Date.now())+"-"+Math.random();
+        const queueReport=(type,detail={})=>window.dispatchEvent(new CustomEvent("aryanzz:queue-transfer-"+type,{detail:{url:queueSourceUrl,transferId:queueTransferId,...detail}}));
+        let queueOutcome=null;queueReport("start");
         cancel.hidden=false;cancel.disabled=false;cancel.textContent="Batalkan";
         start.disabled = true;
         mode.disabled = true;
@@ -3814,11 +3818,13 @@ function socialNetworkPlan(selected=0){
             box.insertBefore(complete,actions);
           }
           cancel.hidden=true;
+          queueOutcome={type:"handoff",detail:{name:filename}};
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
+          queueOutcome={type:cancelled?"cancelled":"failed",detail:{error:fullError.slice(0,300)}};
           const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
           const audioEncoderFailed=!cancelled&&mode.value==="audio"&&audioFormat.value==="mp3"&&
             (["FFMPEG_LOAD_FAILED","AUDIO_MP3_CONVERSION_FAILED"].includes(error?.code)||/FFmpeg|Encoder MP3/i.test(fullError));
@@ -3860,6 +3866,7 @@ function socialNetworkPlan(selected=0){
           clearEngineStatus();
           if(activeDownloadController===runController)activeDownloadController=null;
           activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
+          if(queueOutcome)queueReport(queueOutcome.type,queueOutcome.detail);
         }
       });
       // A direct chat download click can continue after real media format
@@ -3890,7 +3897,7 @@ function socialNetworkPlan(selected=0){
       if(fast&&runId===analysisRunId){
         const retry=make("button","tag ary-fast-link-retry","Coba pemeriksaan lengkap");
         retry.type="button";
-        retry.addEventListener("click",()=>checkLink(url,button,{deep:true}),{once:true});
+        retry.addEventListener("click",()=>checkLink(url,button,{deep:true,queueSourceUrl}),{once:true});
         const note=make("p","muted","Pemeriksaan cepat belum mendapatkan hasil yang cukup. Kamu bisa mencoba jalur lengkap jika sumber publik merespons lambat.");
         out.append(note,retry);
       }
@@ -4004,7 +4011,7 @@ function socialNetworkPlan(selected=0){
           }
           return;
         }
-        checkLink(url, button);
+        checkLink(url, button,{queueSourceUrl:raw.trim()});
       };
       const pending = button.aryanzzTakePendingAnalysis?.();
       delete button.aryanzzTakePendingAnalysis;

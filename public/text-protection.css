@@ -1,5 +1,5 @@
 /* ARYANZZ V1 — global no-selection and no-copy policy.
-   Inputs remain editable/typable; only text selection and copying are disabled. */
+   Decorative interface text is protected; native input and textbox editing remains available. */
 html,body,body *,body *::before,body *::after{
   -webkit-user-select:none!important;
   user-select:none!important;
@@ -23,3 +23,9 @@ input,textarea{cursor:text!important}
 }
 #aiStudio button,#aiStudio select,#aiStudio option,#aiStudio summary{-webkit-user-select:none!important;user-select:none!important}
 #aiStudio ::selection{color:#081629!important;background:#92d5ff!important}
+
+/* Standard editable controls must keep select-all, copy/cut and Android text handles. */
+body input,body textarea,body [contenteditable]:not([contenteditable="false"]),body [contenteditable]:not([contenteditable="false"]) *,body [role="textbox"],body [role="textbox"] *{
+ -webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;
+}
+body input::selection,body textarea::selection,body [contenteditable]:not([contenteditable="false"]) ::selection,body [role="textbox"] ::selection{color:#081629!important;background:#92d5ff!important}
