@@ -1,14 +1,15 @@
 // Private RPC bridge for the separate Shiro Worker. No public HTTP creation route.
 // Amounts, mode, invoice and provider identifiers are fixed/validated here and in Shiro.
 import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from './kaskuy-qris.js';
-const PLAN=Object.freeze({sharing:{price:78000,name:'Plus Sharing'},private:{price:129000,name:'Plus Private'},email:{price:260000,name:'Plus Request Email'}});
+const PLAN=Object.freeze({sharing:{legacy:78000,legacyName:'Plus Sharing',price:389000,name:'Plus'},private:{legacy:129000,legacyName:'Plus Private',price:800000,name:'Pro'},email:{legacy:260000,legacyName:'Plus Request Email',price:4700000,name:'Ultra'}});
+const PRICING_VERSION='shiro-437-20261225';
 const INVOICE=/^SHIR-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const PAYMENT=/^PAY-[A-Za-z0-9-]{5,90}$/;
 const LIVE=env=>env.SHIRO_QRIS_LIVE_ENABLED==='true'&&kaskuyReady(env)&&kaskuyMode(env)==='LIVE'&&typeof env.SHIRO_QRIS_TARGET?.fetch==='function';
 const inputError=()=>Error('Invoice Shiro tidak valid.');
 const notReady=()=>Error('QRIS LIVE Shiro belum siap.');
-function order(input){if(!input||typeof input!=='object'||!INVOICE.test(input.id||'')||!Object.hasOwn(PLAN,input.plan))throw inputError();const p=PLAN[input.plan];return {id:input.id,planName:'Shiro '+p.name,amount:p.price};}
-export function shiroBridgeStatus(env){const configured=kaskuyReady(env),mode=kaskuyMode(env)||'UNCONFIGURED',liveCreateEnabled=LIVE(env);return {ready:liveCreateEnabled,mode,kaskuyConfigured:configured,airpayConfigured:false,liveCreateEnabled};}
+function order(input){if(!input||typeof input!=='object'||!INVOICE.test(input.id||'')||!Object.hasOwn(PLAN,input.plan))throw inputError();const p=PLAN[input.plan];const amount=input.amount===undefined?p.legacy:input.amount;if(!Number.isSafeInteger(amount)||![p.legacy,p.price].includes(amount))throw inputError();return {id:input.id,planName:'Shiro '+(amount===p.legacy?p.legacyName:p.name),amount};}
+export function shiroBridgeStatus(env){const configured=kaskuyReady(env),mode=kaskuyMode(env)||'UNCONFIGURED',liveCreateEnabled=LIVE(env);return {ready:liveCreateEnabled,mode,kaskuyConfigured:configured,airpayConfigured:false,liveCreateEnabled,pricingVersion:PRICING_VERSION};}
 export async function createShiroLive(env,input){if(!LIVE(env))throw notReady();const o=order(input);return createKaskuyPayment(env,o);}
 export async function readShiroLive(env,input){if(!LIVE(env))throw notReady();const o=order(input);if(!PAYMENT.test(input.transactionId||'')||!Number.isSafeInteger(input.totalAmount)||input.totalAmount<o.amount||input.totalAmount>o.amount+999)throw inputError();return readKaskuyPayment(env,{...o,transactionId:input.transactionId,totalAmount:input.totalAmount});}
 export function shiroWebhookInvoice(event){const d=event?.data||{};return INVOICE.test(d.invoice||'')&&PAYMENT.test(d.payment_id||'')&&['payment.paid','payment.expired','payment.failed'].includes(event?.type)?{type:event.type,invoice:d.invoice,paymentId:d.payment_id}:null;}

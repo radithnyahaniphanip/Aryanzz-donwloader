@@ -18,7 +18,7 @@ try{
  await assert.rejects(createShiroLive(env,{id:'ARYM-123',plan:'sharing'}),/tidak valid/);
  await assert.rejects(createShiroLive(env,{id,plan:'__proto__'}),/tidak valid/);
  assert.equal(creates,0);
- for(const [plan,amount] of Object.entries({sharing:78000,private:129000,email:260000})){base=amount;const out=await createShiroLive(env,{id,plan,amount:1});assert.equal(out.amount,amount);assert.equal(out.totalAmount,amount+321);assert.equal(out.status,'PENDING');}
+ for(const [plan,amount] of Object.entries({sharing:78000,private:129000,email:260000})){base=amount;await assert.rejects(createShiroLive(env,{id,plan,amount:1}),/tidak valid/);const out=await createShiroLive(env,{id,plan,amount});assert.equal(out.amount,amount);assert.equal(out.totalAmount,amount+321);assert.equal(out.status,'PENDING');}
  base=78000;assert.equal(creates,3);
  for(const x of ['id','amount','mode']){badResponse=x;await assert.rejects(createShiroLive(env,{id,plan:'sharing'}));}badResponse='';
  state='PAID';const out=await readShiroLive(env,{id,plan:'sharing',transactionId:providerId,totalAmount:78321});assert.equal(out.status,'PAID');assert.equal(out.totalAmount,78321);

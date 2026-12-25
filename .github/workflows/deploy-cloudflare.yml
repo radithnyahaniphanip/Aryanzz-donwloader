@@ -84,6 +84,7 @@ jobs:
           node --check src/index.js
           node --check src/worker.js
           node tests/shiro-qris-live-bridge-smoke.mjs
+          node tests/shiro-price-bridge438.mjs
           node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
