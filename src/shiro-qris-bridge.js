@@ -32,3 +32,41 @@ export async function forwardShiroLiveWebhook(env,request,raw,event){
  return new Response(JSON.stringify({ok:response.ok&&d.ok===true,...(typeof d.status==='string'&&['pending','paid','expired','failed','creating'].includes(d.status)?{status:d.status}:{})}),{status:response.status,headers:{'content-type':'application/json'}});
  }catch{return new Response(JSON.stringify({ok:false,error:'Status webhook Shiro belum terkonfirmasi.'}),{status:503,headers:{'content-type':'application/json'}});}
 }
+
+
+const SHIRO_INTERNAL_ORIGIN425='https://shiro-payment.internal';
+const SHIRO_INTERNAL_PATH425='/__shiro-payment-v1';
+function bridgeSecret425(env){const s=String(env.ARYANZZ_SHIRO_BRIDGE_SECRET||'');return s.length>=16&&s.length<=512?s:'';}
+function bridgeSecretMatches425(a,b){if(!a||!b||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
+function bridgeFailure425(e){
+ const status=Number(e?.status),code=e?.code==='KASKUY_GATEWAY_FAILED'?'KASKUY_GATEWAY_FAILED':e?.code==='KASKUY_PAYMENT_INVALID'?'KASKUY_PAYMENT_INVALID':'BRIDGE_UNAVAILABLE';
+ const match=/Gateway Kaskuy menolak transaksi \(HTTP \d{3}(?:, ([A-Z0-9_]{1,64}))?\)\./i.exec(String(e?.message||'').slice(0,240));
+ const providerCode=String(match?.[1]||'').toUpperCase().match(/^[A-Z0-9_]{1,64}$/)?.[0]||null;
+ return {code,status:Number.isSafeInteger(status)&&status>=400&&status<=599?status:null,providerCode};
+}
+export async function shiroMembershipPaymentInternal425(env,req){
+ const url=new URL(req.url),secret=bridgeSecret425(env);
+ if(req.method!=='POST'||url.origin!==SHIRO_INTERNAL_ORIGIN425||url.pathname!==SHIRO_INTERNAL_PATH425||url.search||!bridgeSecretMatches425(req.headers.get('X-Shiro-Bridge'),secret))return Response.json({ok:false},{status:403});
+ if(!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')||Number(req.headers.get('content-length'))>2048)return Response.json({ok:false},{status:400});
+ const reader=req.body?.getReader();if(!reader)return Response.json({ok:false},{status:400});
+ let bytes=0,raw='',dec=new TextDecoder();try{for(;;){const r=await reader.read();if(r.done)break;bytes+=r.value.byteLength;if(bytes>2048){await reader.cancel();return Response.json({ok:false},{status:413});}raw+=dec.decode(r.value,{stream:true});}raw+=dec.decode();}catch{return Response.json({ok:false},{status:400});}
+ let a;try{a=JSON.parse(raw);}catch{return Response.json({ok:false},{status:400});}
+ if(!a||!['create','read'].includes(a.action))return Response.json({ok:false},{status:400});
+ try{
+  const payment=a.action==='create'?await createShiroLive(env,a.input):await readShiroLive(env,a.input);
+  return Response.json({ok:true,payment});
+ }catch(e){const error=bridgeFailure425(e);console.warn('shiro_membership_payment_425',JSON.stringify({phase:a.action,...error}));return Response.json({ok:false,error},{status:502});}
+}
+export function shiroMembershipStatus425(env){const s=shiroBridgeStatus(env),configured=!!bridgeSecret425(env)&&typeof env.MEMBERSHIP_STORE?.idFromName==='function'&&typeof env.MEMBERSHIP_STORE?.get==='function';return {...s,ready:s.ready&&configured,liveCreateEnabled:s.liveCreateEnabled&&configured};}
+export async function shiroMembershipPayment425(env,action,input){
+ const secret=bridgeSecret425(env),namespace=env.MEMBERSHIP_STORE;
+ if(!secret||!namespace?.idFromName||!namespace?.get||!['create','read'].includes(action))return {ok:false,error:{code:'BRIDGE_UNAVAILABLE',status:null,providerCode:null}};
+ // This is the exact DO context used by the existing Downloader QRIS path.
+ const obj=namespace.get(namespace.idFromName('aryanzz-membership-global-v1'));
+ try{
+  const r=await obj.fetch(new Request(SHIRO_INTERNAL_ORIGIN425+SHIRO_INTERNAL_PATH425,{method:'POST',headers:{'content-type':'application/json','X-Shiro-Bridge':secret},body:JSON.stringify({action,input})}));
+  const d=await r.json();if(r.ok&&d?.ok===true&&d.payment&&typeof d.payment==='object')return d.payment;
+  if(d?.ok===false&&d.error&&['KASKUY_GATEWAY_FAILED','KASKUY_PAYMENT_INVALID','BRIDGE_UNAVAILABLE'].includes(d.error.code))return {ok:false,error:d.error};
+ }catch{}
+ return {ok:false,error:{code:'BRIDGE_UNAVAILABLE',status:null,providerCode:null}};
+}
