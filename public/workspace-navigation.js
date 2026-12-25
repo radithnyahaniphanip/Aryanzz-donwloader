@@ -241,6 +241,10 @@ document.addEventListener("click",event=>{
  if(card){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();const record=routeBySlug.get(card.dataset.toolRoute);
+  // The public Shiro catalog tile opens the canonical standalone Shiro.
+  // Keep /tools/shiro-aryanzz as the legacy account/history route; no transfer
+  // of identity, tokens, credits, or payment data across origins.
+  if(record?.panelId==="aiStudio"){location.assign("https://shiro-aryanzz.aryanz.workers.dev/");return;}
   if(record?.panelId==="toolbox100"){location.assign("https://aryanzz-tools.aryanz.workers.dev/");return;}
   if(record&&["qrTools","securityTools","fileHash","pdfTools"].includes(record.panelId)){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
   if(record?.panelId==="v1LightTools"&&record.toolId){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
