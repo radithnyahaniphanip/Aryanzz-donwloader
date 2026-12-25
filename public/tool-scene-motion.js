@@ -72,7 +72,7 @@ function landing(){
  const standalone=document.body?.dataset.tool;
  const targetKey=standalone?(document.body.dataset.aryToolId||"lab-"+standalone):null;
  if(targetKey&&targetKey!==pending){pending="";return}
- const candidates=[...document.querySelectorAll(".ary-tool-cover[data-semantic-detail]")].filter(c=>c.dataset.semanticDetail===pending&&visible(c)&&!c.closest("#allTools,#catalog,#stageCatalog"));
+ const candidates=[...document.querySelectorAll(".ary-tool-cover[data-semantic-detail]")].filter(c=>c.dataset.semanticDetail===pending&&visible(c)&&!c.closest("#allTools,#catalog,#stageCatalog,#utilityCatalog"));
  if(!candidates.length)return;
  const c=candidates[0];pending="";play(c);
 }
