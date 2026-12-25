@@ -1,7 +1,7 @@
 import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
 import {TrakteerPayment,TrakteerUser} from "@fomnn/trakteer";
 import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
-import {shiroWebhookInvoice,forwardShiroLiveWebhook} from "./shiro-qris-bridge.js";
+import {shiroWebhookInvoice,forwardShiroLiveWebhook,shiroMembershipPaymentInternal425} from "./shiro-qris-bridge.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
@@ -720,6 +720,7 @@ export class MembershipStore {
     const path = url.pathname;
     const method = request.method;
 
+    if(path==="/__shiro-payment-v1")return shiroMembershipPaymentInternal425(this.env,request);
     if (path.startsWith("/api/tube/nobar/")) return this.watchPartyApi(request);
 
     if(path==="/api/membership/account/delete-self"&&method==="POST"){
@@ -2153,3 +2154,4 @@ export class MembershipStore {
     return json({ ok: true, status });
   }
 }
+
