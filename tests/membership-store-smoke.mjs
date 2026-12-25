@@ -94,11 +94,12 @@ try {
   const create = await store.fetch(new Request("https://aryanzz.test/api/membership/orders", {
     method: "POST",
     headers: { ...requestHeaders, "content-type": "application/json" },
-    body: JSON.stringify({ planId: "starter", billingPeriod: "monthly" })
+    body: JSON.stringify({ offerVersion:"tools-20261226",planId: "starter", billingPeriod: "monthly" })
   }));
   assert.equal(create.status, 201);
   const created = await create.json();
   assert.equal(created.ok, true);
+  assert.equal(created.order.offerVersion,"tools-20261226");
   assert.match(created.order.id, /^ARYM-/);
   assert.equal(created.order.amount, 170000);
   assert.equal(created.order.totalAmount, 171615, "the Starter invoice includes the published AirPay fee");
@@ -115,7 +116,7 @@ try {
   const duplicate = await store.fetch(new Request("https://aryanzz.test/api/membership/orders", {
     method: "POST",
     headers: { ...requestHeaders, "content-type": "application/json" },
-    body: JSON.stringify({ planId: "starter", billingPeriod: "monthly" })
+    body: JSON.stringify({ offerVersion:"tools-20261226",planId: "starter", billingPeriod: "monthly" })
   }));
   assert.equal(duplicate.status, 409, "a second invoice must not be created while the first QR is still pending");
   const duplicateData = await duplicate.json();
@@ -214,7 +215,7 @@ try {
   const proYearly = await store.fetch(new Request("https://aryanzz.test/api/membership/orders", {
     method: "POST",
     headers: { ...requestHeaders, "content-type": "application/json" },
-    body: JSON.stringify({ planId: "pro", billingPeriod: "yearly" })
+    body: JSON.stringify({ offerVersion:"tools-20261226",planId: "pro", billingPeriod: "yearly" })
   }));
   assert.equal(proYearly.status, 201);
   const proYearlyData = await proYearly.json();
@@ -232,7 +233,7 @@ try {
     const testOrder = await isolatedStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
       method:"POST",
       headers:{...requestHeaders,"content-type":"application/json"},
-      body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod})
+      body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod})
     }));
     const data = await testOrder.json();
     assert.equal(testOrder.status,201,"Method "+paymentMethod+" must create a QRIS invoice: "+JSON.stringify(data));
@@ -250,7 +251,7 @@ try {
   failNextCreate = true;
   const recovered = await retryStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"dana"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"dana"})
   }));
   const recoveredData = await recovered.json();
   assert.equal(recovered.status,201,"An idempotent retry should restore a valid AirPay QRIS invoice");
@@ -265,7 +266,7 @@ try {
     new Request("https://aryanzz.test/api/membership/orders",{
       method:"POST",
       headers:{...requestHeaders,"content-type":"application/json"},
-      body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"bank_transfer_direct",bankAccount:"123456"})
+      body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"bank_transfer_direct",bankAccount:"123456"})
     })
   );
   assert.equal(invalidMethod.status,400);
@@ -276,7 +277,7 @@ try {
   const priorCreates=createCalls;
   const failedInvoice=await rejectedKeyStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
   }));
   const failedData=await failedInvoice.json();
   assert.equal(failedInvoice.status,503,"Invalid AirPay key must fail without a QRIS invoice");
@@ -296,7 +297,7 @@ try {
   const blockedStore = new MembershipStore({storage:blockedStorage},env);
   const blockedResponse = await blockedStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
   }));
   const blockedData = await blockedResponse.json();
   assert.equal(blockedResponse.status,503);
@@ -316,7 +317,7 @@ try {
   const blockedCalls = createCalls;
   const blockedAgain = await blockedStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"pro",billingPeriod:"yearly",paymentMethod:"gopay"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"pro",billingPeriod:"yearly",paymentMethod:"gopay"})
   }));
   assert.equal(blockedAgain.status,503);
   assert.equal((await blockedAgain.json()).code,"AIRPAY_MERCHANT_BLOCKED");
@@ -330,7 +331,7 @@ try {
   await blockedStorage.put("airpay-merchant-block",{...hold,blockedUntil:Date.now()-1});
   const recoveredFromBlock = await blockedStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
   }));
   assert.equal(recoveredFromBlock.status,201,"Checkout should recover after block expires and merchant permission is restored");
   const recoveredConfig = await (await blockedStore.fetch(request("/api/membership/payment-config"))).json();
@@ -349,7 +350,7 @@ try {
   const prodBefore=createCalls;
   const prodInvoice=await prodStore.fetch(new Request("https://aryanzz.test/api/membership/orders",{
     method:"POST",headers:{...requestHeaders,"content-type":"application/json"},
-    body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
+    body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})
   }));
   assert.equal(prodInvoice.status,503);
   assert.equal((await prodInvoice.json()).code,"AIRPAY_SANDBOX_PRODUCTION_BLOCKED");

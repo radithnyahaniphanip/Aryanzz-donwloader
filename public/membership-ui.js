@@ -10,6 +10,7 @@
     orders: [],
     period: "monthly",
     selectedPlan: null,
+    selectedOfferVersion: "",
     activeOrderId: "",
     pollTimer: null,
     pollCountdownTimer: null,
@@ -468,32 +469,12 @@
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period,plan.id)));
       const list = make("ul", "");
-      const aiCreditCount=Number(plan.aiCredits?.[state.period]);
-      const aiBenefits=make("div","ary-membership-ai-benefits");
-      const shiroAvailable=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0;
-      const creditLabel=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0
-        ?aiCreditCount.toLocaleString("id-ID")+" kredit Shiro"
-        :"Tidak termasuk";
-      const creditRow=make("div","ary-membership-ai-benefit");
-      creditRow.append(make("small","","KREDIT PAKET"),make("strong","",creditLabel));
-      const accessRow=make("div","ary-membership-ai-benefit");
-      accessRow.append(make("small","","AKSES SHIRO"),make("strong","",
-        shiroAvailable?"Shiro ARYANZZ · "+periodDuration(state.period,plan.id):"Mulai paket Pro"));
-      aiBenefits.append(creditRow,accessRow);
-      card.append(aiBenefits);
-      card.append(make("small","ary-membership-ai-benefits-note","Akses Shiro dan kredit aktif setelah pembayaran lunas serta terverifikasi."));
-
-      (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
-      if(state.period==="yearly"&&["ultra","max"].includes(plan.id)){
-        list.append(make("li","","Akses unduh MP4 2K, 4K, sampai 8K hanya bila kualitas asli tersedia dari penyedia"));
-      }
-      const slots = Number(plan.queueSlots?.[state.period] || 0);
-      if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
-      if ((plan.apkWithoutBrandingPeriods || []).includes(state.period)) list.append(make("li", "", "APK dan proyek Android tanpa watermark Base ARYANZZ APK"));
-      if (state.period === "weekly" && Number(plan.weeklyUpdateSnoozeDays) > 0) {
-        list.append(make("li", "", "Jangan tampilkan lagi: jeda notifikasi pembaruan "+plan.weeklyUpdateSnoozeDays+" hari, sekaligus update otomatis"));
-      }
+      card.append(make("small","ary-membership-tool-label","ALAT & MANFAAT"));
+      const benefits=plan.periodBenefits?.[state.period]||plan.features||[];
+      benefits.forEach(feature=>list.append(make("li","",feature)));
       card.append(list);
+      card.append(make("small","ary-membership-tool-note","Aktif setelah pembayaran terverifikasi."));
+
       const inCart = state.cart && state.cart.planId === plan.id && state.cart.period === state.period;
       const button = make("button", "ary-membership-select", inCart ? "✓ Di keranjang" : "＋ Tambah ke keranjang");
       button.type = "button";
@@ -516,7 +497,8 @@
     try {
       const saved = JSON.parse(sessionStorage.getItem("aryanzz_membership_cart_v1") || "null");
       const plan = state.catalog?.plans?.find(item => item.id === saved?.planId);
-      if (plan && ["weekly", "monthly", "yearly"].includes(saved.period)) state.cart = { planId: plan.id, period: saved.period };
+      if (plan && saved.offerVersion===state.catalog?.offerVersion && saved.offerVersion && ["weekly", "monthly", "yearly"].includes(saved.period)) state.cart = { planId: plan.id, period: saved.period, offerVersion:saved.offerVersion };
+      else if(saved){state.cart=null;persistCart();}
     } catch {}
     renderCart();
   }
@@ -574,7 +556,7 @@
 
   function addToCart(plan) {
     const replaced = !!state.cart && state.cart.planId !== plan.id;
-    state.cart = { planId: plan.id, period: state.period };
+    state.cart = { planId: plan.id, period: state.period, offerVersion:state.catalog?.offerVersion||"" };
     persistCart();
     renderCart();
     renderPlans();
@@ -631,6 +613,7 @@
       return;
     }
     state.selectedPlan = plan;
+    state.selectedOfferVersion=state.cart.offerVersion||"";
     const trakteerMode = state.paymentConfig?.provider === "Trakteer";
     state.period = state.cart.period;
     byId("membershipMonthly").classList.toggle("active", state.period === "monthly");
@@ -963,6 +946,7 @@
         method: "POST",
         body: JSON.stringify({
           planId: state.selectedPlan.id,
+          offerVersion:state.selectedOfferVersion,
           billingPeriod: state.period,
           paymentMethod: state.paymentMethod || "qris",
           customerName: byId("membershipCustomerName").value.trim(),
@@ -1298,7 +1282,8 @@ ${isTrakteer
             closePaymentActions();
             state.activeOrderId = "";
             byId("membershipPayment").hidden = true;
-            state.cart = { planId: order.planId, period: order.billingPeriod };
+            if(order.offerVersion!==state.catalog?.offerVersion){clearCart();byId("membershipPlans").scrollIntoView({behavior:"smooth",block:"start"});setMessage("Manfaat paket telah berubah. Pilih paket terbaru untuk tagihan baru.","warning");return;}
+            state.cart = { planId: order.planId, period: order.billingPeriod, offerVersion:state.catalog.offerVersion };
             persistCart();
             renderCart();
             byId("membershipCart").hidden = false;

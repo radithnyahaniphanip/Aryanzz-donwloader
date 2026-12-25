@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {MEMBERSHIP_AI_CREDITS,creditsForPlan,grantVerifiedMembershipCredits,memberEntitlement} from "../src/ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,canUseChatEffort,priceForAI,publicAiCatalog,profileOf,effortOf,BASIC_EFFORT} from "../src/ai-models.js";
 import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
+import {MembershipStore,MEMBERSHIP_OFFER_VERSION} from "../src/membership-store.js";
 import {prepareImagePrompt,needsImageReference} from "../src/ai-image-intent.js";
 
 class FakeD1 {
@@ -221,23 +222,30 @@ assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?
  "Voice over must carry selected model plus either ready script or idea for script generation");
 assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
  "UI must select the plan's featured model on first entry");
-assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&membershipBrowser.includes('KREDIT PAKET')&&membershipBrowser.includes('AKSES SHIRO'),
- "Every membership card must show Shiro access and the included credit amount.");
-assert.ok(!membershipBrowser.includes("MODEL AI UNGGULAN")&&!membershipBrowser.includes("Topux 2.4")&&!membershipBrowser.includes("Hour Fix"),
- "Internal execution profile names must not appear in membership cards.");
-assert.equal(MEMBERSHIP_AI_CREDITS.starter.monthly,598);
+assert.ok(membershipBrowser.includes("plan.periodBenefits?.[state.period]")&&!membershipBrowser.includes("KREDIT PAKET")&&!membershipBrowser.includes("AKSES SHIRO"),"New tool-only cards must not advertise legacy AI credits or access.");
+assert.equal(MEMBERSHIP_AI_CREDITS.starter.monthly,598,"Preserve historical receipt terms");
 assert.equal(MEMBERSHIP_AI_CREDITS.starter.yearly,3600);
-assert.ok(membershipBrowser.includes('aiCreditCount.toLocaleString("id-ID")'),
- "Credit number should use Indonesian thousands separators");
-for(const redundant of ["Akses model AI:", "7 tingkat kemampuan AI:", "model lain yang lebih rendah tetap tersedia"]){
- assert.ok(!membershipBrowser.includes(redundant),
-  "Remove redundant AI-access copy from membership cards for every period: "+redundant);
-}
-assert.ok(membershipBrowser.includes('AKSES SHIRO')&&membershipBrowser.includes('KREDIT PAKET'),
- "Shiro access and allocated credits must remain prominently visible");
-const cardCss=read("public/membership.css");
-assert.ok(cardCss.includes(".ary-membership-ai-benefits")&&cardCss.includes(".ary-membership-ai-benefit strong"),
- "AI credit/model card benefits must be legible at phone widths");
+assert.ok(read("public/membership.css").includes(".ary-membership-tool-label"));
+const beforeNew=await grantVerifiedMembershipCredits({}, {...paid("new-tools","max","yearly"),offerVersion:"tools-20261226"},active);
+assert.deepEqual(beforeNew,{ok:true,skipped:true,reason:"TOOL_ONLY_OFFER"},"New offers never touch the AI database");
+// The actual paid-order activation path grants tool access with no new AI
+// top-up, and reconciling an old receipt cannot extend it into a new offer.
+const storage=new Map();
+const store=new MembershipStore({storage:{get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,structuredClone(v))}},{AUTH_DB:fake});
+const legacyAccess=await memberEntitlement(fake,"account-A");
+const legacyBalance=await creditBalance(fake,"account-A");
+const newOrder={id:"ARYM-NEW-TOOLS-TEST",userId:"account-A",planId:"max",billingPeriod:"yearly",offerVersion:MEMBERSHIP_OFFER_VERSION,amount:1700000,status:"pending",createdAt:Date.now(),durationDays:365};
+await store.activateMembership(newOrder,{transaction_id:"synthetic-only"});
+assert.equal((await store.membershipFor("account-A")).tier,"max");
+assert.equal(await creditBalance(fake,"account-A"),legacyBalance,"Paid tool-only order must not mint AI credits");
+assert.deepEqual(await memberEntitlement(fake,"account-A"),legacyAccess,"Old paid AI access stays unchanged");
+await store.ensureAiCreditsForPaid(newOrder);
+assert.equal(fake.grants.has(newOrder.id),false);
+const previous={...paid("order-2","pro","monthly"),accessEndsAt:legacyAccess.expiresAt,durationDays:60};
+await store.ensureAiCreditsForPaid(previous);
+assert.equal(await creditBalance(fake,"account-A"),legacyBalance,"Old grant replay remains idempotent");
+assert.deepEqual(await memberEntitlement(fake,"account-A"),legacyAccess,"Reconcile old offer cannot extend AI access to new tool period");
+
 const userImageRequest="Buatkan gambar rumah kayu minimalis di muara Sembilangan tanpa orang, hujan, warna hijau gelap";
 assert.equal(prepareImagePrompt(userImageRequest),userImageRequest,
  "Model image generation must receive exactly the user's subject, scene and exclusions");

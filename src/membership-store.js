@@ -1,4 +1,4 @@
-import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
+import {grantVerifiedMembershipCredits} from "./ai-membership.js";
 import {TrakteerPayment,TrakteerUser} from "@fomnn/trakteer";
 import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
 import {shiroWebhookInvoice,forwardShiroLiveWebhook,shiroMembershipPaymentInternal425} from "./shiro-qris-bridge.js";
@@ -7,96 +7,66 @@ const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
 const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+// New storefront offer. Earlier paid and pending receipts preserve their
+// benefits; new purchases grant tools only, not the legacy AI wallet.
+export const MEMBERSHIP_OFFER_VERSION="tools-20261226";
 const PLANS = [
   {
-    id: "starter",
-    aiCredits:{weekly:200,monthly:598,yearly:3600},
-    weeklyUpdateSnoozeDays: 2,
-    apkWithoutBrandingPeriods: ["monthly"],
-    name: "Starter",
-    badge: "STARTER",
-    monthlyPrice: 170000,
-    weeklyPrice: 2000,
-    yearlyPrice: 700000,
-    weeklyDurationDays: 7,
-    durationDays: 30,
-    yearlyDurationDays: 365,
-    summary: "Identitas member dan studio warna untuk memulai.",
-    queueSlots: { weekly: 0, monthly: 0, yearly: 0 },
-    features: [
-      "Badge Starter dan profil keanggotaan aktif",
-      "Membuka Gradient Studio di Pusat Alat",
-      "Masa aktif dan bukti transaksi terverifikasi",
-      "Akses perpanjangan Membership"
-    ]
+    id: "starter",name:"Starter",badge:"STARTER",
+    monthlyPrice: 170000,weeklyPrice: 2000,yearlyPrice: 700000,
+    weeklyDurationDays:7,durationDays:30,yearlyDurationDays:365,
+    summary:"Desain warna dan aset visual.",
+    queueSlots:{weekly:0,monthly:0,yearly:0},
+    apkWithoutBrandingPeriods:["monthly"],
+    features:["Gradient Studio: desain warna, salin CSS, dan ekspor PNG"],
+    periodBenefits:{
+      weekly:["Gradient Studio · buat gradasi linear dan radial","Pratinjau warna langsung sebelum mengekspor PNG","Salin CSS gradasi untuk website"],
+      monthly:["Gradient Studio · sesuaikan arah dan kombinasi warna","Unduh desain PNG untuk proyek visual","Code to APK · hapus watermark Base ARYANZZ APK"],
+      yearly:["Gradient Studio · buat aset warna sepanjang masa aktif","Salin CSS untuk proyek website berulang","Ekspor gradasi PNG langsung di browser"]
+    }
   },
   {
-    id: "pro",
-    aiCredits:{weekly:400,monthly:688,yearly:4781},
-    weeklyUpdateSnoozeDays: 4,
-    apkWithoutBrandingPeriods: ["monthly"],
-    name: "Pro",
-    badge: "PRO",
-    monthlyPrice: 288000,
-    weeklyPrice: 15000,
-    yearlyPrice: 856000,
-    weeklyDurationDays: 14,
-    durationDays: 60,
-    yearlyDurationDays: 365,
-    summary: "Kelola media dan antrean dalam ruang kerja Pro.",
-    queueSlots: { weekly: 8, monthly: 16, yearly: 24 },
-    features: [
-      "Membuka Media Studio Pro dan pemutar media lokal",
-      "Membuka Smart Download Queue",
-      "Membuka Music Finder (jika layanan tersedia)",
-      "Badge Pro dan bukti transaksi terverifikasi"
-    ]
+    id: "pro",name:"Pro",badge:"PRO",
+    monthlyPrice: 288000,weeklyPrice: 15000,yearlyPrice: 856000,
+    weeklyDurationDays:14,durationDays:60,yearlyDurationDays:365,
+    summary:"Ruang kerja untuk media dan unduhan.",
+    queueSlots:{weekly:8,monthly:16,yearly:24},
+    apkWithoutBrandingPeriods:["monthly"],
+    features:["Media Studio Pro untuk pustaka dan pemutar file lokal","Smart Download Queue","Music Finder jika layanan pengenalan tersedia","Gradient Studio"],
+    periodBenefits:{
+      weekly:["Smart Download Queue · susun 8 tautan, proses satu per satu","Media Studio Pro · impor dan putar video/audio lokal","Gradient Studio · ekspor gradasi warna"],
+      monthly:["Smart Download Queue · susun 16 tautan","Media Studio Pro · cari file, filter dan tandai favorit","Music Finder · pengenalan audio jika layanan tersedia","Code to APK · hapus watermark Base ARYANZZ APK"],
+      yearly:["Smart Download Queue · susun 24 tautan","Media Studio Pro · screenshot frame, layar penuh dan PiP jika didukung perangkat","Music Finder · pengenalan audio jika layanan tersedia","Gradient Studio · desain warna"]
+    }
   },
   {
-    id: "ultra",
-    aiCredits:{weekly:450,monthly:823,yearly:8000},
-    weeklyUpdateSnoozeDays: 10,
-    name: "Ultra",
-    badge: "ULTRA",
-    monthlyPrice: 370000,
-    weeklyPrice: 47000,
-    yearlyPrice: 890000,
-    weeklyDurationDays: 21,
-    durationDays: 90,
-    yearlyDurationDays: 365,
-    summary: "Produksi video dan audio dengan studio editing lengkap.",
-    queueSlots: { weekly: 15, monthly: 30, yearly: 45 },
-    features: [
-      "Membuka Video Editor Studio",
-      "Membuka MP4 ke MP3 Converter",
-      "Timeline, trim, subtitle, filter dan ekspor",
-      "Badge Ultra dan antrean lokal lebih luas"
-    ]
+    id: "ultra",name:"Ultra",badge:"ULTRA",
+    monthlyPrice: 370000,weeklyPrice: 47000,yearlyPrice: 890000,
+    weeklyDurationDays:21,durationDays:90,yearlyDurationDays:365,
+    summary:"Produksi video dan audio.",
+    queueSlots:{weekly:15,monthly:30,yearly:45},
+    features:["Video Editor Studio","MP4 ke MP3 Converter untuk file milik pengguna","Media Studio Pro, Smart Queue, Music Finder dan Gradient Studio"],
+    periodBenefits:{
+      weekly:["Video Editor Studio · potong klip, filter dan teks","MP4 ke MP3 Converter · ubah file video milikmu","Smart Download Queue · susun 15 tautan","Media Studio Pro dan Gradient Studio"],
+      monthly:["Video Editor Studio · pengaturan timeline, audio dan subtitle","MP4 ke MP3 Converter · konversi di perangkat","Smart Download Queue · susun 30 tautan","Media Studio Pro · pustaka, pemutar dan favorit"],
+      yearly:["Akses kualitas MP4 2K–8K jika tersedia dari sumber yang sah","Video Editor Studio · edit dan ekspor video","Smart Download Queue · susun 45 tautan","MP4 ke MP3 Converter dan Media Studio Pro"]
+    }
   },
   {
-    id: "max",
-    aiCredits:{weekly:480,monthly:916,yearly:10000},
-    weeklyUpdateSnoozeDays: 20,
-    apkWithoutBrandingPeriods: ["weekly","yearly"],
-    name: "Max",
-    badge: "MAX",
-    monthlyPrice: 469000,
-    weeklyPrice: 140000,
-    yearlyPrice: 1700000,
-    weeklyDurationDays: 28,
-    durationDays: 120,
-    yearlyDurationDays: 365,
-    summary: "Studio ekspresi, gambar, dan ruang antrean terbesar.",
-    queueSlots: { weekly: 30, monthly: 60, yearly: 90 },
-    features: [
-      "Membuka Emote Studio untuk stiker dan GIF",
-      "Membuka Image Studio premium",
-      "Ekspor PNG/WebP dan stiker video MP4",
-      "Badge Max dan ruang antrean lokal terbesar"
-    ]
+    id: "max",name:"Max",badge:"MAX",
+    monthlyPrice: 469000,weeklyPrice: 140000,yearlyPrice: 1700000,
+    weeklyDurationDays:28,durationDays:120,yearlyDurationDays:365,
+    summary:"Studio kreatif lengkap dan antrean terbesar.",
+    queueSlots:{weekly:30,monthly:60,yearly:90},
+    apkWithoutBrandingPeriods:["weekly","yearly"],
+    features:["Emote Studio untuk stiker dan GIF","Video Editor Studio dan MP4 ke MP3 Converter","Media Studio Pro, Smart Queue, Music Finder dan Gradient Studio"],
+    periodBenefits:{
+      weekly:["Emote Studio · edit stiker dan ekspor PNG/WebP","Video Editor Studio · edit klip dan audio","Smart Download Queue · susun 30 tautan","Code to APK · hapus watermark Base ARYANZZ APK"],
+      monthly:["Emote Studio · buat GIF dan stiker video MP4 jika format browser mendukung","Video Editor Studio dan MP4 ke MP3 Converter","Smart Download Queue · susun 60 tautan","Media Studio Pro · kelola pustaka lokal"],
+      yearly:["Akses kualitas MP4 2K–8K jika tersedia dari sumber yang sah","Smart Download Queue · susun 90 tautan","Emote Studio, Video Editor Studio dan MP4 ke MP3 Converter","Code to APK · hapus watermark Base ARYANZZ APK","Media Studio Pro dan Gradient Studio"]
+    }
   }
 ];
-
 
 const TIER_RANK = { free: 0, starter: 1, pro: 2, ultra: 3, max: 4 };
 
@@ -148,6 +118,7 @@ function publicOrder(order) {
   return {
     id: order.id,
     planId: order.planId,
+    offerVersion: order.offerVersion || "legacy",
     planName: order.planName,
     billingPeriod: order.billingPeriod,
     paymentMethod: order.paymentMethod || "qris",
@@ -760,15 +731,15 @@ export class MembershipStore {
     if (path === "/api/membership/catalog" && method === "GET") {
       const trakteerSelected=this.trakteerSelected();
       const trakteerReady=this.trakteerReady();
-      const plans=PLANS.map(p=>({...p,features:[...p.features]}));
+      const plans=PLANS.map(p=>({...p,features:[...p.features],periodBenefits:Object.fromEntries(Object.entries(p.periodBenefits).map(([period,benefits])=>[period,[...benefits]]))}));
       return json({
         ok: true,
         pricingStatus: "active",
+        offerVersion:MEMBERSHIP_OFFER_VERSION,
         provider: trakteerSelected ? "Trakteer" : "AirPay QRIS",
         paymentEnabled: trakteerSelected ? trakteerReady : ((!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable()),
         plans,
         free: {
-          aiFreeQuestions:10,aiResetHours:5,
           id: "free",
           name: "Free",
           price: 0,
@@ -1206,6 +1177,7 @@ export class MembershipStore {
     if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
     let body;
     try{body=await request.json();}catch{return json({ok:false,error:"Data checkout tidak valid."},400);}
+    if(body?.offerVersion!==MEMBERSHIP_OFFER_VERSION)return json({ok:false,code:"MEMBERSHIP_OFFER_UPDATED",error:"Manfaat paket telah berubah. Muat ulang halaman dan pilih paket terbaru sebelum membayar."},409);
     const plan=PLANS.find(item=>item.id===String(body?.planId||""));
     const billingPeriod=String(body?.billingPeriod||"monthly").toLowerCase();
     const paymentMethod=String(body?.paymentMethod||"qris").toLowerCase();
@@ -1277,7 +1249,7 @@ export class MembershipStore {
       return json({ok:false,code:unavailable?error.code:"WALLET_UNIT_UNVERIFIED",error:unavailable?error.message:"Nominal metode ini belum bisa diverifikasi. Pilih QRIS."},unavailable?422:502);
     }
     const order={
-      id,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
+      id,offerVersion:MEMBERSHIP_OFFER_VERSION,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
       billingPeriod,durationDays,paymentMethod,
       amount,totalAmount:quote.totalAmount,feeAmount:quote.feeAmount,paymentBreakdown:quote,
       status:"creating",paymentProvider:"trakteer",
@@ -1426,6 +1398,7 @@ export class MembershipStore {
       return json({ ok: false, error: "Data checkout tidak valid." }, 400);
     }
 
+    if(body?.offerVersion!==MEMBERSHIP_OFFER_VERSION)return json({ok:false,code:"MEMBERSHIP_OFFER_UPDATED",error:"Manfaat paket telah berubah. Muat ulang halaman dan pilih paket terbaru sebelum membayar."},409);
     const plan = planFor(body && body.planId);
     const billingPeriod = String(body && body.billingPeriod || "monthly").toLowerCase();
     if (!plan || !["weekly", "monthly", "yearly"].includes(billingPeriod)) {
@@ -1543,6 +1516,7 @@ export class MembershipStore {
     const id = "ARYM-" + now.toString(36).toUpperCase() + "-" + randomId().slice(0, 8);
     const order = {
       id,
+      offerVersion:MEMBERSHIP_OFFER_VERSION,
       userId: session.id,
       planId: plan.id,
       planName: plan.name + " · " + (billingPeriod === "weekly" ? "Mingguan" : billingPeriod === "yearly" ? "Tahunan" : "Bulanan"),
@@ -1922,9 +1896,13 @@ export class MembershipStore {
   }
 
   async ensureAiCreditsForPaid(order){
+    if(order?.status==="paid"&&order.offerVersion&&order.offerVersion!=="legacy")return {ok:true,skipped:true,reason:"TOOL_ONLY_OFFER"};
     if(!this.env.AUTH_DB||order?.status!=="paid")return {ok:false,reason:"NO_VERIFIED_INVOICE"};
-    const membership=await this.membershipFor(order.userId);
-    return grantVerifiedMembershipCredits(this.env,order,membership);
+    const plan=planFor(order.planId),paid=Number(order.paidAt);
+    if(!plan||!Number.isFinite(paid)||paid<=0)return {ok:false,reason:"INVALID_LEGACY_RECEIPT"};
+    const period=order.billingPeriod,days=Number(order.durationDays)||(period==="yearly"?plan.yearlyDurationDays:period==="weekly"?plan.weeklyDurationDays:plan.durationDays);
+    const expiresAt=Number(order.accessEndsAt)||(paid+days*DAY_MS);
+    return grantVerifiedMembershipCredits(this.env,order,{tier:plan.id,expiresAt});
   }
 
   async activateMembership(order, paymentData = {}) {

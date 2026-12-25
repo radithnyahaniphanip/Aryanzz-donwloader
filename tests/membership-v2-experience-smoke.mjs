@@ -64,8 +64,9 @@ const plans = catalog.plans;
 assert.equal(plans.length, 4);
 assert.equal(plans[0].queueSlots.weekly, 0);
 const membershipPlanSource=read("src/membership-store.js");
-assert.ok(membershipPlanSource.includes("aiCredits:{weekly:200,monthly:598,yearly:3600}"),"Preserve existing Starter Shiro AI credit allocations.");
-for(const tier of ["pro","ultra","max"])assert.ok(membershipPlanSource.includes("id: \""+tier+"\"")&&membershipPlanSource.includes("aiCredits:{weekly:"),"Paid membership tiers must retain AI credit allocations.");
+assert.equal(catalog.offerVersion,"tools-20261226");
+for(const p of plans){assert.equal(p.aiCredits,undefined);assert.ok(p.periodBenefits.weekly.length&&p.periodBenefits.monthly.length&&p.periodBenefits.yearly.length);assert.equal(new Set(Object.values(p.periodBenefits).map(x=>JSON.stringify(x))).size,3);assert.ok(Object.values(p.periodBenefits).flat().every(x=>!/shiro|kredit paket/i.test(x)));}
+assert.ok(membershipPlanSource.includes('reason:"TOOL_ONLY_OFFER"'));
 const expectedDurations={
  starter:{weekly:7,monthly:30},pro:{weekly:14,monthly:60},
  ultra:{weekly:21,monthly:90},max:{weekly:28,monthly:120}

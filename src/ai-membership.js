@@ -118,6 +118,8 @@ export async function reserveFreeMessage(db,userId,now=Date.now()){
  }};
 }
 export async function grantVerifiedMembershipCredits(env,order,membership){
+ // New tool-only purchases must never create a legacy Shiro grant or wallet debit.
+ if(order?.offerVersion&&order.offerVersion!=="legacy")return {ok:true,skipped:true,reason:"TOOL_ONLY_OFFER"};
  const db=env?.AUTH_DB;
  if(!db?.prepare)return {ok:false,reason:"NO_D1"};
  const userId=String(order?.userId||"");

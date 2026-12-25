@@ -17,7 +17,7 @@ const cookie = "aryanzz_device_lock="+"d".repeat(64);
 const api = (path, method="GET") => new Request("https://aryanzz.test"+path, {
   method,
   headers:{ cookie, ...(method==="POST"?{"content-type":"application/json"}:{}) },
-  ...(method==="POST"?{body:JSON.stringify({planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"})}:{})
+  ...(method==="POST"?{body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"})}:{})
 });
 const js = readFileSync(new URL("../public/membership-ui.js",import.meta.url),"utf8");
 const html = readFileSync(new URL("../public/index.html",import.meta.url),"utf8");

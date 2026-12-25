@@ -26,7 +26,7 @@ const env={AIRPAY_API_KEY:"ak_test_aryanzz-expired-invoice-regression",ARYANZZ_P
 const req=(path,method="GET",body={planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"})=>
   new Request("https://aryanzz.test"+path,{method,headers:{
     cookie,...(method==="POST"?{"content-type":"application/json"}:{})
-  },...(method==="POST"?{body:JSON.stringify(body)}:{})});
+  },...(method==="POST"?{body:JSON.stringify(body?.planId?{...body,offerVersion:"tools-20261226"}:body)}:{})});
 
 const originalFetch=globalThis.fetch;
 let statusMode="Pending",createCalls=0,statusCalls=0;
