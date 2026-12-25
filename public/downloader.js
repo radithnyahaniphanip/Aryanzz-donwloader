@@ -586,13 +586,23 @@
     }finally{stream.getTracks().forEach(track=>track.stop())}
   }
   async function readBrowserChunk(reader,idleMs=60000){
-    let timer;
+    let timer,abort;
+    const signal=activeDownloadController?.signal;
     try{
+      if(signal?.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
       return await Promise.race([
         reader.read(),
-        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Transfer berhenti mengirim data selama 60 detik. Unduhan dihentikan agar tidak menggantung.")),idleMs);})
+        new Promise((_,reject)=>{
+          abort=()=>reject(new DOMException("Unduhan dibatalkan.","AbortError"));
+          signal?.addEventListener("abort",abort,{once:true});
+          timer=setTimeout(()=>reject(Object.assign(new Error("Transfer berhenti menerima data. Coba lagi saat koneksi stabil."),{code:"TRANSFER_IDLE_TIMEOUT"})),idleMs);
+        })
       ]);
-    }finally{if(timer)clearTimeout(timer);}
+    }catch(error){
+      // Cancel this reader immediately; do not wait for a stalled source.
+      try{void reader.cancel().catch(()=>{});}catch{}
+      throw error;
+    }finally{if(timer)clearTimeout(timer);if(abort)signal?.removeEventListener("abort",abort);}
   }
   function mp4FourCC(bytes,offset){return String.fromCharCode(bytes[offset],bytes[offset+1],bytes[offset+2],bytes[offset+3]);}
   function mp4ReadMvhdDuration(bytes){
@@ -934,7 +944,7 @@
             part=new Uint8Array(expected);
             let offset=0;
             while(true){
-              const result=await reader.read();if(result.done)break;
+              const result=await readBrowserChunk(reader);if(result.done)break;
               if(offset+result.value.byteLength>expected){await reader.cancel().catch(()=>{});throw new Error("Provider mengirim potongan lebih besar dari rentang yang diminta.");}
               part.set(result.value,offset);offset+=result.value.byteLength;inFlight+=result.value.byteLength;
               updateDownloadProgress(bar,progressText,progressMeta,{stage:resumed?label+" · melanjutkan data tersimpan":label,received:received+inFlight,total,startedAt,base,span,target:"1 file "+String(item.ext||"media").toUpperCase()});
@@ -1017,7 +1027,7 @@
         catch(error){if(!/tidak mendukung Range/i.test(String(error.message||error)))throw error;}
       }
     }catch(error){
-      if(/melewati batas aman memori/.test(String(error.message||error)))throw error;
+      if(error?.code==="TRANSFER_IDLE_TIMEOUT"||activeDownloadController?.signal.aborted||/melewati batas aman memori/.test(String(error.message||error)))throw error;
     }
     let response,browserError;
     try{
@@ -1036,7 +1046,7 @@
     if(!reader)throw new Error("Browser tidak bisa membaca "+label+".");
     const chunks=[],startedAt=Date.now();let received=0,output=total?new Uint8Array(total):null;
     while(true){
-      const part=await reader.read();if(part.done)break;
+      const part=await readBrowserChunk(reader);if(part.done)break;
       received+=part.value.byteLength;
       if(received>maxBytes){await reader.cancel();throw new Error(label+" melewati batas aman memori perangkat. Coba kualitas lebih rendah.");}
       if(output){if(received>output.byteLength)throw new Error("Ukuran stream berubah saat diunduh.");output.set(part.value,received-part.value.byteLength);}
@@ -1551,7 +1561,7 @@
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(error?.code==="EXACT_MP4_PREPARATION_FAILED"||mustStopExactMp3(error))throw error;
+        if(error?.code==="TRANSFER_IDLE_TIMEOUT"||error?.code==="EXACT_MP4_PREPARATION_FAILED"||mustStopExactMp3(error))throw error;
         if(error?.code==="FFMPEG_LOAD_FAILED"||error?.code==="FFMPEG_SKIPPED_LOW_MEMORY"){ffmpegUnavailable=true;retryState.ffmpegUnavailable=true;const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");if(engineStatus){engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";}}
         const reason=String(error.message||error).slice(0,180);
         failures.push((selected.provider||"provider")+" "+(instance||"")+(error?.code?" ["+error.code+"]":"")+": "+reason);
@@ -2395,6 +2405,7 @@ function socialNetworkPlan(selected=0){
   }
 
   async function checkLink(url, button, options={}) {
+    if(activeDownloadController){return;} // Keep the current transfer card and cancellation control.
     const fast=options.deep!==true;
     const queueSourceUrl=options.queueSourceUrl||url.href;
     stopYouTubeLiveMonitor();
@@ -3693,6 +3704,7 @@ function socialNetworkPlan(selected=0){
       audioFormat.addEventListener("change",()=>mode.dispatchEvent(new Event("change")));
       mode.dispatchEvent(new Event("change"));
       start.addEventListener("click", async () => {
+        if(activeDownloadController)return;
         // An explicit bitrate always uses the verified file + encoder path;
         // a one-click Original MP3 shortcut intentionally saves the source as-is.
         box.querySelector("[data-ary-mp3-manual-save]")?.remove();
@@ -3759,14 +3771,15 @@ function socialNetworkPlan(selected=0){
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
+          const stalled=!cancelled&&error?.code==="TRANSFER_IDLE_TIMEOUT";
           queueOutcome={type:cancelled?"cancelled":"failed",detail:{error:fullError.slice(0,300)}};
           const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
           const audioEncoderFailed=!cancelled&&mode.value==="audio"&&audioFormat.value==="mp3"&&
             (["FFMPEG_LOAD_FAILED","AUDIO_MP3_CONVERSION_FAILED"].includes(error?.code)||/FFmpeg|Encoder MP3/i.test(fullError));
           const deniedYoutubeAudio=isYouTube&&mode.value==="audio"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|expired|signature/i.test(fullError);
           const unavailableVideo=!cancelled&&mode.value==="video"&&error?.code==="VIDEO_SOURCE_UNAVAILABLE";
-          status(progressText,unavailableVideo?"Video belum tersedia.":cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia.":deniedYoutubeAudio?"Audio belum tersedia.":fullError.slice(0,180),!cancelled);
-          progressMeta.textContent=unavailableVideo||cancelled?"":audioEncoderFailed
+          status(progressText,stalled?"Transfer macet. Belum ada file yang disimpan.":unavailableVideo?"Video belum tersedia.":cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia.":deniedYoutubeAudio?"Audio belum tersedia.":fullError.slice(0,180),!cancelled);
+          progressMeta.textContent=stalled?"Coba lagi setelah koneksi stabil.":unavailableVideo||cancelled?"":audioEncoderFailed
             ?(canSaveOriginalAudio?"Pilih Audio asli atau coba lagi.":"MP3 gagal dibuat. Coba lagi.")
             :deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Coba kualitas lain.":deniedYoutubeAudio?"Coba lagi nanti.":(mode.value==="audio"?"Belum ada file audio.":"Coba kualitas lain.");
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";

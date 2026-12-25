@@ -11,7 +11,7 @@ assert.equal(new Set(shelled).size,shelled.length,"exact manifest count requires
 assert.ok(sw.includes("matchesReleaseFile(file,bytes)")&&sw.includes("verifiedRelease()"),"staged/active version has actual digest and persistent proof");
 assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("getReleaseProof(previous)")&&sw.includes("after.every(client=>known.has(client.id))"),"application-only cache cleanup and waiting protects unknown sibling tabs");
 assert.ok(manager.includes('const m=await latestManifest();confirmLatest(m);')&&manager.includes('if(m.buildId!==requested)'),"stale action cannot install a version");
-assert.ok(manager.includes('if(active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
+assert.ok(manager.includes('if(refresh!==job||active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
 assert.ok(notifications.includes('canShowAction(n.action.version)')&&notifications.includes('Pasang pembaruan lagi'));
 // Stage/consent may finish after another deploy. Even all consenting
 // windows must not make an old candidate explicitly claim the origin.
@@ -189,6 +189,20 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   // The idle/terminal bars remain visible and must not block.
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&navigator.serviceWorker.controller.scriptURL.endsWith('?v=2.0.9011'),{},{timeout:22000});
   assert.equal(await versionOf(page),versions[1]);
+  // Activation in another tab must not navigate a page, even after its
+  // transfer ends. The new release only becomes visible on explicit reload.
+  assert.equal(await sibling.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),versions[0]);
+  const reloadAction=sibling.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi 2.0.9011/});
+  await reloadAction.filter({hasText:"Muat ulang sekarang"}).waitFor();
+  await setDownloaderBusy(sibling,true);
+  await reloadAction.tap();
+  await sibling.getByText(/Selesaikan unduhan, pemutaran, atau isian/).waitFor();
+  assert.equal(await sibling.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),versions[0]);
+  await setDownloaderBusy(sibling,false);
+  await new Promise(resolve=>setTimeout(resolve,2100));
+  assert.equal(await sibling.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),versions[0],"no automatic refresh when transfer ends");
+  await reloadAction.tap();
+  await sibling.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9011");
   const names=await page.evaluate(()=>caches.keys());
   assert.ok(names.includes("other-app-cache"));
   assert.ok(names.includes("aryanzz-build-"+versions[0]),"retain incumbent A, not newest-created partial B");

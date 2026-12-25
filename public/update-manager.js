@@ -139,40 +139,33 @@ function completeCurrent(version){
  publish("current",{version,verifiedBytes:latest?.totalBytes??0});
 }
 async function safeRefresh(version){
+ // Activation may finish in another tab while a download or document is
+ // open. Only a deliberate update-button click may navigate this page.
  if(refresh?.version===version)return;
- if(refresh?.timer)clearTimeout(refresh.timer);
- const job={version,timer:0};refresh=job;
- const tick=async()=>{
-  if(refresh!==job)return;
+ const job={version};refresh=job;
+ try{
   if(protectedActivity()||document.visibilityState==="hidden"||navigator.onLine===false){
-   publish("held",{version});job.timer=setTimeout(tick,1800);return;
+   publish("reload-needed",{version,verifiedBytes:latest?.totalBytes??0,message:"Selesaikan unduhan, pemutaran, atau isian sebelum memuat ulang."});return;
   }
   const active=await readWorker(SW?.controller);
-  if(refresh!==job)return;
-  if(active?.buildId!==version||active.releaseVerified!==true){refresh=null;return;}
-  if(protectedActivity()||document.visibilityState==="hidden"){job.timer=setTimeout(tick,1800);return;}
-  // A second check prevents old waiting workers or a newer deployment replacing this target.
-  try{
-   const now=await latestManifest();confirmLatest(now);
-   if(now.buildId!==version){refresh=null;void showAvailable(now);return;}
-  }catch{job.timer=setTimeout(tick,15000);publish("held",{version});return;}
-  if(refresh!==job)return;
-  if(protectedActivity()||document.visibilityState==="hidden"){job.timer=setTimeout(tick,1800);return;}
-  if(new URL(location.href).searchParams.get("aryanzz_refresh")===version){
-   refresh=null;publish("reload-needed",{version});return;
+  if(refresh!==job||active?.buildId!==version||active.releaseVerified!==true)return;
+  const now=await latestManifest();confirmLatest(now);
+  if(now.buildId!==version){void showAvailable(now);return;}
+  if(refresh!==job||protectedActivity()||document.visibilityState==="hidden"||navigator.onLine===false){
+   publish("reload-needed",{version,verifiedBytes:latest?.totalBytes??0,message:"Halaman sedang digunakan. Muat ulang setelah selesai."});return;
   }
   releaseMarker(version);
   const next=new URL(location.href);
   next.searchParams.set("aryanzz_refresh",version);
   location.replace(next.href);
- };
- job.timer=setTimeout(tick,850);
+ }catch{publish("reload-needed",{version,verifiedBytes:latest?.totalBytes??0,message:"Koneksi belum stabil. Coba muat ulang lagi."});}
+ finally{if(refresh===job)refresh=null;}
 }
 function stopInstall(){
  const job=install;install=null;
  if(job){clearTimeout(job.slowTimer);clearTimeout(job.pollTimer);job.reg?.removeEventListener("updatefound",job.onUpdate);}
 }
-async function acknowledgeActive(version){
+async function acknowledgeActive(version,explicitReload=false){
  const controller=SW?.controller;
  if(controller?.state!=="activated"||!workerTargets(controller,version))return false;
  const active=await readWorker(controller);
@@ -181,8 +174,9 @@ async function acknowledgeActive(version){
  if(version===localVersion){
   if(readPending()?.version===version||pendingUi===version||releaseMarker()===version||new URL(location.href).searchParams.get("aryanzz_refresh")===version||phase==="ready"||phase==="held")completeCurrent(version);
  }else if(newer(version,localVersion)){
-  publish("ready",{version,verifiedBytes:latest?.totalBytes??0});
-  void safeRefresh(version);
+  if(pendingUi!==version)pendingNotice(latest);
+  if(phase!=="reload-needed")publish("reload-needed",{version,verifiedBytes:latest?.totalBytes??0});
+  if(explicitReload)await safeRefresh(version);
  }
  return true;
 }
@@ -266,7 +260,7 @@ SW?.addEventListener("controllerchange",()=>{
 function pendingNotice(m){
  setPendingUi(m.buildId);
  notifyUpdate("update","Pembaruan ARYANZZ "+m.buildId+" tersedia",
-  "Lanjutkan pemasangan versi terbaru. Tab yang masih dipakai tidak akan dimuat ulang.",
+  "Lanjutkan pemasangan versi terbaru. Muat ulang hanya setelah kamu memilihnya.",
   "available-action-"+m.buildId,["Status pemasangan ini tetap bisa diperiksa setelah halaman dimuat ulang."],
   {type:"update-install",version:m.buildId,label:"Pasang pembaruan"});
 }
@@ -320,7 +314,7 @@ async function startUpdate(requested){
   const m=await latestManifest();confirmLatest(m);
   if(m.buildId!==requested){phase="";void showAvailable(m);return;}
   if(!SW){publish("error",{version:m.buildId,message:"Browser ini tidak mendukung pemasangan offline."});return;}
-  if(await acknowledgeActive(m.buildId))return;
+  if(await acknowledgeActive(m.buildId,true))return;
   if(await recoverPending(m,{offerRetry:false}))return;
   const hadIntent=readPending()?.version===m.buildId;
   if(!newer(m.buildId,localVersion)&&!(m.buildId===localVersion&&hadIntent)){phase="";return;}
