@@ -22,8 +22,17 @@ export function aiFinishReason(data){
   data?.finish_reason,data?.result?.finish_reason,data?.incomplete_details?.reason,data?.result?.incomplete_details?.reason];
  return values.find(v=>typeof v==="string"&&v.trim())||null;
 }
+// A blocked or tool-call response is not a complete text answer. Never recover
+// a safety stop by sending the same request to another model.
+export function assertTextCompletion(data){
+ const reason=String(aiFinishReason(data)||"").toLowerCase();
+ if(["content_filter","safety","blocked","refusal","recitation","prohibited_content"].includes(reason))
+  throw Object.assign(Error("AI_RESPONSE_BLOCKED"),{category:"SAFETY"});
+ if(["tool_calls","function_call","error","cancelled","canceled"].includes(reason))
+  throw Object.assign(Error("AI_NON_TEXT_COMPLETION"),{category:"INFERENCE"});
+}
 export function aiErrorCategory(error){
- if(["AUTH","QUOTA","MODEL","CAPACITY","INFERENCE"].includes(error?.category))return error.category;
+ if(["AUTH","QUOTA","MODEL","CAPACITY","INFERENCE","SAFETY"].includes(error?.category))return error.category;
  const code=String(error?.status||error?.statusCode||error?.code||"");
  const message=String(error?.message||"").toLowerCase();
  if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
@@ -67,19 +76,22 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
+ const expires=Date.now()+timeoutMs;
+ const remaining=()=>Math.max(1,expires-Date.now());
  // GPT-OSS Workers AI run schema documents max_tokens; supply the same
  // ceiling under both names for compatibility across binding versions.
  if(/^@cf\/openai\/gpt-oss-/.test(first)){input.max_tokens=outputLimit;input.reasoning_effort??=fast?"low":"medium";}
  if(fast&&first==="@cf/zai-org/glm-4.7-flash")input.chat_template_kwargs={...input.chat_template_kwargs,enable_thinking:false};
  let firstErr=null;
  try{
-  const raw=await withInferenceDeadline(()=>env.AI.run(first,input),timeoutMs);
-  checkInferenceResult(raw);
+  const raw=await withInferenceDeadline(()=>env.AI.run(first,input),remaining());
+  checkInferenceResult(raw);assertTextCompletion(raw);
   const text=aiResponseText(raw);
   if(text)return {text,model:first,fallback:false,finishReason:aiFinishReason(raw)};
   firstErr=new Error("MODEL_EMPTY_OUTPUT");
  }catch(error){firstErr=error;}
  if(isInferenceTimeout(firstErr))throw firstErr;
+ if(Date.now()>=expires)throw Object.assign(Error("AI_INFERENCE_TIMEOUT"),{code:"AI_INFERENCE_TIMEOUT",category:"CAPACITY"});
  const reason=aiErrorCategory(firstErr);
  if(!fallback||first===fallback||!RETRYABLE.has(reason)){
   const error=new Error("AI_PRIMARY_"+reason);error.category=reason;throw error;
@@ -90,8 +102,8 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   const {chat_template_kwargs:_reasoningSetting,reasoning_effort:_nativeEffort,...fallbackInput}=input;
   const alternative=await withInferenceDeadline(()=>env.AI.run(fallback,{
    ...fallbackInput,max_tokens:Math.min(4200,outputLimit),max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
-  }),timeoutMs);
-  checkInferenceResult(alternative);
+  }),remaining());
+  checkInferenceResult(alternative);assertTextCompletion(alternative);
   const text=aiResponseText(alternative);
   if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
@@ -121,7 +133,7 @@ export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={
   if(payload==="[DONE]"){completed=true;return;}
   if(!payload)return;
   let event;try{event=JSON.parse(payload);}catch{throw Error("AI_STREAM_INVALID_EVENT");}
-  checkInferenceResult(event);
+  checkInferenceResult(event);try{assertTextCompletion(event);}catch(error){throw Object.assign(Error("AI_STREAM_NON_ANSWER"),{category:error.category});}
   const choice=event.choices?.[0]||event.result?.choices?.[0];
   const content=choice?choice.delta?.content:(event.response??event.result?.response);
   const delta=Array.isArray(content)?content.filter(c=>["text","output_text"].includes(c?.type)&&typeof c.text==="string").map(c=>c.text).join(""):content;
@@ -132,8 +144,6 @@ export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={
   const reason=aiFinishReason(event);
   if(reason){
    finishReason=reason;
-   if(["content_filter","safety","blocked","tool_calls","function_call","error","cancelled","canceled"].includes(String(reason).toLowerCase()))
-    throw Object.assign(Error("AI_STREAM_NON_ANSWER"),{category:"INFERENCE"});
    completed=true;
   }
  };

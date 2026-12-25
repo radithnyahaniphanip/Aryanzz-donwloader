@@ -120,6 +120,18 @@
   else if(start<text.length)parts.push({kind:"prose",text:text.slice(start)});
   return parts;
  }
+ // Download only complete, explicitly fenced source. Never execute it or
+ // infer an APK from an arbitrary code language. A safe basename is optional.
+ function downloadableCodePart(part,index=1){
+  if(part?.kind!=="code"||part.complete!==true||typeof part.text!=="string"||!part.text.trim()||part.text.length>60000)return null;
+  const lang=String(part.language||"").trim().split(/\s+/,1)[0].toLowerCase();
+  const langs={html:"html",css:"css",js:"js",javascript:"js",ts:"ts",typescript:"ts",jsx:"jsx",tsx:"tsx",python:"py",py:"py",java:"java",kotlin:"kt",kt:"kt",swift:"swift",lua:"lua",luau:"luau",cs:"cs",csharp:"cs","c#":"cs",c:"c",cpp:"cpp","c++":"cpp",rust:"rs",rs:"rs",go:"go",golang:"go",gdscript:"gd",gd:"gd",dart:"dart",php:"php",sql:"sql",json:"json",yaml:"yaml",yml:"yml",xml:"xml",toml:"toml",glsl:"glsl",hlsl:"hlsl",vue:"vue",svelte:"svelte",bash:"sh",sh:"sh",powershell:"ps1",ps1:"ps1",gradle:"gradle"};
+  if(!Object.hasOwn(langs,lang))return null;
+  const ext=langs[lang],safeIndex=Math.max(1,Math.min(99,Number(index)||1));
+  const candidate=String(part.language).trim().split(/\s+/)[1]||"";
+  const name=/^[A-Za-z0-9_-]{1,48}\.[A-Za-z0-9]{1,12}$/.test(candidate)&&candidate.toLowerCase().endsWith("."+ext)?candidate:"shiro-source-"+safeIndex+"."+ext;
+  return {name,ext,code:part.text,mime:"text/plain;charset=utf-8"};
+ }
  function tidyMarkdownTypography(raw){
   // Only presentation of prose is normalized; never rewrite saved text,
   // math signs, indentation, code, inline literals, or incomplete fences.
@@ -283,5 +295,5 @@ function solveVerifiedArithmetic(question){
  }catch{return null;}
 }
 
- window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,solveVerifiedArithmetic,formatInlineToken,splitReply,tidyMarkdownTypography});
+ window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,solveVerifiedArithmetic,formatInlineToken,splitReply,downloadableCodePart,tidyMarkdownTypography});
 })();

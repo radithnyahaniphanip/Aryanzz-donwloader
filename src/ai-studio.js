@@ -1,3 +1,4 @@
+import {isShiroCodingTask,shiroCodingGuidance} from "./shiro-task-routing.js";
 import {analysisCSVContext,analysisCSVResult} from "./ai-data-analysis.js";
 import {capabilityCatalog,capabilityTaskGuidance} from "./ai-capability-registry.js";
 import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
@@ -39,7 +40,7 @@ const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
-const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source|typescript|rust|golang|kotlin|swift|cpp|shader|glsl|webgl|three.js|blender|unity|unreal|godot|modelling|modeling|tekstur)\b/i.test(String(text||""));
+const isCodingTask=isShiroCodingTask;
 const wantsCasual=text=>/\b(gaul|santai|nggak|enggak|gak|gk|ga|kagak|gue|gua|gw|lu|lo|kmu|aku|udh|udah|dah|blm|belum|belom|skrg|skr|td|tadi|gmn|gmna|gimana|knp|kenapa|kpn|dmn|kmna|brp|bgt|banget|krn|karena|dgn|utk|dr|dri|sm|sama|sma|ama|aja|aj|klo|kalo|kl|trs|trus|tp|tpi|bkn|gpp|gapapa|dlu|ywdh|yaudah|emg|emang|pdhl|org|bbrp|smua|sblm|kmrn|bsk|ntar|entar|nnti|cm|cma|cmn|lg|kyk|kek|gt|gitu|gini|mksd|mksdnya|mksh|bner|bener|bnr|dpt|jd|jdi|jg|br|blg|ngmg|wkwk|wkwkwk|wk|hehe|hihi|btw|otw|afk|fyi|idk|imo|tbh|pls|plis|anjir|njir|jir|buset|woy|bro|sumpah|nih|tuh|sih|dong|deh|kok|lah|napa)\b/i.test(String(text||""));
 export function hasIncompleteCode(text){
  const value=String(text||"");
@@ -311,50 +312,51 @@ function chooseModel(input,entitlement,{chatAccess=false,autoEffort="high"}={}){
  return {ok:true,profile,effort};
 }
 async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
+ const expires=Date.now()+55000;
+ const remaining=()=>Math.max(0,expires-Date.now());
+ const inference=(engine,input,opts={})=>{if(remaining()<1000)throw Object.assign(Error("AI_INFERENCE_TIMEOUT"),{code:"AI_INFERENCE_TIMEOUT",category:"CAPACITY"});return runChatInference(env,engine,input,{...opts,timeoutMs:Math.min(opts.timeoutMs||25000,remaining())});};
  const faster=quickTask||["low","medium"].includes(effort.id);
  const codeTokens=effort.id==="low"?4300:Math.max(5200,effort.output);
  const options=modelRunOptions(profile,effort,system,messages);
  if(quickTask&&options.reasoning_effort)options.reasoning_effort=profile.engine==="@cf/deepseek-ai/deepseek-v4.1-flash-1017"?"none":"low";
  if(quickTask&&!codeTask)options.max_tokens=Math.min(1150,options.max_tokens);
  if(codeTask)options.max_tokens=tierGenerationBudget(profile,effort,{codeTask:true,quickTask});
- if(codeTask)options.messages[0].content+=" Permintaan kode: berikan hasil lengkap tanpa placeholder, elipsis atau TODO. "+(separateCode?
-  "Jika diminta file terpisah, buat blok lengkap dengan nama file index.html, style.css dan script.js. Pastikan jalur referensi antarfile benar.":
-  "Untuk web/game berikan satu blok HTML lengkap yang menyatukan CSS dan JavaScript, kecuali permintaan pengguna secara eksplisit ingin file terpisah.")+
-  " Untuk Python gunakan satu blok python lengkap. Tutup setiap tag, blok dan pagar kode. Jangan memotong di tengah fungsi. Bila terlalu besar, buat versi minimal yang benar-benar berfungsi terlebih dahulu.";
+ // The request-specific stack guidance is shared by local and external engines.
+ if(codeTask)options.messages[0].content+=" Tutup setiap tag, blok dan pagar kode. Jangan memotong di tengah fungsi. Bila terlalu besar, buat bagian minimal yang benar-benar berfungsi terlebih dahulu.";
  if(mergeCode)options.messages[0].content+=" GABUNGKAN KODE: gunakan blok kode yang benar-benar terdapat dalam riwayat. Jangan tulis desain ulang dari nol, jangan menghilangkan mekanisme yang sudah dibuat. Identifikasi setiap modul, gabungkan secara konsisten, hilangkan duplikasi nama variabel, hubungkan event dan aset. Jika satu bagian tidak tersedia dalam konteks, jangan mengarangnya.";
  if(!faster&&!mergeCode&&(profile.twoPass&&codeTask||["hard-extreme","ultra-extreme","astra-max"].includes(effort.id)&&codeTask)){
   try{
    const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
-   const outline=await runChatInference(env,planner,{
+   const outline=await inference(planner,{
     messages:[{role:"system",content:SECURITY_POLICY_PROMPT+" Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
     max_completion_tokens:700,temperature:0.3
-   });
+   },{fallback:null,timeoutMs:8000});
    options.messages[0].content+=" Gunakan rencana berikut sebagai catatan tugas, verifikasi sendiri asumsi dan jangan menyalinnya mentah: "+outline.text.slice(0,1500);
-  }catch(error){console.warn("[ARYANZZ_AI] optional_planning_skipped",error?.category||aiErrorCategory(error));}
+  }catch(error){if(isInferenceTimeout(error)||["QUOTA","SAFETY"].includes(aiErrorCategory(error)))throw error;console.warn("[ARYANZZ_AI] optional_planning_skipped",error?.category||aiErrorCategory(error));}
  }
  const fallbackEngine=profile.engine==="@cf/google/gemma-4-26b-a4b-it"?
   "@cf/openai/gpt-oss-20b":"@cf/google/gemma-4-26b-a4b-it";
- const draft=await runChatInference(env,profile.engine,options,{
+ const draft=await inference(profile.engine,options,{
   // Disclose the serving engine when the selected premium primary is unavailable.
   fallback:fallbackEngine,fast:effort.id==="low"||quickTask,strictBudget:true
  });
  
  if(!codeTask&&isIncompleteAnswer(draft.text,draft.finishReason)){
   try{
-   const repaired=await runChatInference(env,profile.engine,{
+   const repaired=await inference(profile.engine,{
     messages:[...options.messages,
      {role:"assistant",content:draft.text.slice(0,6000)},
-     {role:"user",content:"Jawaban tadi terpotong sebelum selesai. Berikan jawaban akhir LENGKAP, langsung dalam 2-4 paragraf tanpa terpotong dan tanpa mengulang kalimat terpotong."}],
+     {role:"user",content:"Jawaban tadi terpotong sebelum selesai. Berikan jawaban akhir LENGKAP, sesuai format dan bahasa yang diminta pengguna. Ringkas seperlunya agar tuntas, tanpa mengulang kalimat terpotong."}],
     max_completion_tokens:Math.max(2200,Math.min(4800,effort.output*2)),temperature:0.3
    },{fallback:null,fast:effort.id==="low"});
    if(repaired.text&&!isIncompleteAnswer(repaired.text,repaired.finishReason))return repaired;
-  }catch(error){console.warn("[ARYANZZ_AI] short_answer_repair_failed",String(error?.name||"error").slice(0,35));}
+  }catch(error){if(aiErrorCategory(error)==="SAFETY")throw error;console.warn("[ARYANZZ_AI] short_answer_repair_failed",String(error?.name||"error").slice(0,35));}
   if(draft.text.trim().length>=100)return {...draft,partial:true};
   throw Object.assign(new Error("AI_INCOMPLETE_ANSWER"),{category:"INFERENCE"});
  }
  if(codeTask&&(hasIncompleteCode(draft.text)||isIncompleteAnswer(draft.text,draft.finishReason))){
   try{
-   const continuation=await runChatInference(env,profile.engine,{
+   const continuation=await inference(profile.engine,{
     messages:[{role:"system",content:SECURITY_POLICY_PROMPT+" Teruskan tepat dari akhir kode yang terpotong, tanpa mengulang bagian yang sudah ada. Tulis sisanya saja dan tutup semua tag dan pagar kode. Jangan beri kata pembuka."},
      {role:"user",content:"Prompt sebelumnya: "+String(messages.at(-1)?.content||"").slice(0,1000)+"\nBagian akhir jawaban terpotong:\n"+draft.text.slice(-3500)}],
     max_completion_tokens:Math.min(4400,codeTokens),temperature:0.25
@@ -362,21 +364,21 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false,q
    let suffix=continuation.text.replace(/^\s*`{3}(?:html|css|javascript|js|python|py|java)?\s*\n/i,"");
    const joined=draft.text.replace(/\s+$/,"")+"\n"+suffix;
    if(joined.length<=MAX_AI_OUTPUT&&!hasIncompleteCode(joined)&&!isIncompleteAnswer(joined,continuation.finishReason))return {...draft,text:joined,finishReason:continuation.finishReason};
-  }catch(error){console.warn("[ARYANZZ_AI] code_continuation_failed",String(error?.name||"error").slice(0,35));}
+  }catch(error){if(aiErrorCategory(error)==="SAFETY")throw error;console.warn("[ARYANZZ_AI] code_continuation_failed",String(error?.name||"error").slice(0,35));}
   throw Object.assign(new Error("AI_INCOMPLETE_CODE"),{category:"INFERENCE"});
  }
- if(faster||mergeCode||!(["ultra-extreme","astra-max"].includes(effort.id)||(profile.review&&["high","extreme","hard-extreme"].includes(effort.id))))return draft;
+ if(remaining()<9000||faster||mergeCode||!(["ultra-extreme","astra-max"].includes(effort.id)||(profile.review&&["high","extreme","hard-extreme"].includes(effort.id))))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
  try{
-  const check=await runChatInference(env,"@cf/openai/gpt-oss-20b",{
+  const check=await inference("@cf/openai/gpt-oss-20b",{
    messages:[
     {role:"system",content:SECURITY_POLICY_PROMPT+" Audit mutu jawaban yang akan ditampilkan: tandai informasi yang tidak terbukti, risiko keamanan, inkonsistensi, kekurangan langkah implementasi, dan asumsi yang tidak beralasan. Jawab singkat dengan salah satu: OK atau FIX: diikuti maksimal 5 catatan spesifik. Jangan tulis chain-of-thought atau info rahasia."},
     {role:"user",content:"Permintaan terakhir:\n"+String(messages.at(-1)?.content||"").slice(0,3200)+"\nJawaban draft:\n"+draft.text.slice(0,7000)}],
    max_completion_tokens:700,temperature:0.2
-  });
-  if(!/^FIX\s*:/i.test(check.text.trim()))return draft;
-  const revised=await runChatInference(env,profile.engine,{
+  },{fallback:null,timeoutMs:8000});
+  if(remaining()<6000||!/^FIX\s*:/i.test(check.text.trim()))return draft;
+  const revised=await inference(profile.engine,{
    messages:[...options.messages.slice(0,1),...messages.slice(-5),
     {role:"assistant",content:draft.text.slice(0,7000)},
     {role:"user",content:"Perbaiki jawaban sebelumnya menggunakan catatan audit berikut. Tampilkan hanya jawaban akhir yang lebih tepat dan lengkap, tanpa menyebut audit internal:\n"+check.text.slice(0,1700)}],
@@ -812,7 +814,7 @@ export async function handleAIStudio(request,env){
   // It changes text routing only, never account access, provider configuration or security gates.
   const scenePlan=body?.scenePlan===true&&!file&&text.startsWith("Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. ")&&text.includes("\n\nIde: ");
   const taskText=!file&&!scenePlan?contextualTaskText(text,prior):text;
-  let codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
+  let codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|jsx|ts|tsx|py|html|css|java|sql|lua|luau|cs|cpp|c|h|hpp|kt|swift|rs|go|gd|dart|php|vue|svelte)$/i.test(file.name);
   if(scenePlan)codeTask=false; // A structured visual brief is not a request to generate executable code.
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!scenePlan&&!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
@@ -928,7 +930,7 @@ export async function handleAIStudio(request,env){
     const creditsRefunded=await refundFailedAi(charged,reserved);
     const category=error?.category||aiErrorCategory(error);
     console.error("[ARYANZZ_AI] chat_failed",category);
-    const detail=isInferenceTimeout(error)?"Waktu tunggu mesin AI habis. Tidak ada percobaan ulang otomatis.":/INCOMPLETE|STREAM/i.test(String(error?.message||""))?"Jawaban belum lengkap atau koneksi streaming terputus. Coba ulangi dengan pertanyaan lebih spesifik.":category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":category==="AUTH"?"Akses layanan AI belum aktif atau kunci provider ditolak.":category==="MODEL"?"Model layanan tidak tersedia atau belum diaktifkan.":category==="CAPACITY"?"Layanan AI sedang sibuk. Coba ulangi.":"Shiro belum menghasilkan jawaban. Coba lagi.";
+    const detail=category==="SAFETY"?"Layanan tidak dapat menyelesaikan permintaan ini dengan aman.":isInferenceTimeout(error)?"Waktu tunggu mesin AI habis. Tidak ada percobaan ulang otomatis.":/INCOMPLETE|STREAM/i.test(String(error?.message||""))?"Jawaban belum lengkap atau koneksi streaming terputus. Coba ulangi dengan pertanyaan lebih spesifik.":category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":category==="AUTH"?"Akses layanan AI belum aktif atau kunci provider ditolak.":category==="MODEL"?"Model layanan tidak tersedia atau belum diaktifkan.":category==="CAPACITY"?"Layanan AI sedang sibuk. Coba ulangi.":"Shiro belum menghasilkan jawaban. Coba lagi.";
     return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
    };
   try{
@@ -1005,12 +1007,7 @@ export async function handleAIStudio(request,env){
    const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
    const styleHint=wantsCasual(text)?" Pengguna memakai bahasa Indonesia santai atau singkatan chat. Pahami bentuk seperti yg/y=yang; gk/gak/ga/nggak/enggak=tidak; udh/udah/dah=sudah; blm/belom=belum; skrg/skr=sekarang; td=tadi; gmn/gmna=bagaimana; knp=kenapa; kpn=kapan; dmn=di mana; kmna=ke mana; brp=berapa; bgt=banget; krn=karena; dgn=dengan; utk=untuk; dr/dri=dari; sm/sma/ama=sama; klo/kalo=kalau; trs/trus=terus; tp/tpi=tapi; bkn=bukan; gpp/gapapa=tidak apa-apa; dlu= dulu; ywdh/yaudah=ya sudah; emg=memang; pdhl=padahal; org=orang; sblm=sebelum; kmrn=kemarin; bsk=besok; ntar/entar/nnti=nanti; cmn/cma=cuma; lg=lagi; kyk/kek=seperti; gt=gitu; mksd/mksdnya=maksud/maksudnya; mksh=terima kasih; bnr/bner=bener; dpt=dapat; jd/jdi=jadi; jg=juga; blg=bilang; wkwk/wk=tertawa; btw=omong-omong; fyi=sebagai informasi; otw=sedang dalam perjalanan; idk=tidak tahu; imo=menurutku; tbh=jujur; pls/plis=tolong; anjir/njir/jir/buset=ekspresi kaget; nih/tuh/sih/dong/deh/kok/lah/napa sesuai konteks. Tangkap maksud dari konteks tanpa mengoreksi ejaan atau meminta pengguna mengetik ulang. Balas santai dan natural, boleh memakai gaya serupa secukupnya; jangan memaksakan slang, jangan meniru berlebihan, dan tetap gunakan bahasa formal bila tugasnya akademik atau profesional.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
-   const codeInstruction=codeTask?
-    " TUGAS KODING: Hasilkan kode yang dapat dijalankan, dengan dependensi dan event terhubung. "+
-    (separateCode?"Pengguna meminta file terpisah: hasilkan HTML, CSS, dan JS dalam blok berbeda bernama.":
-    "Untuk game/website gunakan SATU blok kode html dengan <!doctype html>, CSS dan JavaScript inline, semua tag ditutup dan kontrol sentuh berfungsi.")+
-    (mergeCode?" Gabungkan kode dari percakapan sebelumnya, bukan membuat ulang atau sekadar mengulang instruksi.":"")+
-    " Jika pengguna melampirkan file dan meminta revisi, tampilkan versi lengkap tanpa placeholder; jangan potong kode.":"";
+   const codeInstruction=codeTask?shiroCodingGuidance(taskText+(file?"\nFile: "+file.name:""),{separateCode,mergeCode}):"";
    const analysisInstructions=[
     "Jawab langsung dengan kedalaman sesuai tugas; jangan mengorbankan isi atau kelengkapan hanya agar singkat. Jangan mengarang fakta.",
     "Jelaskan alasan dan contoh yang relevan sebelum menyimpulkan.",
@@ -1114,7 +1111,7 @@ export async function handleAIStudio(request,env){
        }catch(error){
         // A single bounded recovery in the same request and reservation.
         // Do not retry quota errors or make a new request from the browser.
-        if(disconnected||isInferenceTimeout(error)||(error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA"))throw error;
+        if(disconnected||isInferenceTimeout(error)||["QUOTA","SAFETY"].includes(aiErrorCategory(error)))throw error;
         if(sent)emit({type:"recovering"});
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});

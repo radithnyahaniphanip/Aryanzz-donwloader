@@ -724,16 +724,19 @@ function renderSavedMedia(bubble,media){
 function renderAssistantReply(body,content,{live=false}={}){
  const parts=window.ARYANZZRichText?.splitReply?.(content);
  if(!parts){appendRichProse(body,content);return;}
+ let sourceNumber=0;
  for(const part of parts){
   if(part.kind==="prose"){appendRichProse(body,part.text);continue;}
   const section=document.createElement("div");section.className="ary-ai-codeblock";
   const header=document.createElement("div");header.className="ary-ai-codeblock-header";
-  const lang=document.createElement("small");lang.textContent=part.language||"kode";
+  const lang=document.createElement("small");lang.textContent=part.language||"kode";sourceNumber++;
   header.append(lang);
   if(!part.complete){const state=document.createElement("small");state.textContent=live?"Sedang menulis kode…":"Kode belum lengkap";header.append(state);}
   else if(!live){
    const copy=document.createElement("button");copy.type="button";copy.textContent="Salin kode";
    copy.addEventListener("click",()=>void copyChatText(part.text));header.append(copy);
+   const source=window.ARYANZZRichText?.downloadableCodePart?.(part,sourceNumber);
+   if(source){const save=document.createElement("button");save.type="button";save.textContent="↓ Simpan ."+source.ext;save.title="Unduh sumber; belum dikompilasi";save.addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([source.code],{type:source.mime}));const link=document.createElement("a");link.href=url;link.download=source.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});header.append(save);}
   }
   const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=part.text;
   pre.append(code);section.append(header,pre);body.append(section);

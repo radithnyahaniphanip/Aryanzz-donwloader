@@ -1,3 +1,4 @@
+import {assertTextCompletion} from "./ai-inference.js";
 import {SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 /* Server-only provider router for ARYANZZ. All upstream secrets belong in
  * Cloudflare secrets, never browser JS, D1, public responses or Git history.
@@ -191,6 +192,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const data=await upstreamJson("https://api.openai.com/v1/responses",String(env.OPENAI_API_KEY),
    {},{model,input:clean,max_output_tokens:limit,store:false});
+  assertTextCompletion(data);
   const text=String(data.output_text||"").trim()||(
    (Array.isArray(data.output)?data.output:[]).filter(x=>x?.type==="message")
     .flatMap(x=>Array.isArray(x.content)?x.content:[])
@@ -206,6 +208,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   if(!/^[\w./-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const data=await upstreamJson("https://api.groq.com/openai/v1/chat/completions",String(env.GROQ_API_KEY),
    {},{model,messages:clean,max_tokens:limit,temperature:0.4});
+  assertTextCompletion(data);
   const text=String(data?.choices?.[0]?.message?.content||"").trim();
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"groq",finishReason:data?.choices?.[0]?.finish_reason||null};
@@ -219,6 +222,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   const data=await upstreamJson("https://openrouter.ai/api/v1/chat/completions",String(env.OPENROUTER_API_KEY),
    {"HTTP-Referer":"https://aryanzz-donwloader.aryanz.workers.dev","X-Title":"ARYANZZ AI"},
    {model,messages:clean,max_tokens:limit,temperature:0.4});
+  assertTextCompletion(data);
   const value=data?.choices?.[0]?.message?.content;
   const text=typeof value==="string"?value.trim():Array.isArray(value)?
    value.filter(x=>x?.type==="text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim():"";
@@ -276,6 +280,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
   const result=id==="aryanzz"?
    (typeof local==="function"?await local():Promise.reject(Object.assign(new Error("WORKERS_AI_MISSING"),{category:"AUTH"}))):
    await callExternalChat(env,id,conversation,{system,maxTokens,freeOnly,thinking,toolUse:toolUse&&!ensemble,providerContext:id==="xai"?providerContext:null});
+  assertTextCompletion({finish_reason:result?.finishReason});
   if(typeof validate==="function"&&!validate(result))
    throw Object.assign(new Error("AI_INCOMPLETE_PROVIDER_REPLY"),{category:"INFERENCE"});
   return result;
@@ -289,6 +294,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
    ["anthropic","xai"]:ordered.filter(x=>x!=="aryanzz").slice(0,2);
   if(targets.length===2){
    const rows=await Promise.allSettled(targets.map(invoke));
+   const blocked=rows.find(row=>row.status==="rejected"&&row.reason?.category==="SAFETY");if(blocked)throw blocked.reason;
    completed=rows.flatMap((row,i)=>row.status==="fulfilled"?[{provider:targets[i],...row.value}]:[]);
    failures=rows.flatMap((row,i)=>row.status==="rejected"?[{provider:targets[i],category:row.reason?.category||"INFERENCE"}]:[]);
    if(completed.length===2){
@@ -306,7 +312,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false,
       providerContext:completed.find(x=>x.provider==="xai")?.providerContext||null,
       sources:[...new Map(sourceRows.filter(x=>x?.url).map(x=>[x.url,x])).values()].slice(0,16)};
-    }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
+    }catch(error){if(error?.category==="SAFETY")throw error; /* Return real answer rather than fabricate a synthesis. */ }
     return {...completed[0],providerContext:completed.find(x=>x.provider==="xai")?.providerContext||completed[0].providerContext||null,
       contributors:[completed[0].provider],fallback:true,fallbackReason:"SYNTHESIS_UNAVAILABLE"};
    }
@@ -321,7 +327,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
   try{const result=await invoke(id);return {...result,provider:id,
    contributors:[id],fallback:id!==preferred||failures.length>0,
    fallbackReason:failures.length?failures[0].category:null};}
-  catch(error){if(error?.code==="AI_INFERENCE_TIMEOUT")throw error;failures.push({provider:id,category:error?.category||"INFERENCE"});}
+  catch(error){if(error?.code==="AI_INFERENCE_TIMEOUT"||error?.category==="SAFETY")throw error;failures.push({provider:id,category:error?.category||"INFERENCE"});}
  }
  const category=failures.some(x=>x.category==="QUOTA")?"QUOTA":
   failures.some(x=>x.category==="AUTH")?"AUTH":"CAPACITY";
@@ -373,6 +379,7 @@ export async function runGeminiChat(env,conversation,{system="",maxTokens=1300,t
  const request=()=>upstreamJson(url,String(env.GEMINI_API_KEY),{"x-goog-api-key":String(env.GEMINI_API_KEY)},body,{bearer:false});
  if(toolUse)body.tools=[{functionDeclarations:geminiFunctions}];
  let data=await request();
+ const stopCheck=d=>{if(d?.promptFeedback?.blockReason)throw Object.assign(Error("AI_RESPONSE_BLOCKED"),{category:"SAFETY"});assertTextCompletion({finish_reason:d?.candidates?.[0]?.finishReason});};stopCheck(data);
  const candidate=data.candidates?.[0],parts=candidate?.content?.parts||[];
  const calls=parts.filter(p=>p?.functionCall);
  if(calls.length){
@@ -380,7 +387,7 @@ export async function runGeminiChat(env,conversation,{system="",maxTokens=1300,t
   // Preserve original model content, including opaque thought signatures.
   body.contents.push(candidate.content,{role:"user",parts:calls.map(p=>({functionResponse:{name:p.functionCall.name,...(p.functionCall.id?{id:p.functionCall.id}:{}),response:executeGeminiFunction(p.functionCall)}}))});
   body.toolConfig={functionCallingConfig:{mode:"NONE"}};
-  data=await request();
+  data=await request();stopCheck(data);
   if(data.candidates?.[0]?.content?.parts?.some(p=>p?.functionCall))throw Object.assign(Error("AI_TOOL_CALL_LIMIT"),{category:"INFERENCE"});
  }
  const text=geminiPublicText(data.candidates?.[0]?.content?.parts).trim();
@@ -399,6 +406,7 @@ export async function streamGeminiChat(env,conversation,{system="",maxTokens=130
   const value=line.slice(5).trim();if(!value||value==="[DONE]")return;
   const event=JSON.parse(value);if(event.error)throw Error("AI_STREAM_PROVIDER_FAILED");
   const candidate=event.candidates?.[0];
+  if(event?.promptFeedback?.blockReason)throw Object.assign(Error("AI_RESPONSE_BLOCKED"),{category:"SAFETY"});assertTextCompletion({finish_reason:candidate?.finishReason});
   if(candidate?.finishReason)finish=candidate.finishReason;
   const delta=geminiPublicText(candidate?.content?.parts);
   if(delta){if(answer.length+delta.length>60000)throw Error("AI_OUTPUT_TOO_LONG");answer+=delta;await onDelta(delta);}

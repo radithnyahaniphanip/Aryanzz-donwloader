@@ -118,12 +118,12 @@ export function domainTaskGuidance(question){
 // authorized thread. An explicit new question always overrides old topics.
 export function contextualTaskText(message,prior=[]){
  const text=String(message||"").trim();
- const continuation=/^(?:(?:tolong|coba|please)\s+)?(?:lanjut(?:kan|in)?|teruskan|continue|perbaiki(?:lah)?|revisi|sempurnakan|ulang(?:i)?|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)? (?:detail|contoh|penjelasan))(?:(?:\s+(?:lagi|yang tadi|yang di atas|yg diatas|yang sebelumnya|di atas|diatas|itu|progress|progres|dong|ya|semuanya|sampai selesai|lebih lengkap|lebih bagus|lebih baik|lebih rinci|lebih jelas)))*[.!? ]*$/i;
+ const continuation=/^(?:(?:tolong|coba|please)\s+)?(?:lanjut(?:kan|in)?|lnjut|lanjutin|teruskan|continue|perbaiki(?:lah)?|revisi|sempurnakan|ulang(?:i)?|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)? (?:detail|contoh|penjelasan))(?:(?:\s+(?:lagi|yang tadi|yang di atas|yg diatas|yang sebelumnya|di atas|diatas|itu|progress|progres|dong|woy|lah|lg|ya|semuanya|sampai selesai|lebih lengkap|lebih bagus|lebih baik|lebih rinci|lebih jelas)))*[.!? ]*$/i;
  if(!continuation.test(text))return text;
- const users=(Array.isArray(prior)?prior:[]).filter(r=>r?.role==="user").slice(0,5);
+ const users=(Array.isArray(prior)?prior:[]).filter(r=>r?.role==="user").slice(0,10);
  for(const row of users){
   const previous=String(row.content||"").trim();
-  if(!previous||continuation.test(previous)||/^(?:ok|oke|ya|iya|sip|makasih|terima kasih)[.! ]*$/i.test(previous))continue;
+  if(!previous||continuation.test(previous)||/^(?:ok|oke|ya|iya|sip|ydh|yaudah|makasih|terima kasih)[.! ]*$/i.test(previous))continue;
   return text+"\nKonteks tugas sebelumnya: "+previous.slice(0,1800);
  }
  return text;
