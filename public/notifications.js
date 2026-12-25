@@ -96,6 +96,12 @@ function showServerBuild(version){
  serverBuildLabel.textContent=serverBuildLabel.hidden?"":"Versi server: "+version;
 }
 let latestUpdate=null,updateState=null;
+const checkUpdate=$("aryNotifCheckUpdate"),checkState=$("aryNotifCheckState");
+checkUpdate?.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("aryanzz:update-check")));
+window.addEventListener("aryanzz:update-check-state",event=>{
+ const state=event.detail||{};if(checkUpdate)checkUpdate.disabled=state.phase==="checking";
+ if(checkState)checkState.textContent=state.phase==="checking"?"Memeriksa…":state.phase==="error"?"Belum dapat memeriksa. Coba lagi.":state.phase==="success"?(state.version===localBuild?"Versi halaman sesuai server.":"Versi baru tersedia: "+state.version):"";
+});
 const isUpdateAction=item=>item.action?.type==="update-install";
 const formatBytes=bytes=>((Number(bytes)||0)/1048576).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+" MB";
 function newerVersion(a,b){
@@ -287,19 +293,32 @@ window.addEventListener("aryanzz:download-failed",e=>{
  const d=e.detail||{};
  add("download","Unduhan gagal",sanitize(d.error||"File belum dapat diproses.")+" · Kamu dapat mencoba tautan atau kualitas lain.");
 });
-function close(){panel.hidden=true;bell.setAttribute("aria-expanded","false")}
-bell.addEventListener("click",()=>{panel.hidden=!panel.hidden;bell.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden){render();window.dispatchEvent(new CustomEvent("aryanzz:update-check"));void loadReleaseNotes()}});
-$("aryNotifClose")?.addEventListener("click",close);
+const triggerSelector="#aryNotifBell,[data-ary-notif-trigger]";
+let activeTrigger=null;
+function syncExpanded(){document.querySelectorAll(triggerSelector).forEach(trigger=>trigger.setAttribute("aria-expanded",String(!panel.hidden)))}
+function close(restoreFocus=false){
+ panel.hidden=true;syncExpanded();
+ if(restoreFocus&&activeTrigger?.getClientRects().length)activeTrigger.focus();
+ activeTrigger=null;
+}
+document.addEventListener("click",e=>{
+ const trigger=e.target.closest?.(triggerSelector);if(!trigger)return;
+ if(!panel.hidden){close();return}
+ activeTrigger=trigger;panel.hidden=false;syncExpanded();render();
+ window.dispatchEvent(new CustomEvent("aryanzz:update-check"));void loadReleaseNotes();
+});
+$("aryNotifClose")?.addEventListener("click",()=>close(true));
 $("aryNotifReadAll")?.addEventListener("click",()=>{items.forEach(n=>n.read=true);store();render()});
 panel.querySelectorAll("[data-notif-filter]").forEach(button=>button.addEventListener("click",()=>{
  filter=button.dataset.notifFilter;
  panel.querySelectorAll("[data-notif-filter]").forEach(b=>b.classList.toggle("active",b===button));
  render();
 }));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)close(true)});
 document.addEventListener("pointerdown",e=>{
- if(!panel.hidden&&!panel.contains(e.target)&&!bell.contains(e.target)&&!e.target.closest(".ary-desktop-notif-trigger"))close();
+ if(!panel.hidden&&!panel.contains(e.target)&&!e.target.closest?.(triggerSelector))close();
 });
+document.addEventListener("aryanzz:panel-opened",()=>{if(!panel.hidden)close()});
 window.addEventListener("aryanzz:privacy-notifications",()=>{
  if(!enabled())close();render();if(enabled())void loadReleaseNotes();
 });

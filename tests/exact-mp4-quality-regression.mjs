@@ -73,7 +73,7 @@ try {
   assert.deepEqual(probes,[480],"Original mode may probe valid bytes without height metadata.");
   assert.equal(handoffs.length,1,"Original mode remains a native transfer without inventing a resolution.");
   assert.equal(history.at(-1),0);
-  assert.match(source,/const hasVideoTransfer=directMedia\|\|heights\.length>0\|\|unknownOriginalVideo/);
+  assert.match(source,/const hasVideoTransfer=directMedia&&info\.type==="video"\|\|heights\.length>0\|\|unknownOriginalVideo/);
   assert.match(source,/start\.disabled=mode\.value==="video"&&!hasVideoTransfer/);
   assert.match(source,/premiumResolutions\?4320:1080/);
   assert.match(source,/!browserYoutubeFormats\.some\(item=>Number\(item\.height\)===selectedHeight\)/);

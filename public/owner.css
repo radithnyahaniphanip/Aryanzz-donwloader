@@ -486,3 +486,6 @@ body[data-view="owner"] .nav button[data-nav="owner"]{font-weight:1000}
 #owner :is(#ownerLinkEditor,#securityCenter,#ownerEditProfile)[hidden],#owner .ary-owner2-stats>div[hidden]{display:none!important}
 
 #owner .ary-owner2-stats:has(>div[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+#members .ary-members-consent-actions button[aria-pressed="true"]{outline:2px solid #a0e4d5;outline-offset:2px}
+#members #aryVisitorConsentRetry{min-height:44px;margin-top:8px;max-width:100%}

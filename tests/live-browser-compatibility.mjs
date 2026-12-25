@@ -296,11 +296,12 @@ async function openHome(context, label) {
     assert.equal(await page.locator('[data-ary-appearance-choice]').count(), 0, label + " removed light/dark switch must stay removed.");
     assert.equal(await page.locator("#aryPrivacyClearHistory").count(), 1, label + " Privacy must offer local history deletion.");
     assert.equal(await page.locator("#aryPrivacyNotifyEnabled").count(), 1, label + " Privacy must provide notification preference.");
-    await page.locator("nav.nav .ary-desktop-notif-trigger").click();
+    await page.locator("#aryPrivacyOpenNotifications").click();
     await page.locator("#aryNotifications").waitFor({ state: "visible", timeout: 15000 });
     await page.locator("#aryNotifClose").click();
     assert.equal(await page.locator("#aryNotifications").isVisible(), false, label + " notification panel did not close.");
-    await page.locator('nav.nav button[data-nav="home"]').click();
+    await page.goBack();
+    await page.locator("#url").waitFor({state:"visible",timeout:15000});
 
     const homeTypography = await page.evaluate(() => {
       const title=document.querySelector("#home .ary-v1-hero-title");

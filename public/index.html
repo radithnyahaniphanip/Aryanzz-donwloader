@@ -1567,9 +1567,10 @@ body #home>.v89-welcome .v89-welcome-mark img{
   </section>
   <section class="ary-member-privacy" aria-labelledby="aryMembersPrivacyTitle">
     <b id="aryMembersPrivacyTitle">Privasi dan izin perangkat kamu</b>
-    <p>Kalau kamu setuju, ARYANZZ menyimpan kategori HP/komputer, sistem operasi, browser, dan model perangkat apabila dilaporkan browser, disertai ID akun serta waktu kunjungan. Tidak menyimpan IP mentah, User-Agent lengkap, atau GPS untuk statistik ini. Ringkasan perangkat yang berusia lebih dari 30 hari dihapus saat pembersihan statistik berikutnya.</p>
+    <p>Opsional: simpan kategori perangkat, sistem operasi, browser, model (jika tersedia), ID akun dan waktu kunjungan. IP mentah, User-Agent lengkap, dan GPS tidak disimpan dalam statistik ini. Catatan lebih dari 30 hari dihapus saat pembersihan berikutnya.</p>
     <div class="ary-members-consent-actions"><button id="aryVisitorConsentAllow" type="button">Izinkan statistik perangkat</button><button id="aryVisitorConsentRevoke" type="button">Jangan izinkan / cabut izin</button></div>
     <p id="aryVisitorConsentState" role="status" aria-live="polite">Izin belum dipilih. Statistik perangkat tidak dikirim.</p>
+    <button id="aryVisitorConsentRetry" type="button" class="tag" hidden>Coba sinkronkan lagi</button>
   </section>
   <section class="ary-members-admin" id="aryMembersAdmin" hidden aria-label="Statistik Admin anggota dan pengunjung">
     <div class="ary-members-admin-head"><div><small>ADMIN ONLY · CLOUDFLARE D1</small><h3>Dashboard Anggota &amp; Pengunjung</h3><p>Ringkasan terkini akun dan perangkat yang dilaporkan secara sukarela.</p></div><button id="aryMembersRefresh" type="button">↻ Perbarui</button></div>
@@ -1995,6 +1996,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <script src="/apk-source-parser.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/code-to-apk.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/wa-quote-generator.js?v=__ARYANZZ_VERSION__"></script>
+<script src="/privacy-controls.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-navigation.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-identities.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/ai-tools-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
@@ -2311,7 +2313,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 
 <script src="/playlist-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/provider-mechanisms.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/privacy-controls.js?v=__ARYANZZ_VERSION__" defer></script>
+
 <script src="/notifications.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/arya-effects-settings.js?v=__ARYANZZ_VERSION__" defer></script><script src="/tool-click-sfx.js?v=__ARYANZZ_VERSION__" defer></script>

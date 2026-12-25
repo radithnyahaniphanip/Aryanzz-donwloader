@@ -151,3 +151,12 @@
  .ary-notif-list{max-height:none;flex:1;min-height:120px}
  .ary-notif-item{padding:11px 12px 10px 14px!important}
 }
+
+/* Privacy is a focused workspace: keep its notification action reachable
+   without bringing the hidden global navigation back over the tool. */
+.ary-privacy-heading-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ary-privacy-heading-row .ary-privacy-notif-trigger{min-height:44px;max-width:100%;margin:0;white-space:normal}
+.ary-privacy-heading-row .ary-privacy-notif-trigger:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#aryNotifications #aryNotifCheckUpdate{min-height:44px;margin:5px 0 0;flex:1 0 100%;white-space:normal}
+#aryNotifications #aryNotifCheckState:empty{display:none}
+#aryNotifications #aryNotifCheckUpdate:focus-visible{outline:2px solid currentColor;outline-offset:2px}

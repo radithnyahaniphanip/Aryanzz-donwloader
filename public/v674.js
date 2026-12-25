@@ -225,7 +225,7 @@ searchType?.addEventListener("change",()=>{
  renderPlatformPage(platformPage);
  persistPlatformSession();
 });
-const duration=v=>{if(!Number.isFinite(Number(v)))return "";const n=Math.max(0,Math.floor(Number(v)));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")};
+const duration=v=>{if(v==null||v===""||!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>86400)return "";const n=Math.floor(Number(v)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),sec=String(n%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+sec:m+":"+sec};
 const SEARCH_PLATFORM_ALIASES={tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook",twitter:"x"};
 let SEARCH_PLATFORM_DOMAINS={
 youtube:["youtube.com","youtu.be"],tiktok:["tiktok.com"],instagram:["instagram.com","instagr.am"],snackvideo:["snackvideo.com"],
@@ -1121,7 +1121,7 @@ if(partialSearchMessage){
  partialNotice.setAttribute("role","status");
  partialNotice.textContent=partialSearchMessage;
  results.insertBefore(partialNotice,results.firstChild);
- if(help)help.textContent=partialSearchMessage;
+ if(help)help.textContent=mediaItems.length+" hasil ditemukan.";
 }
 let resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
 const pager=document.createElement("div");pager.className="v674-pagination";
