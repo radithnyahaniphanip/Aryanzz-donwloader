@@ -101,7 +101,16 @@ checkUpdate?.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("
 window.addEventListener("aryanzz:update-check-state",event=>{
  const state=event.detail||{};if(checkUpdate)checkUpdate.disabled=state.phase==="checking";
  if(checkState)checkState.textContent=state.phase==="checking"?"Memeriksa…":state.phase==="error"?"Belum dapat memeriksa. Coba lagi.":state.phase==="success"?(state.version===localBuild?"Versi halaman sesuai server.":"Versi baru tersedia: "+state.version):"";
+ if(state.phase==="success")syncVersionNotice();
 });
+function syncVersionNotice(){
+ if(!checkState||!latestUpdate?.version||checkUpdate?.disabled)return;
+ if(latestUpdate.version!==localBuild){checkState.textContent="Versi baru tersedia.";return;}
+ const phase=updateState?.version===localBuild?updateState.phase:"";
+ if(["checking-install","download","slow","waiting","ready","held"].includes(phase))
+  checkState.textContent="Halaman terbaru; pemasangan cache masih berlangsung.";
+ else if(phase==="current")checkState.textContent="Versi halaman sesuai server.";
+}
 const isUpdateAction=item=>item.action?.type==="update-install";
 const formatBytes=bytes=>((Number(bytes)||0)/1048576).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+" MB";
 function newerVersion(a,b){
@@ -115,7 +124,7 @@ function updateRow(card,button,version){
  const state=updateState?.version===version?updateState:null;
  const phase=state?.phase||"available";
  const busy=["checking-install","download","slow","waiting","ready","held"].includes(phase);
- button.disabled=busy;
+ button.disabled=busy;button.hidden=busy;
  button.textContent=busy?"Pembaruan sedang diproses…":
   phase==="reload-needed"?"Muat ulang sekarang":["error","paused"].includes(phase)?"Pasang pembaruan lagi":"Pasang pembaruan";
  const section=card.querySelector(".ary-notif-update-progress"),bar=section.querySelector("progress");
@@ -128,20 +137,24 @@ function updateRow(card,button,version){
  const prefix=({
   available:"", "checking-install":"Memeriksa versi terbaru…",
   download:"Mengunduh dan memeriksa file",slow:"Pemasangan masih berjalan atau koneksi melambat",
-  waiting:"File sudah diperiksa. Menunggu tab lain aman atau ditutup agar versi baru bisa aktif.",
-  ready:"Versi baru siap. Pilih muat ulang jika siap.",held:"Selesaikan pekerjaan sebelum muat ulang.",
+  waiting:"File diperiksa. Menunggu tab lain aman atau ditutup.",
+  ready:"Versi siap. Muat ulang saat siap.",held:"Selesaikan pekerjaan sebelum muat ulang.",
   paused:state?.message||"Koneksi terputus. File yang sudah diperiksa akan digunakan kembali.",
   error:state?.message||"Pemasangan belum selesai. Coba lagi saat koneksi stabil.",
   "reload-needed":state?.message||"Versi baru siap. Muat ulang kapan kamu siap.",
   current:"Pembaruan selesai."
  })[phase]||"";
  if(label.textContent!==prefix+pct)label.textContent=prefix+pct;
- const extra=state?.downloadedBytes>0?" · Diambil dari jaringan: "+formatBytes(state.downloadedBytes):"";
- size.textContent=total?"Ukuran rilis: "+formatBytes(total)+(determinate?" · Terverifikasi: "+formatBytes(value):"")+extra:"Ukuran rilis belum diketahui.";
+ size.textContent=total?(determinate?formatBytes(value)+" / "+formatBytes(total)+" terverifikasi":"Ukuran rilis "+formatBytes(total)):"";
  bar.hidden=!busy&&phase!=="current";
  section.hidden=!total&&!busy&&!prefix;
 }
 let filter="all";
+const icons={
+ update:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",fix:"M12 3l9 4v5c0 5-5 8-9 9-4-1-9-4-9-9V7l9-4zM8 12l3 3 5-6",feature:"M12 2v6m0 8v6M2 12h6m8 0h6M7 7l2 2m6 6 2 2m0-10-2 2m-6 6-2 2",maintenance:"M14 6l4-4 4 4-4 4-3-1-8 8-2 4-4-4 4-2 8-8z",download:"M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",info:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 8v5m0-8v.1"
+};
+function iconFor(type){const host=node("span");host.className="ary-notif-icon";host.setAttribute("aria-hidden","true");const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",icons[type]||icons.info);svg.append(path);host.append(svg);return host;}
+function timeLabel(item){const date=Number(item.createdAt);if(!Number.isFinite(date)||date<0||date>8.64e15)return String(item.date||"").slice(0,30);const now=new Date(),then=new Date(date),day=new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit"}).format(then);return now.toDateString()===then.toDateString()?day:new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(then);}
 function render(){
  pruneExpired();
  list.replaceChildren();
@@ -156,7 +169,7 @@ function render(){
   const card=node("article");
   const type=["update","fix","feature","maintenance","download"].includes(n.type)?n.type:"info";
   card.className="ary-notif-item type-"+type+(n.read?"":" unread");
-  const meta=node("span",({update:"PEMBARUAN",fix:"PERBAIKAN",feature:"FITUR BARU",maintenance:"PEMELIHARAAN",download:"AKTIVITAS UNDUHAN"}[type]||"INFORMASI"));
+  const meta=node("span",({update:"Pembaruan",fix:"Perbaikan",feature:"Fitur baru",maintenance:"Pemeliharaan",download:"Unduhan"}[type]||"Informasi"));
   meta.className="ary-notif-type";
   const installed=String(n.id||"").match(/^installed-(\d{1,9}\.\d{1,9}\.\d{1,9})$/)?.[1];
   const historicalInstall=installed&&installed!==localBuild;
@@ -165,7 +178,7 @@ function render(){
   const body=node("p",historicalInstall
    ?"Versi ini pernah dipasang. Versi yang sedang dibuka tertera di atas."
    :n.body);
-  card.append(meta,title,body);
+  const line=node("div");line.className="ary-notif-meta-row";const time=node("time",timeLabel(n));if(Number.isFinite(Number(n.createdAt))&&Number(n.createdAt)>=0&&Number(n.createdAt)<=8.64e15)time.dateTime=new Date(Number(n.createdAt)).toISOString();line.append(meta,time);card.append(line,title,body);
   if(Array.isArray(n.details)&&n.details.length){
    const more=node("details");more.className="ary-notif-changelog";
    more.addEventListener("toggle",()=>{
@@ -199,8 +212,7 @@ function render(){
    done.setAttribute("aria-label","Pembaruan dipasang 100%");
    card.append(done,node("small","100% · Versi terverifikasi dan aktif"));
   }
-  const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur baru",maintenance:"Maintenance",download:"Unduhan"}[n.type]||"Info";
-  card.append(node("small",(n.date||"")+" · "+kind));
+  const content=node("div");content.className="ary-notif-content";content.append(...Array.from(card.childNodes));card.append(iconFor(type),content);
   // Version notes remain readable without a noisy 20-minute delete timer.
   if(!n.read){
    const mark=()=>{n.read=true;store();card.classList.remove("unread");updateBadge()};
@@ -292,7 +304,7 @@ window.addEventListener("aryanzz:download-start",e=>{
 });
 window.addEventListener("aryanzz:download-complete",e=>{
  const d=e.detail||{},name=String(d.name||"File media").slice(0,100),size=bytesLabel(d.bytes);
- add("download","Unduhan berhasil: "+name,"File berhasil diproses oleh ARYANZZ"+(size?" · "+size:"")+". Periksa folder Download pada perangkat.");
+ add("download","File diserahkan ke Chrome",name+(size?" · "+size:"")+". Periksa Unduhan Chrome untuk memastikan tersimpan.");
 });
 window.addEventListener("aryanzz:download-failed",e=>{
  const d=e.detail||{};
@@ -300,6 +312,8 @@ window.addEventListener("aryanzz:download-failed",e=>{
 });
 const triggerSelector="#aryNotifBell,[data-ary-notif-trigger]";
 let activeTrigger=null;
+function positionInbox(){if(!activeTrigger||panel.hidden)return;const rect=activeTrigger.getBoundingClientRect();const top=Math.min(Math.max(58,Math.ceil(rect.bottom+8)),Math.round(innerHeight*.32));panel.style.setProperty("--notice-top",top+"px");}
+window.addEventListener("resize",positionInbox,{passive:true});
 function syncExpanded(){document.querySelectorAll(triggerSelector).forEach(trigger=>trigger.setAttribute("aria-expanded",String(!panel.hidden)))}
 function close(restoreFocus=false){
  panel.hidden=true;syncExpanded();
@@ -309,14 +323,14 @@ function close(restoreFocus=false){
 document.addEventListener("click",e=>{
  const trigger=e.target.closest?.(triggerSelector);if(!trigger)return;
  if(!panel.hidden){close();return}
- activeTrigger=trigger;panel.hidden=false;syncExpanded();render();
+ activeTrigger=trigger;panel.hidden=false;positionInbox();syncExpanded();render();
  window.dispatchEvent(new CustomEvent("aryanzz:update-check"));void loadReleaseNotes();
 });
 $("aryNotifClose")?.addEventListener("click",()=>close(true));
 $("aryNotifReadAll")?.addEventListener("click",()=>{items.forEach(n=>n.read=true);store();render()});
 panel.querySelectorAll("[data-notif-filter]").forEach(button=>button.addEventListener("click",()=>{
  filter=button.dataset.notifFilter;
- panel.querySelectorAll("[data-notif-filter]").forEach(b=>b.classList.toggle("active",b===button));
+ panel.querySelectorAll("[data-notif-filter]").forEach(b=>{b.classList.toggle("active",b===button);b.setAttribute("aria-pressed",String(b===button));});
  render();
 }));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)close(true)});
@@ -342,7 +356,7 @@ window.addEventListener("aryanzz:update-latest",event=>{
  if(!state?.version)return;
  const changed=latestUpdate?.version!==state.version||latestUpdate?.pendingVersion!==state.pendingVersion;
  latestUpdate=state;
- showServerBuild(state.version);
+ showServerBuild(state.version);syncVersionNotice();
  let failureSaved=false,pruned=false;
  const keep=items.flatMap(item=>{
   const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);
@@ -360,7 +374,7 @@ window.addEventListener("aryanzz:update-latest",event=>{
 });
 window.addEventListener("aryanzz:update-state",event=>{
  const priorPhase=updateState?.phase;
- updateState=event.detail;
+ updateState=event.detail;syncVersionNotice();
  if(priorPhase!==updateState?.phase&&(priorPhase==="reload-needed"||updateState?.phase==="reload-needed"))render();
  list.querySelectorAll(".ary-notif-action").forEach(button=>{
   if(button.dataset.version===updateState?.version)updateRow(button.closest("article"),button,button.dataset.version);
