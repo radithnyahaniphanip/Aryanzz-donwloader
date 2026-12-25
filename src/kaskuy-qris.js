@@ -59,7 +59,7 @@ async function requestKaskuy(env,path,options={}){
   authorization:"Bearer "+String(env.KASKUY_QRIS_API_KEY).trim(),
   accept:"application/json",
   ...(options.body?{"content-type":"application/json","idempotency-key":options.idempotencyKey}: {})
- },cache:"no-store",signal:AbortSignal.timeout(12000)};
+ },cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)};
  if(options.body)init.body=options.body;
  const res=await fetch(ORIGIN+"/api/v1"+path,init);
  const json=await res.json().catch(()=>null);

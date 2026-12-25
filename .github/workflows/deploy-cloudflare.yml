@@ -82,6 +82,8 @@ jobs:
         if: always()
         run: |
           node --check src/index.js
+          node --check src/worker.js
+          node tests/shiro-qris-live-bridge-smoke.mjs
           node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
