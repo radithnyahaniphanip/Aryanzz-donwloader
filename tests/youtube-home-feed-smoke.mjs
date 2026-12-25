@@ -483,6 +483,68 @@ try {
   ));
   assert.equal(invalidFallbackToken.status, 400);
 
+  // Configured official metadata must be reached before the Worker can
+  // consume its Free-plan external request budget. No download/player URLs.
+  delete globalThis.caches;
+  let budgetCalls=[];
+  globalThis.fetch=async (url,options={})=>{
+    const parsed=new URL(String(url));budgetCalls.push(parsed);
+    assert.equal(options.redirect,"error");
+    if(parsed.hostname==="youtube.googleapis.com"){
+      assert.equal(parsed.pathname,"/youtube/v3/videos");
+      assert.equal(parsed.searchParams.get("chart"),"mostPopular");
+      assert.ok(budgetCalls.length<=6,"Official metadata must precede mirror fan-out");
+      return Response.json({items:[{id:"abcdefghijk",status:{privacyStatus:"public",embeddable:true},
+        snippet:{title:"Official metadata fixture",channelTitle:"Fixture Channel",thumbnails:{high:{url:"https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"}}},
+        contentDetails:{duration:"PT12M34S"}}]});
+    }
+    return new Response("Metadata unavailable",{status:503});
+  };
+  const officialResponse=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"),{YOUTUBE_API_KEY:"fixture-secret"});
+  const official=await officialResponse.json();
+  assert.equal(officialResponse.status,200);
+  assert.equal(official.provider,"YouTube Data API v3 · Most Popular");
+  assert.equal(official.results[0].durationSeconds,754);
+  assert.ok(budgetCalls.length<=6);
+  assert.ok(!JSON.stringify(official).includes("fixture-secret"));
+  // 429 stops official fallback immediately (no alternate host or public mirror
+  // calls to sneak around denial); Retry-After respected on subsequent checks.
+  budgetCalls=[];let deniedCache=new Map();
+  globalThis.caches={default:{async match(req){return deniedCache.get(req.url)?.clone()||null},async put(req,res){deniedCache.set(req.url,res.clone())}}};
+  globalThis.fetch=async (url,options={})=>{
+    const parsed=new URL(String(url));budgetCalls.push(parsed);
+    if(parsed.hostname==="youtube.googleapis.com")return Response.json({error:{errors:[{reason:"rateLimitExceeded"}]}},{status:429,headers:{"retry-after":"120"}});
+    if(parsed.hostname==="www.googleapis.com")throw new Error("Must not retry denied official request");
+    return new Response("Unavailable",{status:503});
+  };
+  const denied=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"),{YOUTUBE_API_KEY:"fixture-secret"});
+  assert.equal(denied.status,502);assert.equal(denied.headers.get("retry-after"),"120");
+  assert.match((await denied.json()).fallbackDiagnostic,/429/);
+  assert.equal(budgetCalls.filter(url=>url.hostname==="youtube.googleapis.com").length,1);
+  assert.ok(budgetCalls.length<=6);
+  const before=budgetCalls.length;
+  const backedOff=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"),{YOUTUBE_API_KEY:"fixture-secret"});
+  assert.equal(backedOff.status,502);assert.equal(backedOff.headers.get("retry-after"),"120");assert.equal(budgetCalls.length,before);
+  // A completely failing cold Home invocation cannot exceed its budget;
+  // repeated requests for this page must not restart the whole provider chain.
+  budgetCalls=[];deniedCache.clear();
+  globalThis.fetch=async (url,options={})=>{budgetCalls.push(new URL(String(url)));assert.equal(options.redirect,"error");return new Response("Unavailable",{status:503})};
+  const coldFailure=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  assert.equal(coldFailure.status,502);
+  assert.ok(budgetCalls.length>0&&budgetCalls.length<=36,"All external metadata calls share one immutable budget");
+  assert.ok(!budgetCalls.some(url=>/\/player|\/watch\?|googlevideo/i.test(url.href)),"Only metadata endpoints are contacted");
+  const coldCount=budgetCalls.length;
+  assert.equal((await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"))).status,502);
+  assert.equal(budgetCalls.length,coldCount,"Cooldown must suppress repeated fan-out");
+  // An opaque native continuation is never replaced by unrelated topic one.
+  delete globalThis.caches;
+  budgetCalls=[];
+  const missedContinuation=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed?continuation=missing-native-token"));
+  assert.equal(missedContinuation.status,502);
+  assert.equal((await missedContinuation.json()).fallbackDiagnostic,"continuation_unavailable");
+  assert.ok(budgetCalls.every(url=>url.pathname==="/youtubei/v1/browse"));
+  assert.equal(stalePayload.stale,true);assert.ok(stalePayload.staleAgeSeconds>=0);
+  console.log("PASS official metadata priority, shared 36-call budget, stale age, backoff, 429 and continuation isolation");
   const badMethod = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed", { method: "POST" }));
   assert.equal(badMethod.status, 405);
   const badToken = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed?continuation=" + "x".repeat(12001)));
