@@ -485,7 +485,7 @@ function syncBackbar(){
  const slug=String(document.body.dataset.aryToolSlug||"");
  const direct=slug&&/^[a-z0-9-]+$/.test(slug)&&document.body.dataset.view==="tool";
  standalone.hidden=!direct;
- if(direct)standalone.href=(slug.startsWith("lab-")||active?.id==="v1LightTools"?"https://aryanzz-tools.aryanz.workers.dev":"")+"/tools/"+slug;
+ if(direct)standalone.href=(slug.startsWith("lab-")||active?.id==="v1LightTools"||["qrTools","securityTools","fileHash","pdfTools"].includes(active?.id)?"https://aryanzz-tools.aryanz.workers.dev":"")+"/tools/"+slug;
  else standalone.removeAttribute("href");
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
  // The observer covers this backbar too. Replacing identical text nodes
