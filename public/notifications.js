@@ -117,7 +117,7 @@ function updateRow(card,button,version){
  const busy=["checking-install","download","slow","waiting","ready","held"].includes(phase);
  button.disabled=busy;
  button.textContent=busy?"Pembaruan sedang diproses…":
-  ["error","paused","reload-needed"].includes(phase)?"Pasang pembaruan lagi":"Pasang pembaruan";
+  phase==="reload-needed"?"Muat ulang sekarang":["error","paused"].includes(phase)?"Pasang pembaruan lagi":"Pasang pembaruan";
  const section=card.querySelector(".ary-notif-update-progress"),bar=section.querySelector("progress");
  const label=section.querySelector("[role=status]"),size=section.querySelector("small");
  const value=Number(state?.verifiedBytes)||0,total=Number(latestUpdate?.totalBytes)||0;
@@ -129,10 +129,10 @@ function updateRow(card,button,version){
   available:"", "checking-install":"Memeriksa versi terbaru…",
   download:"Mengunduh dan memeriksa file",slow:"Pemasangan masih berjalan atau koneksi melambat",
   waiting:"File sudah diperiksa. Menunggu tab lain aman atau ditutup agar versi baru bisa aktif.",
-  ready:"Versi baru siap. Halaman akan dimuat kembali saat aman.",held:"Menunggu unduhan, pemutaran, atau isian selesai sebelum memuat ulang.",
+  ready:"Versi baru siap. Pilih muat ulang jika siap.",held:"Selesaikan pekerjaan sebelum muat ulang.",
   paused:state?.message||"Koneksi terputus. File yang sudah diperiksa akan digunakan kembali.",
   error:state?.message||"Pemasangan belum selesai. Coba lagi saat koneksi stabil.",
-  "reload-needed":"Versi aktif, tetapi halaman belum berganti. Coba pasang lagi saat koneksi stabil.",
+  "reload-needed":state?.message||"Versi baru siap. Muat ulang kapan kamu siap.",
   current:"Pembaruan selesai."
  })[phase]||"";
  if(label.textContent!==prefix+pct)label.textContent=prefix+pct;
@@ -145,7 +145,12 @@ let filter="all";
 function render(){
  pruneExpired();
  list.replaceChildren();
- const shown=items.filter(x=>filter==="all"||x.type===filter);
+ // This CTA belongs to the current page, not shared notification storage.
+ // A different tab may finish its update and remove the shared record.
+ const pageReload=updateState?.phase==="reload-needed"&&newerVersion(updateState.version,localBuild)&&latestUpdate?.version===updateState.version;
+ const localAction=pageReload&&!items.some(item=>item.action?.type==="update-install"&&item.action.version===updateState.version)
+  ?[{id:"page-reload-"+updateState.version,type:"update",title:"Pembaruan ARYANZZ "+updateState.version+" tersedia",body:"Versi baru siap. Muat ulang saat kamu siap.",action:{type:"update-install",version:updateState.version,label:"Muat ulang sekarang"},read:true,date:""}]:[];
+ const shown=[...localAction,...items].filter(x=>filter==="all"||x.type===filter);
  if(!shown.length){const empty=node("p",enabled()?"Belum ada notifikasi di kategori ini.":"Notifikasi dinonaktifkan dari pengaturan Privacy.");empty.className="ary-members-empty";list.append(empty)}
  for(const n of shown){
   const card=node("article");
@@ -354,7 +359,9 @@ window.addEventListener("aryanzz:update-latest",event=>{
  if(changed)render();
 });
 window.addEventListener("aryanzz:update-state",event=>{
+ const priorPhase=updateState?.phase;
  updateState=event.detail;
+ if(priorPhase!==updateState?.phase&&(priorPhase==="reload-needed"||updateState?.phase==="reload-needed"))render();
  list.querySelectorAll(".ary-notif-action").forEach(button=>{
   if(button.dataset.version===updateState?.version)updateRow(button.closest("article"),button,button.dataset.version);
  });
