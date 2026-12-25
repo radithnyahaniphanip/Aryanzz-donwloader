@@ -2,10 +2,10 @@ name: Aryanzz Tools independent site
 on:
   pull_request:
     branches: [main]
-    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/standalone-professional-tools-browser.mjs','public/advanced.js','public/v680.js','public/vendor/pdf-lib-1.17.1/**','public/vendor/qrcodejs-1.0.0/**','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
   push:
     branches: [main]
-    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
+    paths: ['standalone-tools/**','scripts/build-standalone-tools.mjs','wrangler.tools.toml','public/toolbox-100.js','public/stage1-*','public/tool-model-covers.*','public/tool-scene-motion.*','tests/standalone-tools-functional-browser.mjs','tests/standalone-professional-tools-browser.mjs','public/advanced.js','public/v680.js','public/vendor/pdf-lib-1.17.1/**','public/vendor/qrcodejs-1.0.0/**','tests/stage1-media-functional-browser.mjs','tests/local-utility-functional-browser.mjs','.github/workflows/deploy-standalone-tools.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,7 @@ jobs:
       - name: Test every standalone tool in Chromium
         run: |
           node tests/standalone-tools-functional-browser.mjs
+          node tests/standalone-professional-tools-browser.mjs
           ARYANZZ_STAGE_STANDALONE=1 CHROMIUM_EXECUTABLE="$CHROMIUM_PATH" node tests/stage1-media-functional-browser.mjs
           ARYANZZ_STAGE_STANDALONE=1 node tests/local-utility-functional-browser.mjs
       - name: Validate independent asset deployment
@@ -50,6 +51,8 @@ jobs:
             sleep 5
           done
           curl -fsSL --max-time 15 "$origin/tools/lab-unix-timestamp" | grep -qF "Unix Timestamp Converter"
+          curl -fsSL --max-time 15 "$origin/tools/qr-generator" | grep -qF "QR Code Generator"
+          curl -fsSL --max-time 15 "$origin/tools/pdf-text-tools" | grep -qF "PDF &amp; Text Tools"
           curl -fsSL --max-time 15 "$origin/tool-scene-motion.js" | grep -qF "Only an activated tool animates"
           code=$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/auth")
           test "$code" = 404
