@@ -20,7 +20,7 @@ function build(){
  const privacy=document.createElement("section");
  privacy.id="privacy";privacy.className="panel card ary-privacy-panel";
  privacy.hidden=true;privacy.inert=true;privacy.setAttribute("aria-hidden","true");
- privacy.innerHTML=`<div class="ary-privacy-heading"><span class="section-kicker">ARYANZZ · KEAMANAN & PRIVASI</span><div class="ary-privacy-heading-row"><h2>Pusat keamanan</h2><button type="button" class="tag ary-privacy-notif-trigger" id="aryPrivacyOpenNotifications" data-ary-notif-trigger aria-controls="aryNotifications" aria-expanded="false"><span aria-hidden="true">🔔</span> Notifikasi</button></div><p>Lihat status perlindungan website dan kendalikan data yang disimpan di perangkat ini.</p></div>
+ privacy.innerHTML=`<div class="ary-privacy-heading"><span class="section-kicker">ARYANZZ · KEAMANAN & PRIVASI</span><div class="ary-privacy-heading-row"><h2>Pusat keamanan</h2><button type="button" class="tag ary-privacy-notif-trigger" id="aryPrivacyOpenNotifications" data-ary-notif-trigger aria-controls="aryNotifications" aria-expanded="false"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span> Notifikasi</button></div><p>Lihat status perlindungan website dan kendalikan data yang disimpan di perangkat ini.</p></div>
  <section class="ary-privacy-setting" aria-labelledby="arySecurityHeading"><h3 id="arySecurityHeading">🛡️ Status keamanan</h3>
  <div class="ary-privacy-metrics"><div><small>Koneksi</small><b id="aryPrivacyHttps">Memeriksa…</b></div><div><small>Perlindungan server</small><b id="aryPrivacyServer">Memeriksa…</b></div><div><small>Status akun</small><b id="aryPrivacyAccount">Memeriksa…</b></div></div>
  <p id="aryPrivacySecurityNote">Status perlindungan server dibaca dari endpoint resmi ARYANZZ dan bukan pengganti audit keamanan.</p>
@@ -76,23 +76,22 @@ function build(){
  const bell=document.createElement("button");bell.id="aryNotifBell";
  bell.type="button";bell.className="ary-notif-bell";bell.setAttribute("data-ary-notif-trigger","");
  bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");bell.setAttribute("aria-label","Buka pusat notifikasi");
- bell.innerHTML='<span aria-hidden="true">🔔</span><b id="aryNotifBadge" hidden>0</b>';
+ bell.innerHTML='<span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span><b id="aryNotifBadge" hidden>0</b>';
  (document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top"))?.append(bell);
  const desktopBell=document.createElement("button");desktopBell.type="button";
  desktopBell.className="ary-desktop-notif-trigger";desktopBell.setAttribute("data-ary-notif-trigger","");desktopBell.setAttribute("aria-controls","aryNotifications");desktopBell.setAttribute("aria-expanded","false");desktopBell.setAttribute("aria-label","Buka pusat notifikasi");
- desktopBell.innerHTML='<span class="nav-icon" aria-hidden="true">🔔</span><span>Notifikasi</span>';
+ desktopBell.innerHTML='<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span><span>Notifikasi</span>';
  button.after(desktopBell);
  const notice=document.createElement("aside");notice.id="aryNotifications";
  notice.className="ary-notifications-panel";notice.hidden=true;
  notice.setAttribute("role","dialog");notice.setAttribute("aria-label","Pusat notifikasi");
  notice.innerHTML=`<div class="ary-notif-head">
- <div class="ary-notif-brand"><span class="ary-notif-brand-icon" aria-hidden="true">✦</span><div><small>ARYANZZ · SYSTEM CENTER</small><h2>Update & Notifikasi</h2><p>Informasi fitur, perbaikan, pemeliharaan, dan aktivitas akun.</p></div></div>
- <div class="ary-notif-head-side"><span class="ary-notif-live"><i></i> LIVE</span><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
+ <div class="ary-notif-brand"><span class="ary-notif-brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span><div><h2>Notifikasi</h2><p><b id="aryNotifUnreadCount">0</b> belum dibaca</p></div></div>
+ <div class="ary-notif-head-side"><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
  </div>
  <div class="ary-notif-build"><span>Versi halaman ini</span><strong id="aryNotifLocalBuild">Belum diketahui</strong><small id="aryNotifServerBuild" hidden></small><button type="button" id="aryNotifCheckUpdate" class="tag">Periksa pembaruan</button><small id="aryNotifCheckState" role="status" aria-live="polite"></small></div>
- <div class="ary-notif-overview"><div><small>Belum dibaca</small><b id="aryNotifUnreadCount">0</b></div><div><small>Sinkronisasi notifikasi</small><b id="aryNotifSyncStatus">Memeriksa…</b></div></div>
- <div class="ary-notif-toolbar"><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button><span>FILTER AKTIVITAS</span></div>
- <div class="ary-notif-actions"><button type="button" data-notif-filter="all" class="active">Semua</button><button type="button" data-notif-filter="update">Pembaruan</button><button type="button" data-notif-filter="fix">Perbaikan</button><button type="button" data-notif-filter="maintenance">Maintenance</button><button type="button" data-notif-filter="feature">Fitur baru</button><button type="button" data-notif-filter="download">Unduhan</button></div>
+ <div class="ary-notif-toolbar"><span id="aryNotifSyncStatus">Memeriksa…</span><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button></div>
+ <div class="ary-notif-actions" role="group" aria-label="Kategori notifikasi"><button type="button" data-notif-filter="all" class="active" aria-pressed="true">Semua</button><button type="button" data-notif-filter="update" aria-pressed="false">Pembaruan</button><button type="button" data-notif-filter="fix" aria-pressed="false">Perbaikan</button><button type="button" data-notif-filter="maintenance" aria-pressed="false">Pemeliharaan</button><button type="button" data-notif-filter="feature" aria-pressed="false">Fitur baru</button><button type="button" data-notif-filter="download" aria-pressed="false">Unduhan</button></div>
  <div id="aryNotifList" class="ary-notif-list" aria-live="polite"></div>`;
  document.body.append(notice);
  void checkSecurity();

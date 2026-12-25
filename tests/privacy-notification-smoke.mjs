@@ -19,7 +19,7 @@ assert.match(security,/id="aryNotifUnreadCount"/);assert.match(security,/id="ary
 assert.match(security,/data-notif-filter="maintenance"/);
 assert.match(css,/\.ary-notif-item\.type-maintenance/);
 assert.match(css,/\.ary-notif-overview/);
-assert.match(notifications,/maintenance:"Maintenance"/);
+assert.match(notifications,/maintenance:"Pemeliharaan"/);
 assert.match(notifications,/\["update","fix","feature","maintenance"\]/);
 assert.match(notifications,/aryanzz:download-complete/);
 assert.match(notifications,/aryanzz:download-failed/);
