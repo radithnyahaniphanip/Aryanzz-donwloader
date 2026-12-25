@@ -791,7 +791,7 @@
         const chunks=[];let received=0;
         while(true){
           assertActive();
-          const part=await readBrowserChunk(reader);if(part.done)break;
+          const part=await reader.read();if(part.done)break;
           received+=part.value.byteLength;
           if(received>maxBytes){await reader.cancel().catch(()=>{});throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");}
           chunks.push(part.value);resetIdle();
@@ -1943,7 +1943,7 @@ function socialNetworkPlan(selected=0){
     try{
       while(true){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        const part=await readBrowserChunk(reader);
+        const part=await reader.read();
         if(part.done)break;
         total+=part.value.byteLength;
         if(total>limit)throw new Error("Audio melewati batas memori untuk konversi MP3.");
