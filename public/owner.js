@@ -197,34 +197,55 @@
     let loaded=[],nextOffset=0,pending=false;
     const getConsent=()=>{try{return localStorage.getItem(storageKey)||"";}catch{return "";}};
     const saveConsent=value=>{try{localStorage.setItem(storageKey,value);}catch{}};
+    const allowButton=$("aryVisitorConsentAllow"),revokeButton=$("aryVisitorConsentRevoke"),retryButton=$("aryVisitorConsentRetry");
+    let consentQueue=Promise.resolve(),consentGeneration=0;
     const showConsent=()=>{
       const choice=getConsent();
-      if(state)state.textContent=choice==="allow"?"Kamu mengizinkan statistik perangkat. Data ini dapat dicabut kapan saja.":
-       choice==="revoke"?"Statistik perangkat tidak diizinkan. Bila pernah memberi izin, catatan perangkat akan diminta dihapus.":"Belum memberi izin. Statistik perangkat tidak dikirim.";
+      allowButton?.setAttribute("aria-pressed",String(choice==="allow"));
+      revokeButton?.setAttribute("aria-pressed",String(choice==="revoke"));
+      if(state)state.textContent=choice==="allow"?"Izin dipilih. Menunggu sinkronisasi.":choice==="revoke"?"Statistik perangkat tidak diizinkan.":"Belum memberi izin. Statistik perangkat tidak dikirim.";
     };
-    async function sendConsent(consent,manual=false){
+    function sendConsent(consent,manual=false){
       if(manual){saveConsent(consent?"allow":"revoke");showConsent();}
-      let deviceModel="";
-      if(consent&&navigator.userAgentData?.getHighEntropyValues){
-        try{const hints=await navigator.userAgentData.getHighEntropyValues(["model"]);deviceModel=String(hints?.model||"").slice(0,50);}catch{}
-      }
-      const perform=()=>fetch("/api/auth/visitor-device",{
-        method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
-        body:JSON.stringify({consent,deviceModel})});
-      try{
-        let result=await perform();
-        if(result.status===401&&consent){
-          await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
-          result=await perform();
+      const generation=++consentGeneration;
+      if(retryButton)retryButton.hidden=true;
+      if(state)state.textContent=consent?"Menyinkronkan izin perangkat…":"Menyinkronkan pencabutan izin…";
+      // Wait for the shared identity initialization. Serialize consent writes so
+      // a slow allow response can never overwrite a subsequent revoke choice.
+      const run=async()=>{
+        try{
+          await window.aryanzzAuthReady;
+          await window.aryanzzGuestReady;
+          if(generation!==consentGeneration)return;
+          let deviceModel="";
+          if(consent&&navigator.userAgentData?.getHighEntropyValues){
+            try{const hints=await navigator.userAgentData.getHighEntropyValues(["model"]);deviceModel=String(hints?.model||"").slice(0,50);}catch{}
+          }
+          if(generation!==consentGeneration)return;
+          const perform=()=>fetch("/api/auth/visitor-device",{
+            method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json"},
+            body:JSON.stringify({consent,deviceModel}),signal:AbortSignal.timeout(12000)});
+          let result=await perform();
+          if(result.status===401&&generation===consentGeneration){
+            // Use the canonical guest bootstrap rather than racing the auth
+            // initializer or discarding its errors. Never invent a cookie.
+            const restored=await window.ARYANZZGuestAccess?.restoreGuest?.();
+            if(!restored?.ok)throw Error("Sesi belum tersambung.");
+            if(generation!==consentGeneration)return;
+            result=await perform();
+          }
+          const data=await result.json().catch(()=>({}));
+          if(!result.ok||!data.ok)throw Error("Sinkronisasi server belum berhasil.");
+          if(generation!==consentGeneration)return;
+          if(state)state.textContent=consent?"Izin aktif · statistik perangkat tersinkron.":"Izin dicabut · catatan perangkat dihapus.";
+        }catch{
+          if(generation!==consentGeneration)return;
+          if(state)state.textContent=consent?"Izin tersimpan di perangkat. Sinkronisasi belum berhasil.":"Izin tidak diberikan. Penghapusan catatan server belum terverifikasi.";
+          if(retryButton)retryButton.hidden=false;
         }
-        const data=await result.json().catch(()=>({}));
-        if(!result.ok||!data.ok)throw Error(data.error||"Pencatatan belum tersinkron.");
-        if(state)state.textContent=consent?"Izin aktif. Statistik perangkat tersimpan tanpa IP mentah atau User-Agent lengkap.":"Izin dicabut; catatan perangkat ini telah diminta dihapus dari server.";
-      }catch(error){
-        if(state)state.textContent=consent?
-          "Izin dipilih, tetapi server belum berhasil menyimpan ringkasan perangkat: "+error.message:
-          "Perangkat tidak akan dilacak lagi. Penghapusan catatan server belum terverifikasi: "+error.message;
-      }
+      };
+      consentQueue=consentQueue.then(run,run);
+      return consentQueue;
     }
     const shortDate=value=>{
       const n=Number(value||0);return n>0?new Date(n).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Belum ada kunjungan";
@@ -288,6 +309,7 @@
     }
     $("aryVisitorConsentAllow")?.addEventListener("click",()=>void sendConsent(true,true));
     $("aryVisitorConsentRevoke")?.addEventListener("click",()=>void sendConsent(false,true));
+    retryButton?.addEventListener("click",()=>{const choice=getConsent();if(choice)void sendConsent(choice==="allow",false);});
     $("aryMembersRefresh")?.addEventListener("click",()=>void loadAdmin(true));
     nextButton?.addEventListener("click",()=>void loadAdmin(false));
     filter?.addEventListener("input",renderRows);

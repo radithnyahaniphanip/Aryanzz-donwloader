@@ -418,8 +418,10 @@ async function checkVersion(force=false){
  const now=Date.now();
  if(force!==true&&now-lastVersionCheck<CHECK_EVERY_MS)return;
  lastVersionCheck=now;checking=true;
+ emit("update-check-state",{phase:"checking"});
  try{
   const m=await latestManifest();confirmLatest(m);
+  emit("update-check-state",{phase:"success",version:m.buildId});
   void fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)})
     .then(r=>r.ok?r.json():null).then(data=>{if(data)checkMaintenance(data);}).catch(()=>{});
   if(await acknowledgeActive(m.buildId)||await recoverPending(m))return;
@@ -427,7 +429,7 @@ async function checkVersion(force=false){
   if(newer(m.buildId,localVersion)){
    if(!["error","paused","reload-needed"].includes(phase))void showAvailable(m);
   }else if(m.buildId===localVersion&&releaseMarker()!==m.buildId){clearLocalUpdateUrl();}
- }catch{}finally{checking=false;}
+ }catch{emit("update-check-state",{phase:"error"});}finally{checking=false;}
 }
 window.addEventListener("aryanzz:update-install",event=>{
  const version=String(event.detail?.version||"");

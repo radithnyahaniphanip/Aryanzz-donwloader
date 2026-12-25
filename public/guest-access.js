@@ -94,9 +94,14 @@
     setIdentity({ id, fullName: "Pengunjung ARYANZZ", role: "guest", guest: true }, true);
     return { ok: false, localOnly: true, user: window.aryanzzAuthUser };
   }
-  async function bootstrap() {
+  let bootstrapRequest=null;
+  function bootstrap(){
+    if(!bootstrapRequest)bootstrapRequest=performBootstrap().finally(()=>{bootstrapRequest=null;});
+    return bootstrapRequest;
+  }
+  async function performBootstrap() {
     try { ensureDeviceLockCookie(); } catch {}
-    const response = await fetch("/api/auth/guest/bootstrap", { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
+    const response = await fetch("/api/auth/guest/bootstrap", { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" }, signal:AbortSignal.timeout(12000) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) {
       if (response.status === 403 || data.code === "ACCOUNT_BANNED" || data.code === "DEVICE_BANNED") {

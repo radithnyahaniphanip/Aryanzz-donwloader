@@ -30,6 +30,11 @@ on:
       - 'public/workspace-navigation.css'
       - 'public/owner.js'
       - 'public/owner.css'
+      - 'public/privacy-controls.js'
+      - 'public/update-manager.js'
+      - 'public/privacy-controls.css'
+      - 'public/notifications.js'
+      - 'tests/privacy-notification-navigation-browser.mjs'
       - 'public/auth-gate.js'
       - 'public/guest-access.js'
       - 'public/vendor/**'
@@ -83,6 +88,8 @@ jobs:
           node tests/camera-checker-queue-avatar-functional-browser.mjs
           CHROMIUM_BIN="$CHROMIUM_PATH" node tests/title-input-selection-browser.mjs
           node tests/personal-navigation-library-functional-browser.mjs
+          node tests/privacy-notification-navigation-browser.mjs
+          node tests/visitor-consent-functional-browser.mjs
           node tests/catalog-library-layout-functional-browser.mjs
           node tests/tool-scene-activation-functional-browser.mjs
           node tests/quiet-download-progress-functional-browser.mjs

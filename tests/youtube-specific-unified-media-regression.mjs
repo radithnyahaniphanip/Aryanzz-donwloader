@@ -15,6 +15,6 @@ assert.deepEqual(scraprMethodCandidates([{method:"youtube.ytmp3",group:"youtube"
  "YouTube remains on its dedicated native/yt-dlp pipeline and is never selected by the Scrapr fallback");
 assert.ok(worker.includes("/api/youtube/hybrid/info")&&worker.includes("/api/scrapr/status"),
  "The Worker may expose Scrapr health for other platforms while keeping YouTube on its dedicated route");
-assert.ok(worker.includes("/api/youtube/hybrid/info")&&ui.includes("if(!hasAnyFormat&&!imageGallery)"),
+assert.ok(worker.includes("/api/youtube/hybrid/info")&&ui.includes("if(!hasAnyFormat&&!imageGallery&&!info.serverMp3Available"),
  "YouTube links must use native metadata inspection and an honest empty state when no downloadable format is available");
 console.log("PASS: native YouTube metadata, exact source formats, honest bot-verification state, and no third-party bridge.");

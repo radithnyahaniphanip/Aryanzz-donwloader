@@ -224,6 +224,7 @@ jobs:
         if: always()
         run: |
           node tests/auth-login-turnstile-smoke.mjs
+          node tests/search-duration-unit.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
       - name: Run full regression suite
@@ -1077,7 +1078,8 @@ jobs:
               }
             }
       - name: Diagnose user-supplied TikTok link playback, duration and download
-        if: success()
+        # External media byte checks require a separately reviewed, rights-cleared fixture.
+        if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -1098,21 +1100,24 @@ jobs:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-instagram-image-link.mjs
       - name: Diagnose TikWM and Instagram public embed fallbacks
-        if: success()
+        # External media byte checks require a separately reviewed, rights-cleared fixture.
+        if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
         continue-on-error: true
         timeout-minutes: 2
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-provider-fallbacks.mjs
       - name: Diagnose the two user-supplied Threads share links (live public media)
-        if: success()
+        # External media byte checks require a separately reviewed, rights-cleared fixture.
+        if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
         continue-on-error: true
         timeout-minutes: 4
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-threads-user-links.mjs
       - name: Full diagnostic matrix for all dedicated provider choices
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # External media byte checks require a separately reviewed, rights-cleared fixture.
+        if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
         continue-on-error: true
         timeout-minutes: 18
         env:
