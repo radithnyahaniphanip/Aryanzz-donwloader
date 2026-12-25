@@ -101,7 +101,16 @@ checkUpdate?.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("
 window.addEventListener("aryanzz:update-check-state",event=>{
  const state=event.detail||{};if(checkUpdate)checkUpdate.disabled=state.phase==="checking";
  if(checkState)checkState.textContent=state.phase==="checking"?"Memeriksa…":state.phase==="error"?"Belum dapat memeriksa. Coba lagi.":state.phase==="success"?(state.version===localBuild?"Versi halaman sesuai server.":"Versi baru tersedia: "+state.version):"";
+ if(state.phase==="success")syncVersionNotice();
 });
+function syncVersionNotice(){
+ if(!checkState||!latestUpdate?.version||checkUpdate?.disabled)return;
+ if(latestUpdate.version!==localBuild){checkState.textContent="Versi baru tersedia.";return;}
+ const phase=updateState?.version===localBuild?updateState.phase:"";
+ if(["checking-install","download","slow","waiting","ready","held"].includes(phase))
+  checkState.textContent="Halaman terbaru; pemasangan cache masih berlangsung.";
+ else if(phase==="current")checkState.textContent="Versi halaman sesuai server.";
+}
 const isUpdateAction=item=>item.action?.type==="update-install";
 const formatBytes=bytes=>((Number(bytes)||0)/1048576).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+" MB";
 function newerVersion(a,b){
@@ -347,7 +356,7 @@ window.addEventListener("aryanzz:update-latest",event=>{
  if(!state?.version)return;
  const changed=latestUpdate?.version!==state.version||latestUpdate?.pendingVersion!==state.pendingVersion;
  latestUpdate=state;
- showServerBuild(state.version);
+ showServerBuild(state.version);syncVersionNotice();
  let failureSaved=false,pruned=false;
  const keep=items.flatMap(item=>{
   const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);
@@ -365,7 +374,7 @@ window.addEventListener("aryanzz:update-latest",event=>{
 });
 window.addEventListener("aryanzz:update-state",event=>{
  const priorPhase=updateState?.phase;
- updateState=event.detail;
+ updateState=event.detail;syncVersionNotice();
  if(priorPhase!==updateState?.phase&&(priorPhase==="reload-needed"||updateState?.phase==="reload-needed"))render();
  list.querySelectorAll(".ary-notif-action").forEach(button=>{
   if(button.dataset.version===updateState?.version)updateRow(button.closest("article"),button,button.dataset.version);

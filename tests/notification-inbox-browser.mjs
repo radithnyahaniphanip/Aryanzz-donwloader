@@ -31,6 +31,10 @@ try{for(const width of [320,360,390,1440]){
  await panel.locator('[data-notif-filter="all"]').click();await panel.locator('#aryNotifReadAll').click();assert.equal(await panel.locator('#aryNotifUnreadCount').innerText(),'0');
  await p.evaluate(()=>{window.dispatched=0;window.addEventListener('aryanzz:update-install',()=>window.dispatched++);window.dispatchEvent(new CustomEvent('aryanzz:update-state',{detail:{version:'2.0.8744',phase:'reload-needed',verifiedBytes:4_400_000}}))});
  await panel.getByRole('button',{name:'Pasang pembaruan ARYANZZ versi 2.0.8744'}).click();assert.equal(await p.evaluate(()=>window.dispatched),1);
+ await p.evaluate(()=>{window.dispatchEvent(new CustomEvent('aryanzz:update-latest',{detail:{version:'2.0.8743',pendingVersion:'2.0.8743',totalBytes:1000}}));window.dispatchEvent(new CustomEvent('aryanzz:update-check-state',{detail:{phase:'success',version:'2.0.8743'}}));window.dispatchEvent(new CustomEvent('aryanzz:update-state',{detail:{version:'2.0.8743',phase:'waiting',verifiedBytes:1000}}));});
+ assert.match(await panel.locator('#aryNotifCheckState').innerText(),/cache masih berlangsung/);
+ await p.evaluate(()=>window.dispatchEvent(new CustomEvent('aryanzz:update-state',{detail:{version:'2.0.8743',phase:'current',verifiedBytes:1000}})));
+ assert.match(await panel.locator('#aryNotifCheckState').innerText(),/Versi halaman sesuai server/);
  await panel.locator('#aryNotifClose').click();assert.equal(await panel.isHidden(),true);assert.deepEqual(errors,[]);
  console.log('PASS inbox',width,geom);await p.close();
 }}finally{await browser.close();await new Promise(r=>server.close(r))}
