@@ -25,7 +25,7 @@ assert.equal(safeKaskuyUrl("https://qris.kaskuy.com/pay/PAY-TEST1234"),"https://
 const cookie="aryanzz_device_lock="+"a".repeat(64);
 const request=(path,method="GET",body=null)=>new Request("https://aryanzz.test"+path,{
  method,headers:{cookie,...(body?{"content-type":"application/json"}:{})},
- ...(body?{body:JSON.stringify(body)}:{})});
+ ...(body?{body:JSON.stringify(body?.planId?{...body,offerVersion:"tools-20261226"}:body)}:{})});
 const storage=new Storage(),store=new MembershipStore({storage},env);
 let gatewayState="PENDING",invoice=null,created=0,readCount=0,airPayCalls=0;
 let kaskuyRefusal=0;

@@ -74,7 +74,7 @@ const cookie="aryanzz_device_lock="+deviceToken;
 const request=(path,{method="GET",body,headers={}}={})=>new Request(base+path,{
   method,
   headers:{cookie,...(body?{"content-type":"application/json"}:{}),...headers},
-  body:body?JSON.stringify(body):undefined
+  body:body?JSON.stringify(body?.planId?{...body,offerVersion:"tools-20261226"}:body):undefined
 });
 const store=new MembershipStore({storage:new MemoryStorage()},env);
 

@@ -25,7 +25,7 @@ function request(path, method = "GET", device = "a") {
       ...(method === "POST" ? {"content-type":"application/json"} : {})
     },
     ...(method === "POST"
-      ? {body:JSON.stringify({planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})}
+      ? {body:JSON.stringify({offerVersion:"tools-20261226",planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"})}
       : {})
   });
 }

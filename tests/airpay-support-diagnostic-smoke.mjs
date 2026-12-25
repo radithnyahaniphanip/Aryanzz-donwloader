@@ -42,7 +42,7 @@ try {
     method,
     headers:{cookie,...(method==="POST"?{"content-type":"application/json"}:{})},
     ...(method==="POST"?{body:JSON.stringify({
-      planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"
+      offerVersion:"tools-20261226",offerVersion:"tools-20261226",planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"
     })}:{})
   });
   const response = await store.fetch(request("/api/membership/orders","POST"));
