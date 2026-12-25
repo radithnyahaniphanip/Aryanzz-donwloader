@@ -1,6 +1,7 @@
 import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
 import {TrakteerPayment,TrakteerUser} from "@fomnn/trakteer";
 import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
+import {shiroWebhookInvoice,forwardShiroLiveWebhook} from "./shiro-qris-bridge.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
@@ -326,6 +327,7 @@ export class MembershipStore {
     const event=await verifyKaskuyWebhook(request,this.env,raw);
     if(!event)return json({ok:false,error:"Tanda tangan, waktu atau payload webhook Kaskuy tidak valid."},401);
     if(event.type==="payment.test")return json({ok:true,test:true});
+    if(shiroWebhookInvoice(event))return forwardShiroLiveWebhook(this.env,request,raw,event);
     const key="kaskuy-event:"+String(event.id);
     if(await this.ctx.storage.get(key))return json({ok:true,duplicate:true});
     const data=event.data||{},orderId=String(data.invoice||"").trim();

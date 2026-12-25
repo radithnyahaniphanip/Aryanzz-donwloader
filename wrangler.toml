@@ -1,5 +1,5 @@
 name = "aryanzz-donwloader"
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2026-10-31"
 keep_vars = true
 
@@ -65,6 +65,8 @@ ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 MEMBERSHIP_PAYMENT_PROVIDER = "trakteer-when-ready"
 # Prefer the configured independent QRIS gateway for new invoices only.
 MEMBERSHIP_QRIS_PRIMARY = "kaskuy"
+# Permit the separate authenticated Shiro RPC only when LIVE merchant credentials are correctly configured.
+SHIRO_QRIS_LIVE_ENABLED = "true"
 TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
 # Trakteer creator profile supplied by the owner; webhook token remains a Worker secret.
 TRAKTEER_CREATOR_URL = "https://trakteer.id/Aryanz2855"
@@ -120,3 +122,8 @@ ARYANZZ_VOICE_ENABLED = "false"
 ARYANZZ_MUSIC_ENABLED = "false"
 ARYANZZ_EXTERNAL_AI_ENABLED = "false"
 AUTH_LOGIN_CAPTCHA_ENABLED = "false"
+
+# Forward only verified SHIR invoice events to Shiro; no public creation endpoint.
+[[services]]
+binding = "SHIRO_QRIS_TARGET"
+service = "shiro-aryanzz"
