@@ -4082,24 +4082,24 @@ function dedupeHybridFormats(formats){
   // identical URLs; stripping the query string silently discarded failover URLs.
   const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+String(f.url||"");if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1);
 }
-async function hybridFetchJson(url,parentSignal){
+async function hybridFetchJson(url,parentSignal,homeFetch=null){
   let lastError=null;
-  for(let attempt=0;attempt<2;attempt++){
+  for(let attempt=0;attempt<(homeFetch?1:2);attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),attempt?3000:5000);
     const abort=()=>controller.abort();
     if(parentSignal){if(parentSignal.aborted)controller.abort();else parentSignal.addEventListener("abort",abort,{once:true});}
     try{
-      const response=await fetch(url,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},signal:controller.signal,cache:"no-store"});
+      const response=await (homeFetch||fetch)(url,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},signal:controller.signal,cache:"no-store"});
       if(!response.ok){
         const status=response.status;await response.body?.cancel().catch(()=>{});
-        if(attempt===0&&[500,502,503,504].includes(status)){await new Promise(resolve=>setTimeout(resolve,300));continue;}
+        if(!homeFetch&&attempt===0&&[500,502,503,504].includes(status)){await new Promise(resolve=>setTimeout(resolve,300));continue;}
         throw new Error("HTTP "+status);
       }
-      if(!(response.headers.get("content-type")||"").toLowerCase().includes("json"))throw new Error("Respons bukan JSON");
+      if(!(response.headers.get("content-type")||"").toLowerCase().includes("json")){if(homeFetch)await response.body?.cancel().catch(()=>{});throw new Error("Respons bukan JSON");}
       return await response.json();
     }catch(error){
       lastError=error;
-      if(parentSignal?.aborted||attempt>0||/HTTP (?:403|404|429)/.test(String(error?.message||error)))throw error;
+      if(homeFetch||parentSignal?.aborted||attempt>0||/HTTP (?:403|404|429)/.test(String(error?.message||error)))throw error;
       await new Promise(resolve=>setTimeout(resolve,250));
     }finally{clearTimeout(timer);parentSignal?.removeEventListener("abort",abort);}
   }
@@ -4107,12 +4107,12 @@ async function hybridFetchJson(url,parentSignal){
 }
 let hybridPipedRegistryCache=null,hybridPipedRegistryAt=0;
 let hybridInvidiousRegistryCache=null,hybridInvidiousRegistryAt=0;
-async function currentHybridPipedInstances(){
+async function currentHybridPipedInstances(homeFetch=null){
   if(hybridPipedRegistryCache&&Date.now()-hybridPipedRegistryAt<300000)return hybridPipedRegistryCache.slice();
   const fallback=PIPED_PUBLIC_INSTANCES.slice();
   try{
-    const response=await fetch("https://raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md",{headers:{accept:"text/plain"},signal:AbortSignal.timeout(2500),cache:"no-store"});
-    if(!response.ok)throw new Error("Piped directory HTTP "+response.status);
+    const response=await (homeFetch||fetch)("https://raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md",{headers:{accept:"text/plain"},signal:AbortSignal.timeout(2500),cache:"no-store"});
+    if(!response.ok){if(homeFetch)await response.body?.cancel().catch(()=>{});throw new Error("Piped directory HTTP "+response.status);}
     const markdown=await response.text();
     const found=[...markdown.matchAll(/https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\.[a-z0-9.-]+/gi)].map(match=>match[0].replace(/\/$/,""));
     const safe=found.filter(origin=>{try{const u=new URL(origin);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&hybridIsPipedApiInstance(origin);}catch{return false;}});
@@ -4144,12 +4144,12 @@ async function currentHybridInvidiousInstances(){
 // probing. Keep discovery separate so they never become media-download origins.
 const INVIDIOUS_SEARCH_FALLBACK_INSTANCES=["https://yt.chocolatemoo53.com"];
 let hybridInvidiousSearchRegistryCache=null,hybridInvidiousSearchRegistryAt=0;
-async function currentHybridInvidiousSearchInstances(){
+async function currentHybridInvidiousSearchInstances(homeFetch=null){
   if(hybridInvidiousSearchRegistryCache&&Date.now()-hybridInvidiousSearchRegistryAt<300000)return hybridInvidiousSearchRegistryCache.slice();
   const fallback=INVIDIOUS_SEARCH_FALLBACK_INSTANCES.slice();
   try{
-    const response=await fetch("https://api.invidious.io/instances.json?sort_by=type,health",{headers:{accept:"application/json"},signal:AbortSignal.timeout(3500),cache:"no-store"});
-    if(!response.ok)throw new Error("Invidious search directory HTTP "+response.status);
+    const response=await (homeFetch||fetch)("https://api.invidious.io/instances.json?sort_by=type,health",{headers:{accept:"application/json"},signal:AbortSignal.timeout(3500),cache:"no-store"});
+    if(!response.ok){if(homeFetch)await response.body?.cancel().catch(()=>{});throw new Error("Invidious search directory HTTP "+response.status);}
     const rows=await response.json();if(!Array.isArray(rows))throw new Error("Invidious search directory response invalid");
     const discovered=rows.map(row=>{
       const meta=Array.isArray(row)?row[1]:row;
@@ -4830,7 +4830,8 @@ function youtubeDataApiFailureDiagnostic(stage, status, data) {
 
 function youtubeDataApiNetworkDiagnostic(error) {
   const message = String(error?.message || error || "").toLowerCase();
-  const category = /timeout|timed out|abort/.test(message) ? "timeout"
+  const category = /home_metadata_budget|too many subrequests|subrequest limit/.test(message) ? "subrequest_budget"
+    : /timeout|timed out|abort/.test(message) ? "timeout"
     : /dns|resolve|hostname|host not found/.test(message) ? "dns"
     : /tls|ssl|certificate/.test(message) ? "tls"
     : /connect|socket|fetch/.test(message) ? "connection"
@@ -4840,7 +4841,7 @@ function youtubeDataApiNetworkDiagnostic(error) {
 
 // videos.list chart=mostPopular costs one quota unit and returns real durations,
 // embeddability and thumbnails in one request. Use it only after free sources fail.
-async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
+async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://aryanzz-donwloader.aryanz.workers.dev", homeFetch=null) {
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   if (!apiKey) return { ok: false, diagnostic: "missing_api_key" };
   if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= YOUTUBE_HOME_TRENDING_CATEGORIES.length) return null;
@@ -4864,7 +4865,7 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
   try {
     let results = [];
     let selectedIndex = pageIndex;
-    for (let offset = 0; offset < 8 && pageIndex + offset < YOUTUBE_HOME_TRENDING_CATEGORIES.length; offset++) {
+    for (let offset = 0; offset < (homeFetch?2:8) && pageIndex + offset < YOUTUBE_HOME_TRENDING_CATEGORIES.length; offset++) {
       const currentIndex = pageIndex + offset;
       const categoryId = YOUTUBE_HOME_TRENDING_CATEGORIES[currentIndex];
       const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
@@ -4886,9 +4887,9 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
         const apiEndpoint = new URL(endpoint.href);
         apiEndpoint.hostname = hostname;
         try {
-          const candidate = await fetch(apiEndpoint.href, {
+          const candidate = await (homeFetch||fetch)(apiEndpoint.href, {
             headers: { accept: "application/json" },
-            signal: AbortSignal.timeout(6500),
+            signal: AbortSignal.timeout(homeFetch?3500:6500),
             cache: "no-store"
           });
           const candidateData = await candidate.json().catch(() => null);
@@ -4900,7 +4901,13 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
           lastHttpFailure = youtubeDataApiFailureDiagnostic("videos", candidate.status, candidateData);
           // Retry only transient server failures; quota/auth/invalid-request
           // responses should not spend another request or hide their cause.
-          if (candidate.status < 500) return { ok: false, diagnostic: lastHttpFailure };
+          if (candidate.status < 500) {
+            const hint=String(candidate.headers.get("retry-after")||"").trim();
+            const indicated=/^\d+$/.test(hint)?Number(hint):Math.ceil((Date.parse(hint)-Date.now())/1000);
+            const fallback=candidate.status===403&&/quota|daily|limit/i.test(lastHttpFailure)?3600:candidate.status===401||candidate.status===403?300:45;
+            const retryAfterSeconds=Math.min(86400,Math.max(fallback,Number.isFinite(indicated)?indicated:0));
+            return { ok: false, diagnostic: lastHttpFailure,retryAfterSeconds };
+          }
         } catch (error) {
           lastNetworkError = error;
         }
@@ -4977,24 +4984,46 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
     }
     return result;
   } catch (error) {
-    return { ok: false, diagnostic: "network_" + String(error?.name || "error").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32) };
+    return { ok: false, diagnostic: youtubeDataApiNetworkDiagnostic(error) };
   }
 }
 
-async function youtubeHomeFeedUncached(request, env = {}){
+const YOUTUBE_HOME_MAX_SUBREQUESTS=36;
+const YOUTUBE_HOME_DEADLINE_MS=15500;
+const YOUTUBE_HOME_FAILURE_BACKOFF_SECONDS=45;
+// Cloudflare's Free plan permits 50 external subrequests/invocation. Reserve
+// capacity for other Worker code; count every Home metadata network call,
+// and refuse redirects instead of silently exceeding this fixed budget.
+function youtubeHomeMetadataBudget(){
+  let used=0;const stopController=new AbortController();
+  const deadline=AbortSignal.any([stopController.signal,AbortSignal.timeout(YOUTUBE_HOME_DEADLINE_MS)]);
+  const homeFetch=(url,options={})=>{
+    if(deadline.aborted)throw new Error("Home metadata timeout");
+    if(used>=YOUTUBE_HOME_MAX_SUBREQUESTS)throw new Error("HOME_METADATA_BUDGET");
+    used++;
+    const signal=options.signal?AbortSignal.any([options.signal,deadline]):deadline;
+    return fetch(url,{...options,redirect:"error",signal});
+  };
+  homeFetch.remaining=()=>Math.max(0,YOUTUBE_HOME_MAX_SUBREQUESTS-used);
+  homeFetch.expired=()=>deadline.aborted;
+  homeFetch.stop=()=>stopController.abort();
+  return homeFetch;
+}
+async function youtubeHomeFeedUncached(request, env = {},homeFetch=youtubeHomeMetadataBudget()){
   if(request.method!=="GET")return json({ok:false,error:"Metode tidak didukung."},405);
   const requestUrl=new URL(request.url);
   const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
+  const hasApiKey=Boolean(String(env?.YOUTUBE_API_KEY||env?.YOUTUBE_DATA_API_KEY||"").trim());
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
   if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
     const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
     const pageIndex=Number(pageToken);
     if(!pageToken||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=YOUTUBE_HOME_TRENDING_CATEGORIES.length||String(pageIndex)!==pageToken)
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
-    const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin,homeFetch);
     if(dataApiPage?.ok===true)return json(dataApiPage);
     return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true,
-      fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable"},502);
+      fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable",retryAfterSeconds:dataApiPage?.retryAfterSeconds||45},502);
   }
 
   let fallbackIndex=null;
@@ -5016,7 +5045,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
   // Start the proven free public-search fallback while the first-page browse
   // providers are being tried. This prevents a chain of sequential timeouts.
   const earlyFreeHomeFallbackPromise = fallbackIndex === null && !continuation
-    ? freeYouTubeSearchItems(YOUTUBE_HOME_FALLBACK_QUERIES[0], null, 25000).catch(() => [])
+    ? freeYouTubeSearchItems(YOUTUBE_HOME_FALLBACK_QUERIES[0], null, 3500,homeFetch).catch(() => [])
     : null;
 
   if(fallbackIndex===null){
@@ -5026,7 +5055,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
       const payload=continuation
         ?{context:{client:context},continuation}
         :{context:{client:context},browseId:"FEwhat_to_watch"};
-      const response=await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",{
+      const response=await homeFetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",{
         method:"POST",
         headers:{
           "content-type":"application/json",
@@ -5038,7 +5067,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
           "x-youtube-client-version":client.version
         },
         body:JSON.stringify(payload),
-        signal:AbortSignal.timeout(9000),
+        signal:AbortSignal.timeout(3500),
         cache:"no-store"
       });
       const data=await response.json().catch(()=>null);
@@ -5057,7 +5086,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
     // Race the fastest known Piped instance and the known Invidious
     // fallback against YouTube browse. This avoids waiting for broad provider
     // discovery before the first usable Home page can be returned.
-    const primaryPipedAttempt = youtubePipedHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
+    const primaryPipedAttempt = (!hasApiKey&&!continuation?youtubePipedHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1,homeFetch):Promise.resolve(null)).then(fallback => {
       const results = (Array.isArray(fallback?.results) ? fallback.results : [])
         .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
         .slice(0, 30)
@@ -5070,7 +5099,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
         query: fallback.query || YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
     });
-    const primaryInvidiousAttempt = youtubeInvidiousHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
+    const primaryInvidiousAttempt = (!hasApiKey&&!continuation?youtubeInvidiousHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1,homeFetch):Promise.resolve(null)).then(fallback => {
       const results = (Array.isArray(fallback?.results) ? fallback.results : [])
         .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
         .slice(0, 30)
@@ -5083,8 +5112,14 @@ async function youtubeHomeFeedUncached(request, env = {}){
         query: fallback.query || YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
     });
+    const primaryFreeAttempt=(earlyFreeHomeFallbackPromise||Promise.resolve([])).then(items=>{
+      const results=items.filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item))
+        .slice(0,30).map(item=>({...normalizeYouTubeHomeItem(item),platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true}));
+      if(!results.length)throw new Error("No free long-form recommendations");
+      return {results,provider:"YouTube free public search",fallbackUsed:true,query:YOUTUBE_HOME_FALLBACK_QUERIES[0]};
+    });
     try {
-      const result = await Promise.any([...attempts, primaryPipedAttempt, primaryInvidiousAttempt]);
+      const result = await Promise.any([...attempts, primaryPipedAttempt, primaryInvidiousAttempt,primaryFreeAttempt]);
       const continuationToken = result.fallbackUsed
         ? YOUTUBE_HOME_FALLBACK_PREFIX + "1:1"
         : result.continuation || "";
@@ -5099,7 +5134,23 @@ async function youtubeHomeFeedUncached(request, env = {}){
     } catch {}
   }
 
+  if(fallbackIndex===null&&continuation){
+    return json({ok:false,error:"Halaman lanjutan YouTube sementara tidak tersedia.",retryable:true,fallbackDiagnostic:"continuation_unavailable"},502);
+  }
   const index=fallbackIndex===null?0:fallbackIndex;
+  // Reserve the configured low-quota official metadata route before the long
+  // public search cascade can consume the Worker's external subrequest budget.
+  // Auth/quota/429 refusals are terminal; no mirror substitution to evade them.
+  const dataApiPageIndex=fallbackIndex===null?(continuation?1:0):Math.min(index+3,YOUTUBE_HOME_TRENDING_CATEGORIES.length-1);
+  let dataApiDiagnostic="missing_api_key";
+  if(hasApiKey){
+    const official=await youtubeDataApiHomeFeed(env,dataApiPageIndex,requestUrl.origin,homeFetch);
+    if(official?.ok===true)return json(official);
+    dataApiDiagnostic=official?.diagnostic||"data_api_fallback_unavailable";
+    if(/_http_(?:400|401|403|429)_/.test(dataApiDiagnostic)){
+      return json({ok:false,error:"Sumber metadata YouTube membatasi akses. Coba kembali setelah batas layanan pulih.",retryable:true,fallbackDiagnostic:dataApiDiagnostic,retryAfterSeconds:official?.retryAfterSeconds||45},502);
+    }
+  }
   const normalizeHomeResults=(items,provider)=>(
     (Array.isArray(items)?items:[])
       .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item))
@@ -5128,19 +5179,20 @@ async function youtubeHomeFeedUncached(request, env = {}){
       // topic one at a time so public mirrors are not flooded with three
       // simultaneous multi-provider fan-outs.
       for(const candidate of candidates){
-        let fallback=await youtubePipedHomeSearch(candidate.query,candidate.page);
+        if(homeFetch.expired()||homeFetch.remaining()<=0)return null;
+        let fallback=await youtubePipedHomeSearch(candidate.query,candidate.page,homeFetch);
         let results=normalizeHomeResults(fallback?.results,fallback?.provider||"Piped public instances");
         if(!results.length){
-          fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+          fallback=await hybridYouTubeSearch(candidate.query,candidate.page,homeFetch);
           results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
         }
         if(!results.length){
-          fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page);
+          fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page,homeFetch);
           results=normalizeHomeResults(fallback?.results,fallback?.provider||"Invidious public search");
         }
         if(results.length)return {results,query:candidate.query,index:candidate.index,page:fallback?.page||candidate.page,provider:fallback?.provider||"YouTube public instances"};
         if(requestedPage===1){
-          const items=await freeYouTubeSearchItems(candidate.query,null,10000);
+          const items=await freeYouTubeSearchItems(candidate.query,null,3500,homeFetch);
           const freeResults=normalizeHomeResults(items,"YouTube free public search");
           if(freeResults.length)return {results:freeResults,query:candidate.query,index:candidate.index,page:1,provider:"YouTube free public search"};
         }
@@ -5148,10 +5200,10 @@ async function youtubeHomeFeedUncached(request, env = {}){
       return null;
     }
     const hybridAttempts=candidates.map(async candidate=>{
-      let fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+      let fallback=await hybridYouTubeSearch(candidate.query,candidate.page,homeFetch);
       let results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
       if(!results.length){
-        fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page);
+        fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page,homeFetch);
         results=normalizeHomeResults(fallback?.results,fallback?.provider||"Invidious public search");
       }
       if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
@@ -5162,7 +5214,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
     const freeAttempts=requestedPage===1?candidates.map(async(candidate,offset)=>{
       const items=offset===0&&useEarlyFree&&earlyFreeHomeFallbackPromise
         ?await earlyFreeHomeFallbackPromise
-        :await freeYouTubeSearchItems(candidate.query,null,25000);
+        :await freeYouTubeSearchItems(candidate.query,null,3500,homeFetch);
       const results=normalizeHomeResults(items,"YouTube free public search");
       if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
       return {results,query:candidate.query,index:candidate.index,page:1,provider:"YouTube free public search"};
@@ -5173,7 +5225,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
   // Some broad categories have no verified long-form results at a given moment.
   // Skip an empty batch and try the next set instead of returning a broken page
   // token that strands the user's Home feed.
-  for(let batch=0;batch<3&&!chosen;batch++){
+  for(let batch=0;batch<3&&!chosen&&!homeFetch.expired()&&homeFetch.remaining()>0;batch++){
     chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0,batch===0?fallbackPage:1,fallbackIndex!==null);
   }
   if(chosen){
@@ -5188,13 +5240,10 @@ async function youtubeHomeFeedUncached(request, env = {}){
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
-  const dataApiPageIndex=fallbackIndex===null?(continuation?1:0):Math.min(index+3,YOUTUBE_HOME_TRENDING_CATEGORIES.length-1);
-  const dataApiFallback=await youtubeDataApiHomeFeed(env,dataApiPageIndex,requestUrl.origin);
-  if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true,
-    fallbackDiagnostic:dataApiFallback?.diagnostic||"data_api_fallback_unavailable"
+    fallbackDiagnostic:homeFetch.expired()?"network_timeout":homeFetch.remaining()<=0?"network_subrequest_budget":dataApiDiagnostic
   },502);
 }
 
@@ -5208,40 +5257,65 @@ export async function youtubeHomeFeed(request, env = {}) {
   let cache = null;
   let cacheKey = null;
   let staleCacheKey = null;
+  let errorCacheKey = null;
+  let stalePage = null;
+  let recentFailure = null;
   try {
     if (typeof caches !== "undefined" && caches.default) {
       cache = caches.default;
       const cacheUrl = new URL("/__cache/youtube-home-feed", requestUrl.origin);
       const staleCacheUrl = new URL("/__cache/youtube-home-feed-stale", requestUrl.origin);
+      const errorCacheUrl = new URL("/__cache/youtube-home-feed-backoff", requestUrl.origin);
       if (continuation) {
         cacheUrl.searchParams.set("continuation", continuation);
         staleCacheUrl.searchParams.set("continuation", continuation);
+        errorCacheUrl.searchParams.set("continuation", continuation);
       }
       cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
       staleCacheKey = new Request(staleCacheUrl.toString(), { method: "GET" });
+      errorCacheKey = new Request(errorCacheUrl.toString(), { method: "GET" });
       const cached = await cache.match(cacheKey);
       if (cached) return cached;
+      stalePage = await cache.match(staleCacheKey);
+      recentFailure = await cache.match(errorCacheKey);
     }
   } catch {}
 
-  let response = await youtubeHomeFeedUncached(request, env);
-  // Public YouTube providers occasionally fail during instance rotation. Keep
-  // retries bounded, then serve a recent last-known-good page instead of a 502.
-  for (let attempt = 0; response.status === 502 && attempt < 2; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
-    response = await youtubeHomeFeedUncached(request, env);
+  const staleResult=async()=>{
+    if(!stalePage)return null;
+    try{
+      const payload=await stalePage.json();
+      if(payload?.ok!==true||!Array.isArray(payload.results)||!payload.results.length||
+        !payload.results.every(item=>isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item)))return null;
+      const ageSeconds=Math.max(0,Math.floor((Date.now()-Date.parse(payload.updatedAt))/1000));
+      if(!Number.isFinite(ageSeconds)||ageSeconds>YOUTUBE_HOME_FEED_STALE_CACHE_SECONDS)return null;
+      const headers=new Headers(stalePage.headers);
+      headers.set("x-aryanzz-home-feed-stale","1");
+      headers.set("cache-control","no-store");
+      return new Response(JSON.stringify({...payload,stale:true,staleAgeSeconds:ageSeconds,cacheStatus:"stale"}),{status:200,headers});
+    }catch{return null;}
+  };
+  const cooldown=payload=>Math.min(86400,Math.max(YOUTUBE_HOME_FAILURE_BACKOFF_SECONDS,Number(payload?.retryAfterSeconds)||0));
+  const failureResponse=(payload,retryAfter=cooldown(payload))=>new Response(JSON.stringify(payload),{status:502,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","retry-after":String(retryAfter)}});
+  // A recent failure applies only to this exact page token. Repeated refreshes
+  // during the cooldown use last-known-good metadata or the same honest error.
+  if(recentFailure){
+    const saved=await recentFailure.json().catch(()=>null);
+    const failure=saved?.failure;
+    const remaining=Math.ceil((Number(saved?.retryAt)-Date.now())/1000);
+    if(failure?.ok===false&&remaining>0){const stale=await staleResult();return stale||failureResponse(failure,remaining);}
   }
-
-  if (response.status !== 200 && cache && staleCacheKey) {
-    try {
-      const stale = await cache.match(staleCacheKey);
-      if (stale) {
-        const headers = new Headers(stale.headers);
-        headers.set("x-aryanzz-home-feed-stale", "1");
-        headers.set("cache-control", "no-store");
-        return new Response(stale.body, { status: 200, headers });
-      }
-    } catch {}
+  const homeFetch=youtubeHomeMetadataBudget();
+  let response;
+  try{response=await youtubeHomeFeedUncached(request, env,homeFetch);}
+  finally{homeFetch.stop();}
+  if(response.status===502){
+    const failure=await response.clone().json().catch(()=>({ok:false,error:"Feed YouTube sementara tidak tersedia.",retryable:true}));
+    if(cache&&errorCacheKey)try{
+      await cache.put(errorCacheKey,new Response(JSON.stringify({failure,retryAt:Date.now()+cooldown(failure)*1000}),{headers:{"content-type":"application/json","cache-control":"public, max-age="+cooldown(failure)}}));
+    }catch{}
+    const stale=await staleResult();
+    return stale||failureResponse(failure);
   }
 
   if (cache && cacheKey && response.status === 200) {
@@ -5801,11 +5875,11 @@ export async function youtubeChannelDetail(request,env={}){
   });
 }
 
-async function hybridInnerTubeSearch(query,parentSignal,continuation=""){
-  const attempts=HYBRID_INNERTUBE_CLIENTS.map(async client=>{
+async function hybridInnerTubeSearch(query,parentSignal,continuation="",homeFetch=null){
+  const attempts=(homeFetch?HYBRID_INNERTUBE_CLIENTS.slice(0,1):HYBRID_INNERTUBE_CLIENTS).map(async client=>{
     const timeout=AbortSignal.timeout(7000);
     const signal=parentSignal?AbortSignal.any([parentSignal,timeout]):timeout;
-    const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
+    const response=await (homeFetch||fetch)("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
       method:"POST",
       headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com","referer":"https://www.youtube.com/","user-agent":client.ua,"x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
       body:JSON.stringify(continuation
@@ -5823,19 +5897,19 @@ async function hybridInnerTubeSearch(query,parentSignal,continuation=""){
   });
   try{return await Promise.any(attempts);}catch{return null;}
 }
-async function youtubeHtmlSearch(query,parentSignal){
+async function youtubeHtmlSearch(query,parentSignal,homeFetch=null){
   // The public results page embeds real videoRenderer records in ytInitialData.
   // This route does not require a stream extractor or forge media URLs.
   const url=new URL("https://www.youtube.com/results");url.searchParams.set("search_query",query);
   try{
     const signal=parentSignal?AbortSignal.any([parentSignal,AbortSignal.timeout(7000)]):AbortSignal.timeout(7000);
-    const response=await fetch(url.href,{
+    const response=await (homeFetch||fetch)(url.href,{
       headers:{accept:"text/html,application/xhtml+xml","accept-language":"id-ID,id;q=0.9,en-US;q=0.8",
         "user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         cookie:"CONSENT=YES+cb"},
       cache:"no-store",signal
     });
-    if(!response.ok)return null;
+    if(!response.ok){if(homeFetch)await response.body?.cancel().catch(()=>{});return null;}
     const html=(await response.text()).slice(0,5000000);
     let parsed=null;
     for(const pattern of [/(?:var\s+ytInitialData|window\[\s*["']ytInitialData["']\s*\])\s*=\s*(\{[\s\S]*?\})\s*;\s*<\/script>/i,/(?:var\s+ytInitialData|window\[\s*["']ytInitialData["']\s*\])\s*=\s*(\{[\s\S]*?\})\s*;/i]){
@@ -5852,7 +5926,7 @@ async function youtubeHtmlSearch(query,parentSignal){
       continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube public results page"};
   }catch{return null;}
 }
-async function hybridYouTubeSearch(query,page=1){
+async function hybridYouTubeSearch(query,page=1,homeFetch=null){
   const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
   const controller=new AbortController();
   const isRelevant=results=>Array.isArray(results)&&results.some(item=>publicSearchRelevance(query,item.title+" "+(item.channel||""))>=0.16);
@@ -5861,21 +5935,21 @@ async function hybridYouTubeSearch(query,page=1){
   // stable page number. Use the public Piped/Invidious page parameter for
   // subsequent pages rather than returning the same first-page results.
   if(requestedPage===1){
-    attempts.push(hybridInnerTubeSearch(query,controller.signal).then(result=>{
+    attempts.push(hybridInnerTubeSearch(query,controller.signal,"",homeFetch).then(result=>{
       if(!isRelevant(result?.results))throw new Error("YouTube InnerTube returned no relevant titles");
       controller.abort();
       return result;
     }));
-    attempts.push(youtubeHtmlSearch(query,controller.signal).then(result=>{
+    attempts.push(youtubeHtmlSearch(query,controller.signal,homeFetch).then(result=>{
       if(!isRelevant(result?.results))throw new Error("YouTube results page unavailable");
       controller.abort();
       return result;
     }));
   }
-  const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousSearchInstances()]);
+  const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(homeFetch),currentHybridInvidiousSearchInstances(homeFetch)]);
   const candidates=[
-    ...pipedInstances.slice(0,2).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
-    ...invidiousSearchInstances.slice(0,3).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
+    ...pipedInstances.slice(0,homeFetch?1:2).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
+    ...invidiousSearchInstances.slice(0,homeFetch?1:3).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
   ];
   const normalize=(item,provider,instance)=>{
     const title=String(item?.title||item?.name||"").trim().slice(0,220);
@@ -5891,7 +5965,7 @@ async function hybridYouTubeSearch(query,page=1){
     return title&&isYouTubeVideoUrl(url)?{title,url,thumbnail,channel,duration,provider,instance,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:provider+" public search"}:null;
   };
   attempts.push(...candidates.map(async candidate=>{
-    const data=await hybridFetchJson(candidate.url,controller.signal);
+    const data=await hybridFetchJson(candidate.url,controller.signal,homeFetch);
     const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
     const results=items.map(item=>normalize(item,candidate.provider,candidate.instance)).filter(Boolean);
     const relevant=results.filter(item=>publicSearchRelevance(query,item.title+" "+(item.channel||""))>=0.16);
@@ -5901,14 +5975,14 @@ async function hybridYouTubeSearch(query,page=1){
    }));
   try{return await Promise.any(attempts);}catch{return null;}
 }
-async function youtubePipedHomeSearch(query,page=1){
+async function youtubePipedHomeSearch(query,page=1,homeFetch=null){
   const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
   const searchInstance=async instance=>{
     const endpoint=new URL("/search",instance);
     endpoint.searchParams.set("q",String(query||"").slice(0,160));
     endpoint.searchParams.set("filter","videos");
     endpoint.searchParams.set("page",String(requestedPage));
-    const data=await hybridFetchJson(endpoint.href);
+    const data=await hybridFetchJson(endpoint.href,null,homeFetch);
     const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
     const results=items.map(item=>{
       const videoId=String(item?.videoId||item?.video_id||item?.id||"").match(/[A-Za-z0-9_-]{11}/)?.[0]||"";
@@ -5933,24 +6007,25 @@ async function youtubePipedHomeSearch(query,page=1){
     if(!results.length)throw new Error("Piped returned no long-form Home videos.");
     return {results,query,page:requestedPage,provider:"Piped public instances"};
   };
-  const primary=PIPED_PUBLIC_INSTANCES.slice(0,2);
+  const primary=PIPED_PUBLIC_INSTANCES.slice(0,homeFetch?1:2);
   try{return await Promise.any(primary.map(searchInstance));}catch{}
+  if(homeFetch)return null; // Home uses one known metadata instance, no broad mirror rotation.
   const discovered=await currentHybridPipedInstances();
   const additional=[...new Set([...discovered,...PIPED_PUBLIC_INSTANCES])]
     .filter(instance=>!primary.includes(instance)).slice(0,6);
   try{return await Promise.any(additional.map(searchInstance));}catch{return null;}
 }
 
-async function youtubeInvidiousHomeSearch(query,page=1){
+async function youtubeInvidiousHomeSearch(query,page=1,homeFetch=null){
   const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
-  const discovered=await currentHybridInvidiousSearchInstances();
-  const instances=[...new Set([...INVIDIOUS_SEARCH_FALLBACK_INSTANCES,...discovered])].slice(0,8);
+  const discovered=await currentHybridInvidiousSearchInstances(homeFetch);
+  const instances=[...new Set([...INVIDIOUS_SEARCH_FALLBACK_INSTANCES,...discovered])].slice(0,homeFetch?2:8);
   const attempts=instances.map(async instance=>{
     const endpoint=new URL("/api/v1/search",instance);
     endpoint.searchParams.set("q",String(query||"").slice(0,160));
     endpoint.searchParams.set("type","video");
     endpoint.searchParams.set("page",String(requestedPage));
-    const data=await hybridFetchJson(endpoint.href);
+    const data=await hybridFetchJson(endpoint.href,null,homeFetch);
     const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
     const results=items.map(item=>{
       const id=String(item?.videoId||item?.video_id||item?.id||"").match(/[A-Za-z0-9_-]{11}/)?.[0]||"";
@@ -5973,13 +6048,13 @@ async function youtubeInvidiousHomeSearch(query,page=1){
   try{return await Promise.any(attempts);}catch{return null;}
 }
 
-async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
+async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000,homeFetch=null){
   const variants=Array.isArray(queryVariants)&&queryVariants.length?queryVariants:[query];
   const responses=await Promise.all(variants.slice(0,5).map(async term=>{
     const endpoint=FREE_MEDIA_API+"/api/download/youtube-search?query="+encodeURIComponent(term)+"&limit=12";
     try{
-      const response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(Math.max(1000,Number(timeoutMs)||18000)),cache:"no-store"});
-      if(!response.ok)return [];
+      const response=await (homeFetch||fetch)(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(Math.max(1000,Number(timeoutMs)||18000)),cache:"no-store"});
+      if(!response.ok){if(homeFetch)await response.body?.cancel().catch(()=>{});return [];}
       const data=await response.json().catch(()=>({}));
       if(data?.success===false)return [];
       const items=Array.isArray(data?.normalized?.items)?data.normalized.items:Array.isArray(data?.result)?data.result:[];
