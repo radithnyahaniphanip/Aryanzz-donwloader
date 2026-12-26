@@ -1,20 +1,24 @@
 (()=>{"use strict";
 const KEY="aryanzz.theme-studio.v94",MOTION_KEY="aryanzz.motion.enabled.v3",DESIGN_KEY="aryanzz.design.studio.v1";
 const $=id=>document.getElementById(id);
+const legacyDefault={accent:"#8b5cf6",background:"#080d1c",surface:"#111c33"};
+const defaultTheme={accent:"#e5b28e",background:"#25252a",surface:"#35343a"};
+const same=(a,b)=>a&&b&&["accent","background","surface"].every(k=>a[k].toLowerCase()===b[k].toLowerCase());
 const presets={
+ default:defaultTheme,
  midnight:{accent:"#8b5cf6",background:"#080d1c",surface:"#111c33"},
  ocean:{accent:"#25b9df",background:"#061521",surface:"#102b40"},
  violet:{accent:"#b36cff",background:"#10091f",surface:"#24143b"},
  emerald:{accent:"#36c99a",background:"#071a17",surface:"#102c27"}
 };
-const designDefaults={borderStyle:"solid",borderColor:"#38536b",borderWidth:1,radius:18,bgStyle:"gradient",bgA:"#101b2b",bgB:"#1a3046",effect:"none",speed:1,intensity:42};
+const designDefaults={borderStyle:"solid",borderColor:"#655d62",borderWidth:1,radius:18,bgStyle:"solid",bgA:"#493b44",bgB:"#35343a",effect:"none",speed:1,intensity:42};
 const borderStyles=new Set(["solid","dashed","double","dotted","groove","none"]);
 const bgStyles=new Set(["solid","gradient","aurora","grid","dots","glass","animated"]);
 const effects=new Set(["none","float","pulse","shimmer","scan"]);
 const valid=v=>/^#[0-9a-f]{6}$/i.test(v||"");
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number(v)||0));
-const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&valid(v.accent)&&valid(v.background)&&valid(v.surface)?v:presets.midnight}catch{return presets.midnight}};
-const readDesign=()=>{try{const v=JSON.parse(localStorage.getItem(DESIGN_KEY)||"null");if(!v||!valid(v.borderColor)||!valid(v.bgA)||!valid(v.bgB))return {...designDefaults};return {...designDefaults,...v,borderStyle:borderStyles.has(v.borderStyle)?v.borderStyle:"solid",bgStyle:bgStyles.has(v.bgStyle)?v.bgStyle:"gradient",effect:effects.has(v.effect)?v.effect:"none",borderWidth:clamp(v.borderWidth,0,6),radius:clamp(v.radius,8,32),speed:clamp(v.speed,.5,2),intensity:clamp(v.intensity,0,100)}}catch{return {...designDefaults}}};
+const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&valid(v.accent)&&valid(v.background)&&valid(v.surface)&&(!same(v,legacyDefault)||v.explicit===true)?v:defaultTheme}catch{return defaultTheme}};
+const readDesign=()=>{try{const v=JSON.parse(localStorage.getItem(DESIGN_KEY)||"null");if(!v||!valid(v.borderColor)||!valid(v.bgA)||!valid(v.bgB)||(v.borderColor==="#38536b"&&v.bgA==="#101b2b"&&v.bgB==="#1a3046"&&v.effect==="none"))return {...designDefaults};return {...designDefaults,...v,borderStyle:borderStyles.has(v.borderStyle)?v.borderStyle:"solid",bgStyle:bgStyles.has(v.bgStyle)?v.bgStyle:"gradient",effect:effects.has(v.effect)?v.effect:"none",borderWidth:clamp(v.borderWidth,0,6),radius:clamp(v.radius,8,32),speed:clamp(v.speed,.5,2),intensity:clamp(v.intensity,0,100)}}catch{return {...designDefaults}}};
 function applyMotion(enabled,save=true){
  const active=!!enabled,toggle=$("aryMotionToggle"),state=$("aryMotionState");
  document.body.classList.toggle("ary-motion-enabled",active);
@@ -30,14 +34,14 @@ function apply(v,save=true){
  root.style.setProperty("--ary-accent",v.accent);
  root.style.setProperty("--ary-bg",v.background);
  root.style.setProperty("--ary-surface",v.surface);
- document.body.dataset.aryTheme="custom";
+ document.body.dataset.aryTheme=same(v,defaultTheme)?"default":"custom";
  ["aryThemeAccent","aryThemeBackground","aryThemeSurface"].forEach((id,i)=>{const el=$(id);if(el)el.value=[v.accent,v.background,v.surface][i]});
  document.querySelectorAll("[data-theme-preset]").forEach(b=>b.classList.toggle("active",Object.entries(presets).some(([name,p])=>name===b.dataset.themePreset&&p.accent===v.accent&&p.background===v.background&&p.surface===v.surface)));
- if(save)try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}
+ if(save)try{localStorage.setItem(KEY,JSON.stringify({...v,explicit:true}))}catch{}
  preview(v);return true;
 }
 function preview(v){const p=$("aryThemePreview");if(!p)return;p.style.setProperty("--preview-accent",v.accent);p.style.setProperty("--preview-bg",v.background);p.style.setProperty("--preview-surface",v.surface)}
-function current(){return {accent:$("aryThemeAccent")?.value||presets.midnight.accent,background:$("aryThemeBackground")?.value||presets.midnight.background,surface:$("aryThemeSurface")?.value||presets.midnight.surface}}
+function current(){return {accent:$("aryThemeAccent")?.value||defaultTheme.accent,background:$("aryThemeBackground")?.value||defaultTheme.background,surface:$("aryThemeSurface")?.value||defaultTheme.surface}}
 function currentDesign(){
  return {
   borderStyle:borderStyles.has($("aryDesignBorderStyle")?.value)?$("aryDesignBorderStyle").value:"solid",
@@ -96,7 +100,7 @@ function init(){
  controls.forEach(el=>el?.addEventListener("input",()=>preview(current())));
  document.querySelectorAll("[data-theme-preset]").forEach(btn=>btn.addEventListener("click",()=>{const p=presets[btn.dataset.themePreset];if(p){apply(p);say("Preset "+btn.dataset.themePreset+" diterapkan ke seluruh website.")}}));
  $("aryThemeApply")?.addEventListener("click",()=>{const v=current();if(apply(v))say("Warna baru berhasil diterapkan ke seluruh tampilan ARYANZZ.")});
- $("aryThemeReset")?.addEventListener("click",()=>{apply(presets.midnight);say("Warna awal ARYANZZ dipulihkan.")});
+ $("aryThemeReset")?.addEventListener("click",()=>{apply(defaultTheme);say("Warna awal ARYANZZ dipulihkan.")});
  $("aryMotionToggle")?.addEventListener("change",event=>{applyMotion(event.target.checked);say(event.target.checked?"Animasi antarmuka diaktifkan.":"Animasi antarmuka dinonaktifkan.")});
  const designControls=["aryDesignBorderStyle","aryDesignBorderColor","aryDesignBorderWidth","aryDesignRadius","aryDesignBackgroundStyle","aryDesignBgA","aryDesignBgB","aryDesignEffect","aryDesignSpeed","aryDesignIntensity"].map($);
  designControls.forEach(el=>{el?.addEventListener("input",()=>previewDesign(currentDesign()));el?.addEventListener("change",()=>previewDesign(currentDesign()))});
