@@ -146,3 +146,34 @@ body[data-design][data-utility] .utility-qr-output #qrCanvas{background:#f4f8fc}
  body[data-design] .hero .ary-tool-cover{aspect-ratio:1.5}
 }
 @media(prefers-reduced-motion:reduce){body[data-design] .result-panel[data-result-ready] :is(.result-preview:not(:empty),textarea){animation:none!important}body[data-design] .toolbar button:active:not(:disabled){transform:none}}
+
+/* Warm-sage default. Keep each individual tool's hue and composition in the
+   artwork; no near-black outer backgrounds or saturated navy fields. */
+body[data-tool=""]{color-scheme:light;--bg:#d8ded2;--surface:#f2efe5;--surface2:#53645a;--ink:#2d3b33;--muted:#47594e;--accent:#c6d6bd;--soft:#aebdaf;background:var(--bg);min-height:100vh}
+body[data-tool=""] .brand b,body[data-tool=""] .eyebrow{color:#42584b}
+body[data-tool=""] .tile{border:1px solid #aebdaf80;box-shadow:0 5px 14px #3d493c14}
+body[data-tool=""] .searchbar input{background:var(--surface);color:var(--ink);border:1px solid #aebdaf}
+body[data-tool=""] .filters button{border:1px solid #aebdaf80;color:var(--ink)}
+body[data-tool=""] .filters button[aria-pressed=true]{background:#53645a;color:#f7f4eb}
+body[data-tool=""] .back{color:#354638;background:#f2efe5;padding:8px 14px;border-radius:100px;font-weight:650}
+body[data-tool=""] .filters button:disabled,body[data-tool=""] #search:disabled{opacity:.8;cursor:wait}
+body[data-tool=""] #count{font-size:13px;font-weight:700;color:#47594e}
+body[data-design]{
+ --bg:hsl(var(--studio-hue) 9% 29%);--surface:hsl(var(--studio-hue) 11% 34%);
+ --surface2:hsl(var(--studio-hue) 12% 40%);--field:hsl(var(--studio-hue) 9% 26%);
+ --ink:#f7f4eb;--muted:#e0e6d9;--soft:hsl(var(--studio-hue) 12% 40%);--edge:#d8ded24a;
+ --glow:hsl(var(--studio-hue) 20% 65% / .17);
+}
+body[data-design] .foot{color:var(--muted)}
+body[data-design] :is(input,textarea)::placeholder{color:#c6c9c1;opacity:1}
+body[data-design][data-utility] .utility-panel{background:var(--surface)!important}
+body[data-design][data-utility] :is(.password-result,.hash-drop){background:var(--field)!important}
+body[data-design][data-utility] .password-result input{color:var(--ink)}
+/* This little original symbol is present in HTML, so even failed/deferred
+   artwork downloads leave a visually meaningful, clickable card. The richer
+   model and semantic overlay progressively enhance the same node. */
+.static-cover{background:radial-gradient(ellipse at 18% 20%,hsl(var(--fallback-tone,100) 24% 59%),transparent 65%),linear-gradient(135deg,hsl(var(--fallback-tone,100) 22% 44%),hsl(var(--fallback-tone,100) 13% 31%))!important}
+.catalog-fallback{position:absolute;z-index:0;left:12%;top:50%;transform:translateY(-50%);display:grid;place-items:center;border-radius:14px;width:46px;height:46px;background:#f2efe538;color:#fff;font-weight:850;font-size:26px;box-shadow:0 8px 20px #25292233}
+.static-cover[data-model-key] .catalog-fallback{opacity:.32}
+.static-cover .ary-tool-model{z-index:2}
+@media(max-width:359px){body[data-tool=""] .catalog{gap:8px}.catalog-fallback{width:38px;height:38px;font-size:22px}}
