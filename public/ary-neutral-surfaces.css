@@ -38,12 +38,12 @@ html body #home#home .v674-top button{border-color:var(--ary-chrome-border)!impo
 /* Sage & Ivory — site chrome only. Tool-specific illustrations, editor
    canvases and semantic success/warning/error colors retain their own palettes. */
 :root{
- --ary-comfort-canvas:#d8ded2;--ary-comfort-ivory:#f2efe5;
- --ary-comfort-slate:#45574f;--ary-comfort-raised:#53645a;
- --ary-comfort-text:#f7f4eb;--ary-comfort-muted:#e0e6d9;
- --ary-comfort-accent:#c6d6bd;--ary-comfort-accent-ink:#253a31;
- --ary-comfort-ink:#2d3b33;--ary-comfort-border:#aebdaf;
- --ary-chrome-border:#aebdaf66;
+ --ary-comfort-canvas:#38343b;--ary-comfort-ivory:#454048;
+ --ary-comfort-slate:#55464f;--ary-comfort-raised:#4c454e;
+ --ary-comfort-text:#faf4ed;--ary-comfort-muted:#ded5d0;
+ --ary-comfort-accent:#e9bea0;--ary-comfort-accent-ink:#382a24;
+ --ary-comfort-ink:#faf4ed;--ary-comfort-border:#81717c;
+ --ary-chrome-border:#81717c66;
 }
 html{background:var(--ary-comfort-canvas)!important}
 html body:not([data-ary-theme="custom"]){
@@ -112,7 +112,7 @@ html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.fie
 html body:not([data-ary-theme="custom"]) #home#home .v736-platform-search-wrap,
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolSearch,.ary-catalog-search,.v674-tool-search){
  color:var(--ary-comfort-ink)!important;background:var(--ary-comfort-ivory)!important;caret-color:var(--ary-comfort-ink)!important;
- -webkit-text-fill-color:var(--ary-comfort-ink)!important;color-scheme:light!important;
+ -webkit-text-fill-color:var(--ary-comfort-ink)!important;color-scheme:dark!important;
 }
 html body:not([data-ary-theme="custom"]) #home#home .v736-platform-search-wrap :is(.v736-platform-search-icon,.ary-field-clear),
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .ary-catalog-search svg{
@@ -120,7 +120,7 @@ html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .a
 }
 html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.field,textarea.field)::placeholder,
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolSearch::placeholder{
- color:#59675d!important;-webkit-text-fill-color:#59675d!important;opacity:1!important;
+ color:#ded5d0!important;-webkit-text-fill-color:#ded5d0!important;opacity:1!important;
 }
 html body:not([data-ary-theme="custom"]) #home#home .v736-platform-pager button,
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolFilters button:not(.active):not([aria-pressed="true"]):not([aria-selected="true"]){
@@ -144,7 +144,7 @@ html body:not([data-ary-theme="custom"]) #home#home :is(.v674-download-mark,.v89
 }
 html body:not([data-ary-theme="custom"]) nav.nav.nav{
  background:var(--ary-comfort-ivory)!important;color:var(--ary-comfort-ink)!important;
- border-color:var(--ary-comfort-border)!important;box-shadow:0 8px 28px #5263582b!important;color-scheme:light;
+ border-color:var(--ary-comfort-border)!important;box-shadow:0 8px 28px #2721262b!important;color-scheme:dark;
 }
 html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav],
 html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav] .nav-icon{
@@ -160,4 +160,158 @@ html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav].active .nav-icon
 }
 html body:not([data-ary-theme="custom"]) nav.nav.nav :is(a,button):focus-visible{
  outline:2px solid var(--ary-comfort-ink)!important;outline-offset:2px!important;
+}
+
+/* One warm-neutral shell across every route; avoid older full-page navy overrides.
+   Functional artwork, editor canvases and custom colors remain separate. */
+html body:not([data-ary-theme="custom"])[data-view]{
+ background:#38343b!important;background-image:none!important;color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"])[data-view] .app-shell.wrap{
+ background:transparent!important;background-image:none!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea{
+ background:transparent!important;background-image:none!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar{
+ background:#38343b!important;color:#faf4ed!important;border-color:#81717c!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar *,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar .ary-tools-back{
+ color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel{
+ padding:12px!important;border-radius:20px!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(.ary-catalog-search,#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card){
+ border-color:#81717c55!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #aryToolsBuild{
+ color:#ded5d0!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform-search-wrap{
+ background:#454048!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea :is(#profile#profile,#owner#owner,#history#history).panel.active{
+ background-image:none!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea :is(#owner#owner,#history#history).panel.active{
+ background-color:transparent!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #profile#profile.ary-profile-v2.ary-profile-premium.panel.active{
+ background:#38343b!important;color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #v89Welcome.v89-welcome .v89-welcome-copy p{
+ color:#ded5d0!important;-webkit-text-fill-color:#ded5d0!important;opacity:1!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v674-top :is(button,#aryNotificationButton){
+ background:#e9bea0!important;color:#382a24!important;border-color:#81717c!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar :is(button,a.ary-tool-standalone-link){
+ background:#e9bea0!important;color:#382a24!important;border-color:#81717c!important;
+}
+
+/* Futuristic Glass: one default canvas, translucent layered panels, warm
+   highlights, depth and short route-entry transitions. Art stays individual. */
+:root {
+ --ary-glass-canvas:#38343b;--ary-glass-surface:#454048;--ary-glass-raised:#4c454e;
+ --ary-glass-ink:#faf4ed;--ary-glass-muted:#ded5d0;--ary-glass-accent:#e9bea0;
+ --ary-glass-accent-ink:#382a24;--ary-glass-edge:#89747f;--ary-glass-soft:#604e51;
+ --ary-glass-ambient:radial-gradient(ellipse 65% 45% at 85% 0%,#8e576c50,transparent 72%),radial-gradient(ellipse 55% 42% at 4% 65%,#a8754c3b,transparent 80%);
+ --ary-glass-panel:linear-gradient(135deg,#52414dbb,#454048e8 62%,#3c3840f0);
+ --ary-glass-shadow:0 12px 34px #2f293043,inset 0 1px #ffffff15;
+}
+html body:not([data-ary-theme="custom"])[data-view]{background:var(--ary-glass-canvas)!important;background-image:var(--ary-glass-ambient)!important;background-attachment:fixed!important;color-scheme:dark}
+html body:not([data-ary-theme="custom"]) :is(.app-shell.wrap,#toolsArea#toolsArea){background:transparent!important}
+html body:not([data-ary-theme="custom"]) #home#home :is(.v674-top,.v89-welcome,.v674-download,.ary-seo-guides),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel{
+ background:var(--ary-glass-panel)!important;border:1px solid var(--ary-glass-edge)!important;box-shadow:var(--ary-glass-shadow)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v89-welcome{
+ background:radial-gradient(ellipse at 90% 8%,#ae6d7e57,transparent 75%),linear-gradient(135deg,#55464f,#454048)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v89-welcome .v89-welcome-mark{
+ background:linear-gradient(135deg,#b2759066,#e9bea022)!important;box-shadow:0 10px 28px #32293255,inset 0 1px #ffffff3a!important;border:1px solid #a4777f88!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(.v674-mode-switch,.v736-platform,.v674-search-empty,.v674-search-result),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card){
+ background:linear-gradient(145deg,#49414a,#454048)!important;border:1px solid #89747f66!important;box-shadow:inset 0 1px #ffffff14!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform.active,
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch :is(button.active,[aria-selected="true"]),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolFilters :is(button.active,[aria-pressed="true"],[aria-selected="true"]){
+ background:var(--ary-glass-accent)!important;color:var(--ary-glass-accent-ink)!important;-webkit-text-fill-color:var(--ary-glass-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform.active>span:not(.v736-logo),
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch [aria-selected="true"] *{
+ color:var(--ary-glass-accent-ink)!important;-webkit-text-fill-color:var(--ary-glass-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.field,select.field,textarea.field),
+html body:not([data-ary-theme="custom"]) #home#home .v736-platform-search-wrap,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .ary-catalog-search{
+ background:#3d3941!important;color:#faf4ed!important;-webkit-text-fill-color:#faf4ed!important;border-color:#81717c!important;color-scheme:dark!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download input.field::placeholder{color:#ded5d0!important;-webkit-text-fill-color:#ded5d0!important}
+html body:not([data-ary-theme="custom"]) nav.nav.nav{
+ background:linear-gradient(130deg,#423842f0,#3c3840f7)!important;border:1px solid #89747faa!important;color-scheme:dark!important;box-shadow:0 12px 36px #2c262d65,inset 0 1px #ffffff18!important;backdrop-filter:blur(12px);
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav].active,
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav][aria-current="page"]{
+ background:#e9bea0!important;color:#382a24!important;-webkit-text-fill-color:#382a24!important;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav].active :is(span,svg,i){color:#382a24!important;-webkit-text-fill-color:#382a24!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar{
+ background:linear-gradient(130deg,#55464fe8,#454048f0)!important;color:#faf4ed!important;border:1px solid #81717c!important;box-shadow:var(--ary-glass-shadow)!important;backdrop-filter:blur(12px);
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar :is(button,a.ary-tool-standalone-link),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar :is(button,a.ary-tool-standalone-link) *{background-color:#e9bea0!important;color:#382a24!important;border-color:#e9bea0!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #profile#profile.ary-profile-premium.panel.active{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea :is(#profile,#owner,#history,#membership) :is(.ary-profile2-hero,.ary-profile2-stat>div,.ary-profile-studio-card,.ary-profile2-card,.ary-owner2-hero,.ary-owner2-social-section,.ary-library-toolbar,.ary-library-stats>div,.ary-library-item,.ary-membership-plan,.ary-membership-comparison,.ary-membership-account){
+ box-shadow:var(--ary-glass-shadow)!important;border-color:#89747f!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="membership"]):not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])>.panel.active{
+ border:1px solid #89747f!important;box-shadow:var(--ary-glass-shadow)!important;
+}
+@keyframes aryGlassEntry{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes aryGlassHalo{0%,100%{filter:drop-shadow(0 6px 9px #c88b7344)}50%{filter:drop-shadow(0 10px 17px #e9bea066)}}
+@media(prefers-reduced-motion:no-preference){
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #home:not([hidden])>.v89-welcome,
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>.panel.active:not([hidden]){animation:aryGlassEntry .42s cubic-bezier(.2,.72,.26,1) both}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #home:not([hidden])>.v89-welcome .v89-welcome-mark img{animation:aryGlassHalo 4.8s ease-in-out infinite}
+}
+@media(prefers-reduced-motion:reduce){html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.panel.active,html body:not([data-ary-theme="custom"]) #home>.v89-welcome{animation:none!important;transform:none!important}}
+
+/* Comfort refinement: readable text in proportion to its role, never tiny
+   low-contrast captions. Compact navigation kept within small-screen geometry. */
+html body:not([data-ary-theme="custom"]) #home#home #v89Welcome .v89-welcome-copy p{
+ font-size:clamp(14px,3.7vw,16px)!important;line-height:1.6!important;max-width:52ch;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(.section-kicker,.v736-platform-search-label,.v736-platform-total,#platformPageLabel,.muted){font-size:12px!important;line-height:1.5!important;color:#ded5d0!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .v674-tools-head p{font-size:13px!important;line-height:1.5!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card) :is(b,h3,strong){font-size:clamp(13px,3.6vw,16px)!important;line-height:1.35!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card) :is(small,p){font-size:12px!important;line-height:1.45!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .v674-tool-category{font-size:10px!important;font-weight:650!important}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav]{font-size:11px!important;font-weight:650!important}
+@media(max-width:359px){html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav]{font-size:10px!important}}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.panel.active :is(.section-kicker,.muted,.v1lt-kicker,.v1lt-label){line-height:1.5}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.panel.active :is(.ary-profile2-stat span,.ary-library-result-count,.ary-membership-plan-period,.ary-membership-plan-summary,.ary-membership-tool-note){font-size:12px!important;line-height:1.5!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.panel.active :is(input,textarea)::placeholder{color:#ded5d0}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform-search-wrap,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .ary-catalog-search{background:#3d3941!important;border-color:#81717c!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #history .ary-library-search{background:#3d3941!important}
+@keyframes aryGlassDimensional{from{opacity:.35;transform:perspective(1100px) rotateX(3deg) translateY(14px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes aryGlassSweep{from{opacity:.15;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes aryGlassProfile{from{opacity:.25;transform:scale(.965);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes aryGlassLibrary{from{opacity:.15;transform:translateX(10px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes aryGlassPlan{from{opacity:.25;transform:perspective(850px) rotateY(-4deg) translateX(8px)}to{opacity:1;transform:none}}
+@keyframes aryGlassOwner{from{opacity:.18;filter:blur(7px) saturate(.7);transform:scale(.99)}to{opacity:1;filter:none;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #home:not([hidden])>.v89-welcome{animation:aryGlassDimensional .62s cubic-bezier(.16,.8,.22,1) both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel.active{animation:aryGlassSweep .36s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#profile.panel.active{animation:aryGlassProfile .42s cubic-bezier(.16,.8,.22,1) both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#owner.panel.active{animation:aryGlassOwner .48s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#history.panel.active{animation:aryGlassLibrary .32s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#membership.panel.active{animation:aryGlassPlan .45s cubic-bezier(.16,.8,.22,1) both!important}
 }

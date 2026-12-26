@@ -41,9 +41,33 @@ try{
  const active=async(p,id)=>{await p.locator('#'+id+'.active').waitFor({state:'visible'});assert.ok(await p.evaluate(id=>[...document.querySelectorAll('#toolsArea>.panel.active')].every(e=>e.id===id),id));assert.ok(await p.locator('#home').evaluate(e=>e.hidden));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4));};
 
  role='guest';
+ // Motion is a real route effect, not one generic animation or a scroll loop.
+ const motionPage=await make({viewport:{width:390,height:844}});
+ for(const [slug,sel,name] of [['','#v89Welcome','aryGlassDimensional'],['all-tools','#allTools','aryGlassSweep'],['my-profile','#profile','aryGlassProfile'],['owner-profile','#owner','aryGlassOwner'],['library','#history','aryGlassLibrary'],['membership-aryanzz','#membership','aryGlassPlan']]){
+   await motionPage.goto(base+(slug?'/tools/'+slug:'/'),{waitUntil:'domcontentloaded'});await waitReady(motionPage);
+   if(slug==='all-tools')await motionPage.evaluate(()=>window.aryanzzShowPanel('allTools'));
+   const animation=await motionPage.locator(sel).evaluate(el=>getComputedStyle(el).animationName);
+   assert.ok(animation.includes(name),slug+' must use '+name);
+ }
+ await motionPage.evaluate(()=>localStorage.setItem('aryanzz.motion.enabled.v3','0'));await motionPage.reload();await waitReady(motionPage);
+ assert.equal(await motionPage.locator('body').getAttribute('data-motion'),'off');
+ assert.ok(!(await motionPage.locator('#membership').evaluate(el=>getComputedStyle(el).animationName)).includes('aryGlassPlan'));
+ await motionPage.context().close();console.log('PASS six route-specific Glass animations and stored motion-off preference');
  for(const [width,height] of [[360,780],[390,844],[768,1024],[1280,900]]){
   const page=await make({desktop:width>=768,viewport:{width,height}});
   await go(page,'library');await active(page,'history');
+  assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'default',"An untouched browser must not select the legacy midnight theme");
+  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(56, 52, 59)');
+  if(width===360){
+   await page.evaluate(()=>localStorage.setItem('aryanzz.theme-studio.v94',JSON.stringify({accent:'#8b5cf6',background:'#080d1c',surface:'#111c33'})));
+   await page.reload();await waitReady(page);await active(page,'history');
+   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'default',"Legacy implicit default migrates without a storage wipe");
+   await page.evaluate(()=>localStorage.setItem('aryanzz.theme-studio.v94',JSON.stringify({accent:'#25b9df',background:'#061521',surface:'#102b40',explicit:true})));
+   await page.reload();await waitReady(page);
+   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'custom',"Explicit user customizations remain available");
+   await page.evaluate(()=>localStorage.removeItem('aryanzz.theme-studio.v94'));
+   await page.reload();await waitReady(page);await active(page,'history');
+  }
   await page.waitForTimeout(600);
   const library=await page.evaluate(()=>{const row=document.querySelector("#historyList .ary-library-item").getBoundingClientRect(),nav=document.querySelector("nav.nav").getBoundingClientRect();return {row:Math.round(row.top),bottom:Math.round(row.bottom),nav:Math.round(nav.top),width:innerWidth,backbar:document.querySelector(".ary-tools-backbar").hidden,header:Math.round(document.querySelector("#history .ary-library-hero").getBoundingClientRect().top),view:document.body.dataset.view,overflow:document.documentElement.scrollWidth-innerWidth}});
   console.log("LIBRARY",width,library);
@@ -86,6 +110,11 @@ try{
     await page.evaluate(slug=>window.ARYANZZWorkspaceNavigation.openRoute(slug,"replace"),r.slug);
     const actual=await page.evaluate(()=>document.querySelector("#toolsArea > .panel.active")?.id);
     assert.ok(actual===r.panelId||actual==="membership",r.slug+" should resolve main or gated panel");
+    assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(56, 52, 59)',r.slug+" must keep the same glass canvas");
+    if(r.panelId !== 'aiStudio' && r.panelId !== 'motionStudio' && actual!=='membership'){
+      const glass=await page.locator('.ary-tools-backbar').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,image:getComputedStyle(e).backgroundImage}));
+      assert.notEqual(glass.bg,'rgb(246, 240, 231)',r.slug+" must not restore the ivory backbar");
+    }
     if(r.panelId==="v1LightTools"){
      const view=page.locator('#v1LightTools [data-v1lt-view="'+r.toolId+'"]:not([hidden])');await view.waitFor({state:"visible"});
      assert.equal(await page.locator("#v1LightTools .v1lt-hero").isVisible(),false);

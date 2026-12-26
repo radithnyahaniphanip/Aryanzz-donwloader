@@ -34,8 +34,8 @@ try{for(const width of [320,360,390,768,1024,1440]){
  assert.equal(await p.locator('#membershipCartCount').innerText(),'0','old offer cart must be discarded');
  assert.equal(await p.locator('#membership .ary-membership-period button').count(),3,'show only supported periods');
  const palette=await p.locator('#membership').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme}));
- assert.equal(palette.bg,'rgb(216, 222, 210)',JSON.stringify(palette));assert.equal(palette.color,'rgb(45, 59, 51)');
- assert.equal(await p.locator('.ary-membership-hero').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(69, 87, 79)');
+ assert.equal(palette.bg,'rgba(0, 0, 0, 0)',JSON.stringify(palette));assert.equal(palette.color,'rgb(250, 244, 237)');
+ assert.equal(await p.locator('.ary-membership-hero').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(85, 70, 79)');
  const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
  function duration(plan,period){return period==='weekly'?plan.weeklyDurationDays:period==='yearly'?plan.yearlyDurationDays:plan.durationDays}
  const comparison=p.locator('#membershipComparison');await comparison.waitFor({state:'visible'});await comparison.locator('summary').click();
@@ -73,5 +73,5 @@ try{for(const width of [320,360,390,768,1024,1440]){
  if(width===390)await p.screenshot({path:'/tmp/member-checkout-390.png',fullPage:true});
  // Actual tool rank access after fixture verified membership. No real invoice.
  for(const [tier,n] of [['starter',1],['pro',2],['ultra',3],['max',4]]){membership={tier,planName:tier,status:'active',billingPeriod:'weekly',expiresAt:Date.now()+86400000};await p.evaluate(()=>window.ARYANZZMembership.refresh());for(const [j,required] of ['starter','pro','ultra','max'].entries())assert.equal(await p.evaluate(t=>window.ARYANZZMembership.canAccess(t),required),j<n);}
- assert.equal(checkoutRequests,0);assert.deepEqual(errors,[]);console.log('PASS',width,'12 exact period cards, comparison, responsive sage palette, safe checkout methods, actual tier gates; zero order requests');await ctx.close();
+ assert.equal(checkoutRequests,0);assert.deepEqual(errors,[]);console.log('PASS',width,'12 exact period cards, comparison, responsive glass palette, safe checkout methods, actual tier gates; zero order requests');await ctx.close();
 }}finally{await browser.close();await new Promise(r=>server.close(r))}
