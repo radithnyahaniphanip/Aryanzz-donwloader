@@ -35,6 +35,6 @@ for(const theme of toolThemes){
  assert.ok(bg.length>20,"Header scenery must be defined for "+theme);headerArt.add(bg);
 }
 assert.equal(headerArt.size,toolThemes.length,"Each header must have a different scenic visual signature");
-assert.ok(identityCss.includes('body[data-view="tool"] #toolsArea[data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])'),"Preserve existing Shiro and Creator Studio treatment");
+assert.ok(identityCss.includes('#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])'),"Preserve existing Shiro and Creator Studio treatment");
 assert.ok(identityCss.includes('animation:var(--workspace-reveal,aryStageReveal)')&&identityCss.includes('@media(prefers-reduced-motion:reduce)')&&identityCss.includes('width:min(92px,32vw)'),"Motion and mobile sizing are scoped to dedicated tools");
 console.log("Dedicated tool identities: 18 distinct header designs, scoped entry motion, responsive artwork.");
