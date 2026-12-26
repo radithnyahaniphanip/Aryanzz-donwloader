@@ -36,7 +36,7 @@ for (const style of testedStyles.slice(0, 4)) {
 }
 assert(pub("auth-gate.css").toString().includes("input:-webkit-autofill"), "Chrome autofill contrast override");
 const styleLinks = testedStyles.map(path => '<link href="/'+path+'" rel="stylesheet">').join("");
-const profileFixture = '<div id="profile" class="ary-profile-v2 ary-profile-premium">'+danger+'</div>';
+const profileFixture = html.slice(html.indexOf('<div class="panel card v25-profile-panel ary-profile-v2" id="profile">'),html.indexOf('<div class="panel owner-panel ary-owner-v2" id="owner">'));
 const ownerFixture = '<section id="toolsArea"><article id="owner" class="ary-owner-v2 active"><div class="ary-owner2-admin"><input class="field"></div></article></section>';
 const qrFixture = '<div class="ary-membership-qr">QR</div>';
 const shiroFixture = '<div id="shiroDevelopmentNotice"><button>Hubungkan</button></div>';
@@ -62,7 +62,7 @@ const server = createServer(async (req, res) => {
     if (allowed[path]) { res.writeHead(200, {"content-type":allowed[path]}); res.end(pub(path.slice(1))); return; }
     if (path !== "/") { res.writeHead(404).end(); return; }
     res.writeHead(200, {"content-type":"text/html; charset=utf-8"});
-    res.end('<!doctype html><meta name="viewport" content="width=device-width">'+styleLinks+'<button id="aryAccountOpen">Masuk / Daftar</button><button id="accountLogout" hidden>Keluar</button><output id="profileRandomId"></output>'+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
+    res.end('<!doctype html><meta name="viewport" content="width=device-width">'+styleLinks+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
   } catch(error) { console.error(error); res.writeHead(500).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -76,12 +76,27 @@ try {
   const pass = "BrowserQA!2026Safe";
   const noticed = text=>page.locator("#aryAuthMessage").filter({hasText:text}).waitFor();
   const auth = role => page.waitForFunction(role => window.aryanzzAuthUser?.role===role,role);
+  await page.locator("#aryCompactProfile").waitFor();
+  await page.evaluate(()=>window.ARYANZZAccount.close());
+  assert.equal(await page.locator("#aryCompactName").textContent(),"Selamat datang");
+  assert.equal(await page.locator("#aryAccountOpen").isVisible(),true);
+  assert.equal(await page.locator(".ary-profile-jump-nav").count(),0);
+  assert.equal(await page.locator("#profileBanner").isVisible(),false);
+  assert.equal(await page.locator("#profileName").isVisible(),false);
+  for(const width of [320,360,393,430,1440]){
+    await page.setViewportSize({width,height:852});
+    assert(await page.locator("#aryCompactProfile").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Compact profile no overflow at "+width);
+  }
+  await page.setViewportSize({width:393,height:852});
+  if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/profile-guest.png"});
+  if(!await page.locator("#aryAuthGate").isVisible())await page.locator("#aryAccountOpen").tap();
+  await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
   await page.waitForFunction(() => /^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value));
   const paint = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
   for (const legacy of [false, true]) {
     await page.evaluate(legacy => { if(legacy) document.body.dataset.theme = "light"; else delete document.body.dataset.theme; }, legacy);
     await page.evaluate(() => { document.body.dataset.view = "owner"; });
-    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgb(56, 52, 59)");
+    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgba(0, 0, 0, 0)");
     assert.equal(await paint("#aryRegName", "backgroundColor"), "rgb(56, 52, 59)");
     assert.equal(await paint(".ary-account-danger-zone", "backgroundColor"), "rgb(76, 69, 78)");
     assert.equal(await paint(".ary-account-danger-zone p", "color"), "rgb(255, 200, 206)");
@@ -91,6 +106,7 @@ try {
   }
   await page.evaluate(()=>{ delete document.body.dataset.theme; delete document.body.dataset.view; });
   console.log("PASS Glass account/panel paints with fresh and legacy themes; preserved white QR; versioned CSS and autofill rule");
+  if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/signup.png"});
   const id = await page.locator("#aryRegAssignedId").inputValue();
   assert.equal(await page.locator("#aryRegAssignedIdWrap").isVisible(),false);
   assert.equal(await page.locator(".ary-auth-aside .g-sculpture").count(),1);
@@ -101,6 +117,11 @@ try {
   assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.username),"qa.glass");
   assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
   assert((await context.cookies()).some(c=>c.name==="aryanzz_session"&&c.secure&&c.httpOnly));
+  assert.equal(await page.locator("#aryCompactName").textContent(),"Isolated Browser QA");
+  assert.equal(await page.locator("#aryCompactHandle").textContent(),"@qa.glass");
+  assert.equal(await page.locator("#aryAccountOpen").isVisible(),false);
+  if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/profile-member.png"});
+  await page.locator("#aryCompactSecurity summary").tap();
   await page.locator("#accountLogout").tap();
   await page.waitForFunction(()=>!window.aryanzzAuthUser||window.aryanzzAuthUser.role!=="member");
   await page.reload();

@@ -158,6 +158,10 @@ try{
    assert.ok(paint.percent>0&&paint.percent<=50);
    assert.ok(Math.abs(paint.width-paint.percent)<=.51,"Animated width represents actual verified byte progress (rounded ARIA)");
    assert.match(paint.transition,/width|all/);
+   const surface=await result.locator(".progress-track").evaluate(el=>({bg:getComputedStyle(el).backgroundColor,fill:getComputedStyle(el.querySelector(".progress-fill")).backgroundImage,caption:getComputedStyle(el.parentElement.querySelector(".download-progress-meta")||el).color}));
+   assert.equal(surface.bg,"rgb(53, 45, 53)");
+   assert.match(surface.fill,/rgb\(189, 135, 150\)/,"Active progress uses warm Glass gradient, not blue");
+
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
    assert.equal(downloads.length,0,"No Chrome download before complete transfer and exact validation");
    const pending=name==="valid"?page.waitForEvent("download",{timeout:15000}):null;

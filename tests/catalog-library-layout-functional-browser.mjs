@@ -19,6 +19,10 @@ const server=createServer(async(req,res)=>{try{
   if(pathname==='/api/auth/guest/bootstrap'){if(role==='offline'){status=503;data={ok:false,error:'fixture offline'};}else data={ok:true,user:role==='owner'?owner:guest};}
   if(pathname.startsWith('/api/auth/admin/')){adminCalls++;if(role!=='owner'){status=403;data={ok:false,error:'fixture denied'}}else data={ok:true,counts:{total:1},visitors:[],nextOffset:null};}
   if(pathname==='/api/security/status')data={ok:true,security:{active:true,events:{}}};
+  if(pathname==='/api/social/search'){await new Promise(r=>setTimeout(r,350));data={ok:true,results:[{url:'https://www.tiktok.com/@licensefixture/video/1234567890123456789',title:'Authorized video fixture',platform:'tiktok',mediaMode:'video',searchOnly:true}]};}
+  if(pathname==='/api/playlist/search'){await new Promise(r=>setTimeout(r,350));if(req.url.includes('Fixture%20failure')){res.writeHead(503,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:'Fixture unavailable'}));return;}data={ok:true,items:[{url:'https://www.youtube.com/playlist?list=PLFixtureTest0123456',title:'Authorized playlist fixture'}]};}
+  if(pathname==='/api/playlist/resolve'){await new Promise(r=>setTimeout(r,350));data={ok:true,platform:'youtube',url:'https://www.youtube.com/playlist?list=PLFixtureTest0123456',title:'Authorized playlist fixture',page:1,hasMore:false,items:[{url:'https://www.youtube.com/watch?v=ABCDEFGHI01',id:'ABCDEFGHI01',title:'Authorized media fixture',platform:'youtube'}]};}
+
   res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data));return;
  }
  const name=pathname==='/'||pathname.startsWith('/tools')?'index.html':pathname.slice(1),file=path.resolve(root,name);
@@ -48,6 +52,60 @@ try{
    if(slug==='all-tools')await motionPage.evaluate(()=>window.aryanzzShowPanel('allTools'));
    const animation=await motionPage.locator(sel).evaluate(el=>getComputedStyle(el).animationName);
    assert.ok(animation.includes(name),slug+' must use '+name);
+   if(!slug){
+      await motionPage.locator("#aryanzzNetworkMode").waitFor();
+      const css=(selector,prop)=>motionPage.locator(selector).first().evaluate((el,prop)=>getComputedStyle(el)[prop],prop);
+      assert.equal(await css("#linkModePanel .label","color"),"rgb(245, 229, 218)");
+      assert.match(await css("#linkMediaKinds","backgroundImage"),/rgb\(81, 67, 76\)/);
+      assert.equal(await css("#linkMediaKinds .ary-link-kinds-mark","backgroundColor"),"rgb(100, 80, 90)");
+      assert.match(await css("#aryanzzNetworkMode","backgroundImage"),/rgb\(81, 67, 76\)/);
+      assert.equal(await css("#aryanzzNetworkMode [data-network-mode=online]","backgroundColor"),"rgb(233, 190, 160)");
+      await motionPage.locator("#aryanzzNetworkMode [data-network-mode=offline]").click();
+      await motionPage.waitForFunction(()=>document.querySelector("#aryanzzNetworkMode").dataset.mode==="offline");
+      assert.equal(await css("#aryanzzNetworkMode [data-network-mode=offline]","backgroundColor"),"rgb(233, 190, 160)");
+      await motionPage.locator("#aryanzzNetworkMode [data-network-mode=online]").click();
+      await motionPage.waitForFunction(()=>document.querySelector("#aryanzzNetworkMode").dataset.mode==="online");
+      assert.equal(await css("#platformPicker [data-platform=all]","borderTopColor"),"rgb(255, 225, 190)");
+      assert.match(await css("#platformPicker [data-platform=all] .v736-logo","backgroundImage"),/rgb\(176, 108, 128\)/);
+      const ytLogo=await css("#platformPicker [data-platform=youtube] .v736-logo","color");
+      assert.notEqual(ytLogo,"rgb(255, 248, 238)","Official platform logo retains its original palette");
+      assert.match(await css("#home .shortcut-icon","backgroundImage"),/rgb\(166, 104, 128\)/);
+      for(const sel of ["#homeBrandHeader .v674-logo img","#aryHeroReplay img"])assert.match(await motionPage.locator(sel).getAttribute("src"),/favicon\.svg\?v=__ARYANZZ_VERSION__/);
+      if(process.env.ARYANZZ_SCREENSHOTS)await motionPage.screenshot({path:process.env.ARYANZZ_SCREENSHOTS+"/home-glass-polish.png",fullPage:true});
+      assert.match(await css("#linkModePanel","backgroundImage"),/rgb\(81, 67, 76\)/);
+      await motionPage.locator("#downloadTitleMode").click();
+      await motionPage.locator("#titleModePanel").waitFor();
+      assert.match(await css("#titleModePanel","backgroundImage"),/rgb\(81, 67, 76\)/);
+      await motionPage.waitForFunction(()=>document.querySelector("#downloadTitleMode").getAttribute("aria-selected")==="true"&&getComputedStyle(document.querySelector("#downloadTitleMode")).backgroundColor==="rgb(233, 190, 160)");
+      await motionPage.locator('#platformPicker [data-platform="tiktok"]').click();
+      await motionPage.locator("#titleSearch").fill("Authorized video fixture");
+      await motionPage.locator("#titleSearchBtn").click();
+      await motionPage.locator("#titleSearchResults .v674-search-loading").waitFor();
+      assert.match(await css("#titleSearchResults .v674-search-loading","backgroundImage"),/rgb\(88, 72, 82\)/);
+      await motionPage.locator("#titleSearchResults .v674-search-result").first().waitFor();
+      assert.match(await css("#titleSearchResults .v674-search-result","backgroundImage"),/rgb\(88, 72, 82\)/);
+      await motionPage.locator("#downloadPlaylistMode").click();
+      await motionPage.locator("#playlistModePanel").waitFor();
+      assert.match(await css("#playlistModePanel","backgroundImage"),/rgb\(81, 67, 76\)/);
+      await motionPage.waitForFunction(()=>document.querySelector("#downloadPlaylistMode").getAttribute("aria-selected")==="true"&&getComputedStyle(document.querySelector("#downloadPlaylistMode")).backgroundColor==="rgb(233, 190, 160)");
+      assert.equal(await css("#playlistModePanel label","color"),"rgb(245, 229, 218)");
+      await motionPage.locator("#playlistQuery").fill("Authorized playlist fixture");
+      await motionPage.locator("#playlistSearchForm button").click();
+      await motionPage.locator("#playlistModePanel[data-pending=true]").waitFor();
+      await motionPage.locator(".ary-playlist-result").first().waitFor();
+      assert.match(await css(".ary-playlist-result","backgroundImage"),/rgb\(88, 72, 82\)/);
+      await motionPage.locator(".ary-playlist-result button").first().click();
+      await motionPage.locator(".ary-playlist-item").first().waitFor();
+      assert.match(await css(".ary-playlist-item","backgroundImage"),/rgb\(88, 72, 82\)/);
+      await motionPage.locator("#playlistQuery").fill("Fixture failure");
+      await motionPage.locator("#playlistSearchForm button").click();
+      await motionPage.locator("#playlistStatus.warning").waitFor();
+      assert.equal(await css("#playlistStatus.warning","backgroundColor"),"rgb(81, 59, 40)");
+
+      await motionPage.locator("#downloadLinkMode").click();
+      await motionPage.locator("#linkModePanel").waitFor();
+      console.log("PASS all three Home workflows: real fixture title and playlist search, loading, results, selected tabs, link mode, media detector, online/offline, brand and shortcuts");
+   }
  }
  await motionPage.evaluate(()=>localStorage.setItem('aryanzz.motion.enabled.v3','0'));await motionPage.reload();await waitReady(motionPage);
  assert.equal(await motionPage.locator('body').getAttribute('data-motion'),'off');
@@ -131,7 +189,7 @@ try{
   assert.equal(await page.locator('#owner .ary-owner-glass-model').isVisible(),true);
   assert.equal(await page.locator('#owner #ownerAvatar').isVisible(),false);
   assert.equal(await page.locator('#owner .ary-owner2-titles').isVisible(),false);
-  assert.match(await page.locator('#owner [data-owner-link="github"]').getAttribute('href'),/github\.com/);
+  assert.equal(await page.locator('#owner [data-owner-link="github"]').count(),0);assert.equal(await page.locator('#owner [data-owner-link="youtube"]').isVisible(),true);assert.equal(await page.locator('#ownerGithubUrl').count(),1);
   if(process.env.ARYANZZ_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_SCREENSHOTS+"/owner-"+width+".png"});
   await page.locator('nav.nav [data-nav="history"]').click();await active(page,'history');await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>window.scrollY<=4),"nav Pustaka should reset scroll");
   if(width===390){

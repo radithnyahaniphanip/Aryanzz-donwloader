@@ -411,3 +411,23 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy h2{font
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy p{display:none!important}}
 @media(prefers-reduced-motion:reduce){html body #aryAuthGate .g-art-object,html body #profile .g-art-object{animation:none!important}}
 body[data-motion=off] :is(#aryAuthGate,#profile) .g-art-object{animation:none!important}
+
+/* Compact sign in / signup: art remains one focal point, not a second header. */
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-shell.ary-auth-layout{width:min(100%,800px)!important;grid-template-columns:minmax(205px,.7fr) minmax(0,1.3fr)!important;min-height:0!important;border-radius:25px!important;max-height:calc(100dvh - 24px)!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-intro{margin:0 0 16px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-intro h1{font-size:clamp(27px,5vw,38px)!important;margin:0 0 6px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-intro p{font-size:13px!important;margin:0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact #aryAuthTabs{background:transparent!important;border:1px solid #746777!important;padding:3px!important;border-radius:12px!important;margin-bottom:14px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-tabs button{min-height:40px!important;border-radius:9px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-tabs button.active{background:#e9bea0!important;color:#392b29!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-form:not([hidden]){gap:10px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-form input{min-height:46px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-password button{min-height:46px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-inline-actions button[data-auth-mode="register"]{display:none!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-mode-hint{font-size:11px!important}
+@media(max-width:767px){html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-shell.ary-auth-layout{display:grid!important;grid-template-columns:1fr!important;max-height:calc(100dvh - 18px)!important;overflow-y:auto!important;border-radius:23px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-aside{min-height:104px!important;max-height:104px!important;padding:10px 15px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-aside .g-sculpture{height:120px!important;right:12px!important;width:62%!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-aside-copy{display:none!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-main{padding:18px!important;overflow:visible!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-intro h1{font-size:28px!important}}
