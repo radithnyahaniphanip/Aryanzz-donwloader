@@ -1,3 +1,4 @@
+import {inlineReleaseTheme} from "./inline-release-theme.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -52,6 +53,7 @@ function stampHtml(path) {
     "$1?v=" + version + "$2");
   html = html.replace(/(serviceWorker\.register\(["']\/sw\.js)\?v=[^"']+(["'])/g,
     "$1?v=" + version + "$2");
+  html = inlineReleaseTheme(html, publicRoot);
   writeFileSync(path, html);
 }
 const htmlFiles = walk(publicRoot).filter(path => path.toLowerCase().endsWith(".html"));

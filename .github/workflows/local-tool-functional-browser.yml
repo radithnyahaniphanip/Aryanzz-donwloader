@@ -43,6 +43,9 @@ on:
       - 'public/wa-quote-generator.js'
       - 'public/index.html'
       - 'public/sw.js'
+      - 'scripts/inline-release-theme.mjs'
+      - 'scripts/build-version.mjs'
+      - 'scripts/build-preview-version.mjs'
       - 'public/update-manager.js'
       - 'public/arya-effects-settings.js'
       - 'tests/full-shell-pwa-upgrade-browser.mjs'
@@ -97,5 +100,6 @@ jobs:
           node tests/quiet-download-progress-functional-browser.mjs
       - name: Verify complete mobile PWA upgrade and protected activity
         run: |
+          node tests/mobile-theme-network-functional-browser.mjs
           node tests/full-shell-pwa-upgrade-browser.mjs
           ARYANZZ_TAP_PLAYWRIGHT="$PLAYWRIGHT_MODULE" ARYANZZ_TAP_CHROME="$CHROMIUM_PATH" node tests/pwa-update-lifecycle.mjs
