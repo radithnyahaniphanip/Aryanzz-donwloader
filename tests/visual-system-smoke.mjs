@@ -22,7 +22,7 @@ assert.ok(downloader.includes('make("div","ary-video-preview-wrap ary-tiktok-pla
 assert.ok(downloader.includes("File asli belum dapat diverifikasi.")&&downloader.includes("previewWrap.remove()"),"Unavailable sources must have a compact notice rather than an empty player");
 assert.ok(downloader.includes("playerClock(preview.duration)"),"Native media duration is read from playback metadata");
 assert.ok(sw.includes("/brand-system.css?v=__ARYANZZ_VERSION__"),"New design stylesheet must be included in service-worker shell cache");
-assert.equal(manifest.theme_color,"#090a10","PWA theme must match refreshed dark visual identity");
+assert.equal(manifest.theme_color,"#38343b","PWA theme must match refreshed dark visual identity");
 console.log("ARYANZZ premium visual-system smoke test passed.");
 
 const identityCss=readFileSync("public/workspace-identities.css","utf8");
@@ -43,6 +43,6 @@ const sageBlock=identityCss.slice(identityCss.indexOf("/* Sage-era tool shells")
 const sageColors=[...sageBlock.matchAll(/--ary-identity-surface:(#[a-f0-9]{6});--ary-identity-accent:/g)].map(m=>m[1]);
 assert.equal(sageColors.length,39,"All 39 tool presentations receive an eye-comfortable color; personal/held surfaces use their own modules.");
 assert.equal(new Set(sageColors).size,39);
-assert.ok(sageColors.every(hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return b>g&&g>r&&b>=55;}),"Navy-blue tool surfaces retain a cool hue.");
+assert.ok(sageColors.every(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).every(n=>n>=40)),"No near-black tool shell.");
 assert.ok(sageBlock.includes("--ary-design-bg-a:var(--ary-identity-surface)!important")&&sageBlock.includes("#toolsArea#toolsArea"),"Override the prior navy gradient at the actual tool root.");
-console.log("Classic blue tool workspace color and scope regression passed.");
+console.log("Glass tool workspace color and scope regression passed.");

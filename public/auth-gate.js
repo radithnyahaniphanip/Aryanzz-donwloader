@@ -184,6 +184,7 @@
       input.focus({ preventScroll: true });
     });
   }
+  function validUsername(value){return /^[a-z][a-z0-9._-]{2,31}$/i.test(value)&&!/^ary-[a-z0-9]{10}$/i.test(value);}
   function setUser(user, localOnly = false) {
     const accountUser=user?{...user,guest:user.guest===true||String(user.role||"").toLowerCase()==="guest",localOnly:!!localOnly}:null;
     window.aryanzzAuthUser = accountUser;
@@ -196,12 +197,12 @@
     if (logout) logout.hidden = !user || user.role === "guest";
     const accountButton=$("aryAccountOpen"),accountStatus=$("aryAccountStatus");
     if(accountButton){accountButton.textContent=user?.role==="guest"?"Masuk / Daftar":user?"Akun aktif":"Masuk / Daftar";accountButton.disabled=!!user&&user.role!=="guest";}
-    if(accountStatus)accountStatus.textContent=user?.role==="guest"?"Pengunjung · ID perangkat aktif":user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Sesi akun belum aktif";
+    if(accountStatus)accountStatus.textContent=user?.role==="guest"?"Pengunjung":user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Sesi akun belum aktif";
     const shortcut=$("aryProfileAccountShortcut");if(shortcut){const registered=!!user&&user.role!=="guest";shortcut.textContent=registered?"Kelola akun":"Masuk / Daftar";shortcut.setAttribute("aria-label",registered?"Lihat pengaturan akun":"Buka akses akun");}
     if (desc) desc.textContent = localOnly ? "ID akun lokal pada browser ini." : "ID akun ARYANZZ.";
     const accountEmail = $("profileAccountEmail"), accountNote = $("profileAccountNote");
-    if (accountEmail) accountEmail.textContent = user ? (storedEmail(user) || "Email belum tercatat pada akun ini") : "Belum terhubung";
-    if (accountNote) accountNote.textContent = "● " + (user ? user.role==="guest"?"ID pengunjung ARYANZZ tersimpan":localOnly ? "Akun tersimpan di browser ini" : "Akun tersimpan di server ARYANZZ" : "Belum ada sesi akun aktif");
+    if (accountEmail) accountEmail.textContent = user ? (user.role==="guest"?"Belum masuk":user.username?"@"+user.username:storedEmail(user)||user.fullName||"Akun aktif") : "Belum terhubung";
+    if (accountNote) accountNote.textContent = "● " + (user ? user.role==="guest"?"Sesi pengunjung aktif":localOnly ? "Akun tersimpan di browser ini" : "Akun tersimpan di server ARYANZZ" : "Belum ada sesi akun aktif");
     const editor = $("ownerLinkEditor"), security = $("securityCenter"), ownerEdit = $("ownerEditProfile");
     if (editor) editor.hidden=!isDeveloper;
     if (security) security.hidden=!isDeveloper;
@@ -213,8 +214,10 @@
       gate.setAttribute("aria-hidden",String(gate.hidden));
     }
     document.body.classList.toggle("ary-authenticated", !!user);
-    if ($("profileName") && user?.fullName && ["","Pengguna ARYANZZ","Anggota ARYANZZ"].includes($("profileName").value.trim())) $("profileName").value = user.fullName;
-    if ($("profileSummary")) $("profileSummary").textContent = String(user?.fullName || "Anggota ARYANZZ");
+    if ($("profileName") && user?.fullName && user.role!=="guest") $("profileName").value = user.fullName;
+    if ($("profileSummary")) $("profileSummary").textContent = String(user?.role==="guest"?"Pengunjung":user?.fullName||"Pengunjung");
+    const setup=$("aryLoginNameSetup");if(setup)setup.hidden=!user||user.role==="guest"||localOnly||!!user.username;
+    const mark=$("aryGlassProfileMark");if(mark)mark.textContent=user&&user.role!=="guest"?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
     window.dispatchEvent(new CustomEvent("aryanzz:auth-change",{detail:{userId:String(user?.id||""),authenticated:!!user,localOnly:!!localOnly}}));
   }
 
@@ -300,9 +303,9 @@
   }
   function updatePremiumAuthCopy(id){
     const copy={
-      aryLoginForm:["MASUK","Selamat datang kembali","Gunakan ID ARYANZZ atau email akun lama dan password-mu."],
-      aryRegisterForm:["DAFTAR","Mulai dengan akun baru","Isi nama dan buat password. ID ARYANZZ akan disiapkan otomatis."],
-      aryResetStartForm:["PEMULIHAN","Pulihkan akses","Periksa ID atau email akun sebelum membuat password baru."],
+      aryLoginForm:["MASUK","Selamat datang kembali","Gunakan nama pengguna atau email dan password. Akun lama juga tetap dapat masuk."],
+      aryRegisterForm:["DAFTAR","Mulai dengan akun baru","Pilih nama pengguna dan password pribadi."],
+      aryResetStartForm:["PEMULIHAN","Pulihkan akses","Periksa nama pengguna atau email untuk memulihkan akun."],
       aryLegacyVerifyForm:["VERIFIKASI","Pindahkan akun lama","Verifikasi kode email agar ID dan data lama tetap dipertahankan."],
       aryRegisterVerifyForm:["VERIFIKASI","Verifikasi akun","Masukkan kode yang dikirim untuk menyelesaikan pendaftaran."],
       aryResetVerifyForm:["PEMULIHAN","Buat password baru","Simpan password baru untuk akun yang telah diverifikasi."]
@@ -313,9 +316,15 @@
     if($("aryAuthTitle"))$("aryAuthTitle").textContent=copy[1];
     if(intro?.querySelector("p"))intro.querySelector("p").textContent=copy[2];
   }
+function glassAccountScene(kind){
+ const sign='✦';
+ return `<svg class="g-sculpture" viewBox="0 0 500 280" aria-hidden="true"><defs><linearGradient id="${kind}-g-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0c6"/><stop offset=".33" stop-color="#b18f9c"/><stop offset=".68" stop-color="#795766"/><stop offset="1" stop-color="#cb967a"/></linearGradient><linearGradient id="${kind}-g-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5dfd8" stop-opacity=".62"/><stop offset=".55" stop-color="#c48caa" stop-opacity=".16"/><stop offset="1" stop-color="#e9bea0" stop-opacity=".5"/></linearGradient><radialGradient id="${kind}-g-glow"><stop stop-color="#e9bea0" stop-opacity=".65"/><stop offset="1" stop-color="#e9bea0" stop-opacity="0"/></radialGradient><filter id="${kind}-g-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter></defs><ellipse cx="260" cy="240" rx="142" ry="20" fill="#25212b" opacity=".6" filter="url(#${kind}-g-shadow)"/><ellipse class="g-ring" cx="250" cy="140" rx="194" ry="101" transform="rotate(-17 250 140)" stroke="#e4c5b379" stroke-width="1" fill="none"/><ellipse cx="250" cy="140" rx="170" ry="75" transform="rotate(22 250 140)" stroke="#f0d0cd47" stroke-width="1" fill="none"/><circle cx="252" cy="141" r="124" fill="url(#${kind}-g-glow)" opacity=".52"/><g class="g-core"><path d="M250 30 352 86v108l-102 56-102-56V86z" fill="url(#${kind}-g-metal)" fill-opacity=".7" stroke="#f5d9c9" stroke-opacity=".66" stroke-width="1.7"/><path d="M250 43 340 93v94l-90 50-90-50V93z" fill="url(#${kind}-g-glass)" stroke="#fff4"/><path d="M250 30v111l102 53M148 86l102 55 102-55M250 141l-102 53" fill="none" stroke="#fff7" stroke-width="1.2"/><rect x="198" y="87" width="108" height="108" rx="35" fill="#49404c" fill-opacity=".72" stroke="#f5d4bd9e" stroke-width="2" transform="rotate(-7 252 141)"/><text x="251" y="166" fill="#f5d3b8" font-size="75" text-anchor="middle" font-weight="800" font-family="system-ui">${sign}</text></g><circle cx="104" cy="127" r="4" fill="#ffefd3"/><circle cx="381" cy="102" r="4" fill="#fff1df" opacity=".84"/></svg>`
+}
   function installPremiumAccountDesign(){
     const setText=(selector,label)=>{const el=gate?.querySelector(selector);if(el)el.textContent=label;};
     gate.classList.add("ary-auth-premium");
+    const aside=gate.querySelector(".ary-auth-aside");if(aside&&!aside.querySelector(".g-sculpture"))aside.insertAdjacentHTML("beforeend",glassAccountScene("auth"));
+    const logo=gate.querySelector(".ary-auth-logo");if(logo)logo.textContent="A";
     installPremiumKeyboard();installCapsLockNotice();
     [["aryRegPassword","aryRegPasswordConfirm"],["aryResetPassword","aryResetPasswordConfirm"],["aryLegacyResetPassword","aryLegacyResetPasswordConfirm"]].forEach(pair=>installPasswordGuidance(...pair));
     setText(".ary-auth-brand small","RUANG AKUN");
@@ -338,9 +347,17 @@
     const profile=$("profile");
     if(!profile)return;
     profile.classList.add("ary-profile-premium");
+    const cover=profile.querySelector(".ary-profile2-cover");if(cover&&!cover.querySelector(".g-sculpture")){
+      cover.insertAdjacentHTML("beforeend",glassAccountScene("profile"));
+      const mark=cover.querySelector("svg text");if(mark){mark.id="aryGlassProfileMark";mark.textContent="✦";}
+    }
+    $("aryLoginNameForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector("button"),result=$("aryLoginNameResult");
+      button.disabled=true;try{const data=await post("/api/auth/username",{username:$("aryLoginNameNew").value,password:$("aryLoginNamePassword").value});$("aryLoginNamePassword").value="";setUser(data.user,false);result.textContent="Nama pengguna tersimpan.";}catch(error){result.textContent=error.message;}finally{button.disabled=false;}
+    });
     const header=profile.querySelector(".ary-profile2-header"),copy=header?.querySelector("div"),heading=copy?.querySelector("h1");
     if(copy&&heading&&!copy.querySelector(".ary-profile-studio-note")){
-      heading.textContent="Akun Saya";
+      heading.textContent="Profil";
       const kicker=document.createElement("span");kicker.className="ary-profile-studio-kicker";kicker.textContent="PROFIL ARYANZZ";
       const description=document.createElement("p");description.className="ary-profile-studio-note";description.textContent="Kelola profil dan perangkat.";
       copy.insertBefore(kicker,heading);copy.append(description);
@@ -461,10 +478,10 @@
     const hint=$("aryAuthModeHint");
     if(hint){
       hint.hidden=gate?.dataset.authStep!=="aryRegisterForm";
-      hint.textContent=unavailable||"Daftar langsung dengan nama dan password, tanpa nomor HP, email atau OTP. ID ARYANZZ diberikan otomatis. Simpan ID untuk login dari perangkat lain.";
+      hint.textContent=unavailable||"Gunakan nama pengguna dan password untuk masuk kembali. Simpan keduanya.";
     }
     const wrap=$("aryRegAssignedIdWrap");
-    if(wrap){wrap.hidden=false;wrap.style.display="";}
+    if(wrap){wrap.hidden=true;wrap.style.display="none";}
     const button=$("aryRegisterSubmit");
     if(button){
       button.disabled=registrationPending||!!unavailable;
@@ -496,7 +513,7 @@
         const input=$(id);if(input)input.value="";
       }
       mode("login");
-      say("Perangkat ini sudah terhubung ke akun ARYANZZ. Masuk dengan ID dan password akunmu, atau pilih Lupa password?");
+      say("Perangkat ini sudah terhubung ke akun ARYANZZ. Masuk dengan nama pengguna dan password akunmu, atau pilih Lupa password?");
     }
     return true;
   }
@@ -516,6 +533,8 @@
     if(unavailable)return say(unavailable,true);
     if(registrationPending)return;
     const fullName=$("aryRegName")?.value?.trim()||"";
+    const username=$("aryRegUsername")?.value?.trim().toLowerCase()||"";
+    if(!validUsername(username))return say("Nama pengguna 3–32 karakter, diawali huruf, tanpa spasi.",true);
     const password=$("aryRegPassword")?.value||"";
     const confirm=$("aryRegPasswordConfirm")?.value||"";
     if(fullName.length<2||fullName.length>80)return say("Nama lengkap harus 2–80 karakter.",true);
@@ -532,11 +551,11 @@
         return say("ID pengunjung belum siap. Pastikan koneksi aktif, lalu coba daftar kembali.",true);
       if($("aryRegAssignedId"))$("aryRegAssignedId").value=String(guest.user.id||"");
       const result=await post("/api/auth/guest/claim",{
-        fullName,password,passwordConfirm:confirm,deviceHash:await currentDeviceHash()
+        fullName,username,password,passwordConfirm:confirm,deviceHash:await currentDeviceHash()
       });
       setUser(result.user,false);
       $("aryRegPassword").value="";$("aryRegPasswordConfirm").value="";
-      say(result.message||"Akun aktif tanpa OTP. Simpan ID ARYANZZ dan password untuk login.");
+      say(result.message||"Akun berhasil dibuat. Simpan nama pengguna dan password.");
     }catch(error){
       if(recoverExistingRegistration(error))return;
       if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"){
@@ -582,7 +601,7 @@
   async function login(event) {
     event.preventDefault();
     const enteredIdentifier=$("aryLoginIdentifier").value.trim(),password=$("aryLoginPassword").value;
-    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredIdentifier)||/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(enteredIdentifier.replace(/[\s().-]/g,""));
+    const validEntered=validUsername(enteredIdentifier)||/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredIdentifier)||/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(enteredIdentifier.replace(/[\s().-]/g,""));
     // Mobile Chrome password managers can replace the ARY ID with the signup
     // full name when focus moves to the password field. A successful original-
     // device reset provides a server-verified ID; prefer that ID only if the
@@ -592,8 +611,8 @@
     if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
     if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
-    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
-      return say("Masuk menggunakan ID ARYANZZ, email, atau nomor HP terverifikasi; bukan nama lengkap.",true);
+    if(!validUsername(identifier)&&!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
+      return say("Gunakan nama pengguna, email terverifikasi, atau identitas login lama.",true);
     if(turnstileReady()&&!loginCaptchaToken){
       void setupLoginChallenge();
       return say("Selesaikan verifikasi Cloudflare (CAPTCHA) sebelum masuk.",true);
@@ -604,7 +623,7 @@
         try {
           const result = await post("/api/auth/login", { identifier, password, turnstileToken:loginCaptchaToken, deviceHash: await currentDeviceHash() });
           setUser(result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
-          say(result.message || "Berhasil masuk. Akun ditemukan menggunakan email atau ID ARYANZZ.");
+          say(result.message || "Berhasil masuk.");
           return;
         } catch (error) {
           if(error.code==="GUEST_NEEDS_PASSWORD"){
@@ -673,9 +692,9 @@
     event.preventDefault();
     const email = normalizeEmail($("aryResetEmail").value), button = $("aryResetStartSubmit");
     if (!resetVerifiedUserId) {
-      const isId=/^ARY-[A-Z0-9]{10}$/i.test(email);
+      const isId=validUsername(email)||/^ARY-[A-Z0-9]{10}$/i.test(email);
       if (!isId && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        return say("Masukkan ID ARYANZZ (ARY-XXXXXXXXXX) atau email akun yang terdaftar.", true);
+        return say("Masukkan nama pengguna atau email akun.", true);
       if(isId&&!config.ready)return say("Reset ID memerlukan database akun ARYANZZ aktif. Coba login atau periksa koneksi.",true);
       const users = config.ready ? null : readUsers();
       if (!config.ready && !Array.isArray(users)) return say("Data akun pada browser tidak dapat dibaca.", true);
@@ -725,7 +744,7 @@
         $("aryResetPasswordStage").hidden = false;
         $("aryResetPassword").disabled = false;
         $("aryResetPasswordConfirm").disabled = false;
-        $("aryResetProgressResult").querySelector("small").textContent = (resetUsesIdAccount?"ID ":"Email/ID ") + resetVerifiedUserId + " dan perangkat terdaftar cocok.";
+        $("aryResetProgressResult").querySelector("small").textContent = "Akun dan perangkat terdaftar cocok.";
         button.textContent = "Simpan Password Baru";
         $("aryResetPassword").focus();
         say("Verifikasi berhasil. Sekarang buat password baru.");
@@ -763,7 +782,7 @@
       // Preserve the verified, server-issued account identifier before clearing
       // reset state. Using normalizedEmail() here lowercased ID accounts and
       // could leave the login form pointing at the wrong identity.
-      const verifiedLoginIdentity = resetUsesIdAccount ? String(resetVerifiedUserId||"").toUpperCase() : email;
+      const verifiedLoginIdentity = resetUsesIdAccount&&/^ARY-[A-Z0-9]{10}$/i.test(email) ? email.toUpperCase() : email;
       verifiedPostResetLoginId=resetUsesIdAccount?verifiedLoginIdentity:"";
       resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;
       $("aryResetPassword").value = ""; $("aryResetPasswordConfirm").value = "";

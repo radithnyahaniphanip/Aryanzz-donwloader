@@ -203,8 +203,13 @@ assert.match(authUI,/password !== confirm/,
   "Local-only signup must reject mismatched password confirmation");
 assert.ok(authUI.includes('post("/api/auth/guest/claim"'),
   "Public signup must create a real server-backed ID instead of a local-only placeholder");
-assert.ok(authUI.includes("Daftar langsung dengan nama dan password"),
-  "Signup mode must clearly state that no OTP or phone is needed");
+const accountHTML=fs.readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+const signupMarkup=accountHTML.slice(accountHTML.indexOf('id="aryRegisterForm"'),accountHTML.indexOf('id="aryLoginForm"'));
+assert.match(signupMarkup,/id="aryRegUsername"[^>]+autocomplete="username"/);
+assert.match(signupMarkup,/id="aryRegAssignedId" type="hidden"/);
+assert.doesNotMatch(signupMarkup,/type="tel"|autocomplete="one-time-code"|type="email"/);
+assert.ok(authUI.includes('Gunakan nama pengguna dan password untuk masuk kembali.'));
+assert.match(backend,/lookupLoginName\(env.AUTH_DB,identifier\)\|\|await env.AUTH_DB.prepare/,"Username lookup retains legacy email/ID login");
 assert.ok(backend.includes("SIGNUP_OTP_RETIRED")&&backend.includes("REGISTRATION_DISABLED"),
   "Retired OTP routes must fail closed while owner can disable new registration");
 console.log("ARYANZZ V2 public ID/password account backend, device binding and fail-closed security checks passed.");

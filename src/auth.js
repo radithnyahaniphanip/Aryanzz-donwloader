@@ -171,11 +171,28 @@ async function verifyCode(email, purpose, code, env) {
   }
   return { row };
 }
+// Login aliases are separate from immutable account/payment IDs.  Legacy email,
+ // phone and ID logins remain valid. Only explicit user-chosen, unique names work.
+const LOGIN_NAME_DDL="CREATE TABLE IF NOT EXISTS auth_login_names (login_name TEXT PRIMARY KEY COLLATE NOCASE,user_id TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)";
+function loginName(value){return String(value||"").trim().toLowerCase();}
+function validLoginName(value){return /^[a-z][a-z0-9._-]{2,31}$/.test(value)&&!/^ary-[a-z0-9]{10}$/.test(value);}
+async function ensureLoginNames(db){ await db.prepare(LOGIN_NAME_DDL).run(); }
+async function userLoginName(db,id){
+ try{return (await db.prepare("SELECT login_name FROM auth_login_names WHERE user_id=?1").bind(id).first())?.login_name||"";}catch{return "";}
+}
+async function lookupLoginName(db,value){
+ const name=loginName(value);if(!validLoginName(name))return null;
+ try{return await db.prepare("SELECT u.* FROM auth_login_names n JOIN auth_users u ON u.id=n.user_id WHERE n.login_name=?1 COLLATE NOCASE AND u.role<>'guest' LIMIT 1").bind(name).first();}catch{return null;}
+}
+async function resetAccountId(db,value){
+ const old=String(value||"").trim().toUpperCase();if(/^ARY-[A-Z0-9]{10}$/.test(old))return old;
+ return (await lookupLoginName(db,value))?.id||"";
+}
 function publicUser(row) {
   const email=String(row.email||"");
   // A guest-promoted ID has an internal placeholder, not a deliverable email.
   return { id: String(row.id), email: email.endsWith("@guest.aryanzz.invalid")?"":email,
-    fullName: String(row.full_name), role: String(row.role || "member"), createdAt: Number(row.created_at || Date.now()) };
+    username:String(row.username||""), fullName: String(row.full_name), role: String(row.role || "member"), createdAt: Number(row.created_at || Date.now()) };
 }
 function tokenFrom(request) {
   const cookie = String(request.headers.get("cookie") || "");
@@ -400,7 +417,7 @@ async function guestBootstrap(request,env){
   const lastEvent=await env.AUTH_DB.prepare("SELECT action,created_at FROM auth_moderation_events WHERE user_id=?1 ORDER BY created_at DESC LIMIT 1").bind(user.id).first().catch(()=>null);
   const restored=lastEvent?.action==="unban"?Number(lastEvent.created_at||0):0;
   const guest=user.role==="guest";
-  const publicUserData=guest?{id:user.id,fullName:"Pengunjung ARYANZZ",role:"guest",guest:true,createdAt:Number(user.created_at||now)}:publicUser(user);
+  const publicUserData=guest?{id:user.id,fullName:"Pengunjung ARYANZZ",role:"guest",guest:true,createdAt:Number(user.created_at||now)}:publicUser({...user,username:await userLoginName(env.AUTH_DB,user.id)});
   const headers=new Headers();
   // Upgrade any legacy JS-created cookie to HttpOnly using the *same* token.
   // Browser JS must not replace it after this response.
@@ -434,6 +451,8 @@ async function claimGuestAccount(request, env) {
   const b=await bodyOf(request);
   const fullName=String(b?.fullName||"").trim().replace(/\s+/g," ").slice(0,80);
   const password=String(b?.password||""),confirm=String(b?.passwordConfirm||"");
+  const username=loginName(b?.username);
+  if(b?.username!==undefined&&!validLoginName(username))return reply({ok:false,code:"INVALID_USERNAME",error:"Gunakan nama pengguna 3–32 karakter, diawali huruf, tanpa spasi."},400);
   if(fullName.length<2||fullName.length>80)
     return reply({ok:false,error:"Nama akun harus 2–80 karakter."},400);
   if(!validPassword(password))
@@ -456,6 +475,13 @@ async function claimGuestAccount(request, env) {
   if((primary&&primary.user_id!==row.id)||(trusted&&trusted.user_id!==row.id))
     return primaryAccountNotice();
   const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
+  if(username){
+    await ensureLoginNames(env.AUTH_DB);
+    // A unique login name can only be reserved for the authenticated guest.
+    // A retry after partial failure reuses the same reservation.
+    await env.AUTH_DB.prepare("INSERT OR IGNORE INTO auth_login_names (login_name,user_id,created_at) SELECT ?1,id,?2 FROM auth_users WHERE id=?3 AND role='guest'").bind(username,now,row.id).run();
+    if(await userLoginName(env.AUTH_DB,row.id)!==username)return reply({ok:false,code:"USERNAME_UNAVAILABLE",error:"Nama pengguna tidak tersedia. Pilih nama lain atau ulangi nama yang sebelumnya kamu pilih."},409);
+  }
   const changed=await env.AUTH_DB.prepare(
     "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'"
   ).bind(fullName,salt,hash,ITERATIONS,now,row.id).run();
@@ -470,7 +496,7 @@ async function claimGuestAccount(request, env) {
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(row.id).run();
   const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(row.id).first();
   buckets.delete(limitKey);
-  return createSession(user,env,{message:"ID ARYANZZ berhasil diaktifkan dengan password. Simpan ID dan password untuk masuk di perangkat lain."},request);
+  return createSession(user,env,{message:username?"Akun berhasil dibuat. Gunakan nama pengguna dan password untuk masuk kembali.":"Akun berhasil dibuat. Simpan identitas login dan password."},request);
 }
 
 async function createSession(row, env, extra = {}, request = null) {
@@ -479,7 +505,7 @@ async function createSession(row, env, extra = {}, request = null) {
   await env.AUTH_DB.prepare("INSERT INTO auth_sessions (token_hash,user_id,created_at,expires_at) VALUES (?1,?2,?3,?4)")
     .bind(await digest(token), row.id, now, now + SESSION_TTL).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE expires_at<=?1").bind(now).run();
-  return reply({ ok: true, user: publicUser(row), ...extra }, 200, {
+  return reply({ ok: true, user: publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}), ...extra }, 200, {
     "set-cookie": COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + Math.floor(SESSION_TTL / 1000)
   });
 }
@@ -493,7 +519,24 @@ async function me(request, env) {
     await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?1").bind(await digest(token)).run();
     return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
   }
-  return reply({ ok: true, user: publicUser(row) });
+  return reply({ ok: true, user: publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}) });
+}
+async function createLoginName(request,env){
+ const origin=request.headers.get("origin");
+ if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
+ if(limited(request,"set-login-name",6,600000))return reply({ok:false,error:"Terlalu banyak percobaan."},429);
+ const token=tokenFrom(request),b=await bodyOf(request),name=loginName(b?.username),password=String(b?.password||"");
+ if(!validLoginName(name)||!password||password.length>128)return reply({ok:false,error:"Nama pengguna atau password tidak valid."},400);
+ if(!/^[a-f0-9]{64}$/i.test(token))return reply({ok:false,code:"NOT_AUTHENTICATED"},401);
+ const row=await env.AUTH_DB.prepare("SELECT u.* FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 AND u.role<>'guest' LIMIT 1").bind(await digest(token),Date.now()).first();
+ if(!row||await userBan(row.id,env))return reply({ok:false,code:"NOT_AUTHENTICATED"},401);
+ const iterations=Number(row.password_iterations)||ITERATIONS;
+ if(iterations>WORKER_PBKDF2_MAX_ITERATIONS||iterations<100000||!equal(await passwordDigest(password,row.password_salt,iterations),String(row.password_hash||"")))return reply({ok:false,error:"Password akun tidak cocok atau perlu dipulihkan."},401);
+ await ensureLoginNames(env.AUTH_DB);
+ await env.AUTH_DB.prepare("INSERT OR IGNORE INTO auth_login_names (login_name,user_id,created_at) VALUES (?1,?2,?3)").bind(name,row.id,Date.now()).run();
+ const stored=await userLoginName(env.AUTH_DB,row.id);
+ if(stored!==name)return reply({ok:false,code:"USERNAME_UNAVAILABLE",error:"Nama pengguna tidak tersedia atau sudah ditetapkan."},409);
+ return reply({ok:true,user:publicUser({...row,username:stored})});
 }
 async function logout(request, env) {
   const token = tokenFrom(request);
@@ -718,7 +761,7 @@ async function validateLoginTurnstile(request,env,token){
 }
 async function login(request, env) {
   const b = await bodyOf(request), identifier = String(b?.identifier || "").trim().slice(0, 254), password = String(b?.password || ""), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
-  if (!identifier || !password || password.length > 128) return reply({ ok: false, error: "Masukkan email/ID dan password." }, 400);
+  if (!identifier || !password || password.length > 128) return reply({ ok: false, error: "Masukkan nama pengguna atau email dan password." }, 400);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Akses ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
   if (limited(request, "login", 6, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
@@ -730,9 +773,9 @@ async function login(request, env) {
     await ensureVerifiedPhonesTable(env.AUTH_DB);
     user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.password_salt,u.password_hash,u.password_iterations,u.role,u.created_at FROM auth_verified_phones p JOIN auth_users u ON u.id=p.user_id WHERE p.phone_e164=?1 LIMIT 1").bind(phone).first();
   }else{
-    user=await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1").bind(identifier,identifier).first();
+    user=await lookupLoginName(env.AUTH_DB,identifier)||await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1").bind(identifier,identifier).first();
   }
-  if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
+  if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa identitas login." }, 404);
   if(user.role==="guest")return reply({ok:false,code:"GUEST_NEEDS_PASSWORD",error:"ID ini masih akun pengunjung tanpa password. Buka Daftar akun untuk mengaktifkannya terlebih dahulu."},409);
   if (await userBan(user.id, env)) return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
   const iterations = Number(user.password_iterations) || ITERATIONS;
@@ -743,7 +786,7 @@ async function login(request, env) {
     return reply({ok:false,code:"LEGACY_PASSWORD_RESET_REQUIRED",
       error:"Password akun lama memakai format yang tidak didukung oleh Cloudflare. Pulihkan password dari perangkat asal melalui Lupa password, lalu masuk kembali."},409);
   if (!equal(await passwordDigest(password, user.password_salt, iterations), String(user.password_hash || ""))) {
-    return reply({ ok: false, code: "INVALID_CREDENTIALS", error: "Email/ID atau password tidak cocok." }, 401);
+    return reply({ ok: false, code: "INVALID_CREDENTIALS", error: "Identitas login atau password tidak cocok." }, 401);
   }
   const primary = await primaryDeviceOwner(deviceHash, env);
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
@@ -812,7 +855,7 @@ async function startIdDeviceReset(request,env){
   if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan dari situs lain ditolak."},403);
   if(limited(request,"id-device-reset-start",5,600000))
     return reply({ok:false,code:"RESET_RATE_LIMITED",error:"Terlalu banyak permintaan reset. Coba kembali nanti."},429);
-  const b=await bodyOf(request),id=String(b?.id||"").trim().toUpperCase();
+  const b=await bodyOf(request),id=await resetAccountId(env.AUTH_DB,b?.identifier||b?.id);
   if(!/^ARY-[A-Z0-9]{10}$/.test(id))return reply({ok:false,code:"INVALID_ID",error:"ID ARYANZZ tidak valid."},400);
   const lockToken=deviceLockTokenFrom(request);
   if(!lockToken)return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"Perangkat asal tidak dapat diverifikasi. Gunakan browser tempat ID ini dibuat."},403);
@@ -837,7 +880,7 @@ async function verifyIdDeviceReset(request,env){
   if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan dari situs lain ditolak."},403);
   if(limited(request,"id-device-reset-verify",6,600000))
     return reply({ok:false,code:"RESET_RATE_LIMITED",error:"Terlalu banyak percobaan. Coba lagi nanti."},429);
-  const b=await bodyOf(request),id=String(b?.id||"").trim().toUpperCase(),token=String(b?.token||"");
+  const b=await bodyOf(request),id=await resetAccountId(env.AUTH_DB,b?.identifier||b?.id),token=String(b?.token||"");
   const password=String(b?.password||""),confirm=String(b?.passwordConfirm||"");
   if(!/^ARY-[A-Z0-9]{10}$/.test(id)||!/^[a-f0-9]{64}$/.test(token))
     return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset tidak valid."},400);
@@ -1006,6 +1049,7 @@ export async function handleAuthRequest(request, env) {
       return reply({ok:false,code:"SIGNUP_OTP_RETIRED",
        error:"Pendaftaran email/SMS OTP sudah dihentikan. Buat akun langsung menggunakan ID ARYANZZ dan password pada menu Daftar."},410);
     if (path === "/api/auth/login") return login(request, env);
+    if (path === "/api/auth/username") return createLoginName(request, env);
     if (path === "/api/auth/legacy/start") return startLegacy(request, env);
     if (path === "/api/auth/legacy/verify") return verifyLegacy(request, env);
     if (path === "/api/auth/reset/id/start") return startIdDeviceReset(request, env);

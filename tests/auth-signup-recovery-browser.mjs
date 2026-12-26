@@ -81,21 +81,24 @@ try {
   for (const legacy of [false, true]) {
     await page.evaluate(legacy => { if(legacy) document.body.dataset.theme = "light"; else delete document.body.dataset.theme; }, legacy);
     await page.evaluate(() => { document.body.dataset.view = "owner"; });
-    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgb(24, 43, 67)");
-    assert.equal(await paint("#aryRegName", "backgroundColor"), "rgb(16, 32, 56)");
-    assert.equal(await paint(".ary-account-danger-zone", "backgroundColor"), "rgb(25, 43, 69)");
+    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgb(56, 52, 59)");
+    assert.equal(await paint("#aryRegName", "backgroundColor"), "rgb(56, 52, 59)");
+    assert.equal(await paint(".ary-account-danger-zone", "backgroundColor"), "rgb(76, 69, 78)");
     assert.equal(await paint(".ary-account-danger-zone p", "color"), "rgb(255, 200, 206)");
-    assert.equal(await paint(".ary-owner2-admin .field", "backgroundColor"), "rgb(16, 34, 59)");
-    assert.equal(await paint("#shiroDevelopmentNotice button", "backgroundColor"), "rgb(36, 76, 122)");
+    assert.equal(await paint(".ary-owner2-admin .field", "backgroundColor"), "rgb(61, 57, 65)");
+    assert.equal(await paint("#shiroDevelopmentNotice button", "backgroundColor"), "rgb(96, 78, 81)");
     assert.equal(await paint(".ary-membership-qr", "backgroundColor"), "rgb(255, 255, 255)");
   }
   await page.evaluate(()=>{ delete document.body.dataset.theme; delete document.body.dataset.view; });
-  console.log("PASS navy account/panel paints with fresh and legacy themes; preserved white QR; versioned CSS and autofill rule");
+  console.log("PASS Glass account/panel paints with fresh and legacy themes; preserved white QR; versioned CSS and autofill rule");
   const id = await page.locator("#aryRegAssignedId").inputValue();
-  for(const [node,value] of [["aryRegName","Isolated Browser QA"],["aryRegPassword",pass],["aryRegPasswordConfirm",pass]])
+  assert.equal(await page.locator("#aryRegAssignedIdWrap").isVisible(),false);
+  assert.equal(await page.locator(".ary-auth-aside .g-sculpture").count(),1);
+  for(const [node,value] of [["aryRegName","Isolated Browser QA"],["aryRegUsername","qa.glass"],["aryRegPassword",pass],["aryRegPasswordConfirm",pass]])
     await page.locator("#"+node).fill(value);
   await page.locator("#aryRegisterSubmit").tap();
   await auth("member");
+  assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.username),"qa.glass");
   assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
   assert((await context.cookies()).some(c=>c.name==="aryanzz_session"&&c.secure&&c.httpOnly));
   await page.locator("#accountLogout").tap();
@@ -104,14 +107,14 @@ try {
   await page.evaluate(()=>window.aryanzzGuestReady);
   await page.locator("#aryAccountOpen").tap();
   await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
-  await noticed(/Masuk dengan ID dan password akunmu/);
+  await noticed(/Masuk dengan nama pengguna dan password akunmu/);
   await page.locator("#aryLoginForm").waitFor();
   assert.equal(await page.locator("#aryRegisterForm").isVisible(),false);
   assert.equal(await page.locator("#aryLoginIdentifier").inputValue(),"");
   await page.locator("#aryForgotPassword").tap();
   await page.locator("#aryResetStartForm").waitFor();
   await page.evaluate(()=>window.ARYANZZAccount.open("login"));
-  await page.locator("#aryLoginIdentifier").fill(id);
+  await page.locator("#aryLoginIdentifier").fill("qa.glass");
   await page.locator("#aryLoginPassword").fill(pass);
   await page.locator("#aryLoginSubmit").tap();
   await auth("member");

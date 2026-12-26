@@ -234,7 +234,7 @@
           const ok=await copyMediaLink(item.url);
           target.textContent=ok?"✓":"!";
           target.title=ok?"Tautan disalin":"Browser memblokir penyalinan";
-          target.setAttribute("aria-label",target.title);
+          target.setAttribute("aria-label",target.title);if(ok)window.ARYANZZGlassCopySuccess?.(target);
         });
         button("×",kind === "history"?"Hapus satu riwayat":"Hapus dari favorit",()=>{
           if(kind === "history") {

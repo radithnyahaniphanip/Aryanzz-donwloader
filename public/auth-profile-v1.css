@@ -883,8 +883,8 @@ body #profile.ary-profile-v2 .ary-profile2-stat > div > small{
 /* Account Studio 2026 — a calmer editorial profile, scoped to this panel.
    No database, membership, identity, uploads or device data changes. */
 html body #profile#profile.ary-profile-v2.ary-profile-premium{
-  --pp-bg:#0f1c2f;--pp-card:#17283f;--pp-muted:#b7cce6;--pp-text:#e8f2fe;
-  --pp-border:#3d5575;--pp-accent:#2c65a3;--pp-accent-ink:#f6faff;
+  --pp-bg:#38343b;--pp-card:#454048;--pp-muted:#ded5d0;--pp-text:#faf4ed;
+  --pp-border:#746777;--pp-accent:#e9bea0;--pp-accent-ink:#faf4ed;
   width:min(100%,1080px)!important;max-width:1080px!important;margin-inline:auto!important;
   background:var(--pp-bg)!important;color:var(--pp-text)!important;padding:clamp(18px,3vw,34px)!important;
   border:1px solid var(--pp-border)!important;border-radius:26px!important;box-sizing:border-box!important;
@@ -908,7 +908,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studi
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studio-account{
   flex:0 0 auto;min-height:43px;border:1px solid var(--pp-border)!important;border-radius:999px!important;
   display:inline-flex;align-items:center;justify-content:center;padding:9px 16px!important;gap:8px!important;
-  color:var(--pp-accent)!important;background:#416b99!important;font-size:13px!important;
+  color:var(--pp-accent)!important;background:#79646f!important;font-size:13px!important;
   font-weight:700!important;cursor:pointer;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studio-account::before{
@@ -927,7 +927,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover{
   height:clamp(155px,21vw,220px)!important;min-height:155px!important;position:relative!important;
   border-radius:19px 19px 0 0!important;overflow:hidden!important;
-  background-color:#28486a;background-image:radial-gradient(ellipse at 16% 8%,#487caf,transparent 48%),radial-gradient(ellipse at 90% 35%,#365e8a,transparent 58%),linear-gradient(130deg,#234365,#244b76 65%,#3c6592);
+  background-color:#66505e;background-image:radial-gradient(ellipse at 16% 8%,#8c6e7b,transparent 48%),radial-gradient(ellipse at 90% 35%,#8c6e7b,transparent 58%),linear-gradient(130deg,#594650,#66505e 65%,#79646f);
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover-orbit{
   display:none!important;
@@ -939,8 +939,8 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avat
   flex:0 0 clamp(87px,10vw,112px)!important;width:clamp(87px,10vw,112px)!important;height:clamp(87px,10vw,112px)!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar{
-  background-color:#233d59!important;border:5px solid var(--pp-card)!important;border-radius:23px!important;
-  font-size:clamp(30px,4vw,44px)!important;color:#f6faff!important;background-size:cover!important;box-shadow:0 10px 28px #52635824!important;
+  background-color:#4c454e!important;border:5px solid var(--pp-card)!important;border-radius:23px!important;
+  font-size:clamp(30px,4vw,44px)!important;color:#faf4ed!important;background-size:cover!important;box-shadow:0 10px 28px #52635824!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar-edit{
   background:var(--pp-accent)!important;color:var(--pp-accent-ink)!important;border:0!important;min-width:28px!important;min-height:28px!important;font-size:14px!important;
@@ -966,7 +966,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium #profileRandomId{
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium #profileIdDescription{font-size:12px!important;color:var(--pp-muted)!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-email-row{
-  grid-column:1/-1!important;display:grid!important;gap:4px!important;background:#182d45!important;border:0!important;border-radius:12px!important;padding:12px!important;min-width:0!important;
+  grid-column:1/-1!important;display:grid!important;gap:4px!important;background:#454048!important;border:0!important;border-radius:12px!important;padding:12px!important;min-width:0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium #profileAccountEmail{font-size:14px!important;color:var(--pp-text)!important;overflow-wrap:anywhere!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-stats{
@@ -977,7 +977,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-stat
   min-height:104px!important;padding:14px 8px!important;justify-content:center!important;border-radius:17px!important;gap:7px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-stat-icon{
-  color:var(--pp-accent)!important;background:#203b57!important;border:0!important;border-radius:10px!important;width:35px!important;height:35px!important;font-size:18px!important;
+  color:var(--pp-accent)!important;background:#4c454e!important;border:0!important;border-radius:10px!important;width:35px!important;height:35px!important;font-size:18px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-stat b{
   font-size:clamp(17px,2.7vw,24px)!important;color:var(--pp-text)!important;font-weight:750!important;
@@ -1003,7 +1003,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-labe
   font-size:13px!important;color:var(--pp-muted)!important;line-height:1.5!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-input{
-  font-size:16px!important;line-height:1.5!important;background:#102038!important;border:1px solid var(--pp-border)!important;color:var(--pp-text)!important;
+  font-size:16px!important;line-height:1.5!important;background:#38343b!important;border:1px solid var(--pp-border)!important;color:var(--pp-text)!important;
   border-radius:12px!important;min-height:46px!important;padding:11px 12px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-form-meta small{font-size:11px!important;color:var(--pp-muted)!important}
@@ -1012,12 +1012,12 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-prim
   font-size:13px!important;font-weight:700!important;border:0!important;border-radius:12px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-secondary,.ary-profile2-action,.ary-profile2-text-button){
-  min-height:43px!important;background:#203b57!important;color:var(--pp-text)!important;border:1px solid var(--pp-border)!important;
+  min-height:43px!important;background:#4c454e!important;color:var(--pp-text)!important;border:1px solid var(--pp-border)!important;
   border-radius:12px!important;font-size:13px!important;padding:9px 14px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-device{margin-top:16px!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-current-device,.ary-profile-device-details,.ary-profile2-history-device,.ary-v1-location){
-  background:#182d45!important;border:1px solid var(--pp-border)!important;border-radius:15px!important;
+  background:#454048!important;border:1px solid var(--pp-border)!important;border-radius:15px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-device-heading p,.ary-profile2-location-copy p,.ary-v1-device-disclaimer,.ary-v1-device-specs dt){color:var(--pp-muted)!important;font-size:12px!important;line-height:1.55!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile-device-details summary,.ary-profile2-history-device summary,.ary-v1-device-specs dd){
@@ -1027,7 +1027,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-visu
 html body #profile#profile.ary-profile-v2.ary-profile-premium #aryAccountStatus{font-size:12px!important;color:var(--pp-muted)!important;line-height:1.45!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-signin-row{border-top:1px solid var(--pp-border)!important;padding-top:16px!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone{
-  padding:15px!important;background:#192b45!important;border:1px solid #a26983!important;border-radius:14px!important;
+  padding:15px!important;background:#4c454e!important;border:1px solid #a26983!important;border-radius:14px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input,textarea,summary):focus-visible{outline:2px solid var(--pp-accent)!important;outline-offset:3px!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium [hidden]{display:none!important}
@@ -1069,7 +1069,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium #profileRandomId{
   display:block!important;margin:0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar:not([style*="url("]){
-  background-image:linear-gradient(140deg,#365e8a,#233d59)!important;
+  background-image:linear-gradient(140deg,#8c6e7b,#4c454e)!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero>.ary-profile2-cover-actions{
   position:absolute!important;top:12px!important;right:12px!important;z-index:4!important;
@@ -1077,7 +1077,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero
 
 /* Profile Studio — compact account summary, real jump actions and soft sage. */
 html body #profile#profile.ary-profile-v2.ary-profile-premium{
- --pp-ink:#e8f2fe;--pp-action:#2c65a3;--pp-action-ink:#f6faff;--pp-soft:#416b99;
+ --pp-ink:#faf4ed;--pp-action:#e9bea0;--pp-action-ink:#faf4ed;--pp-soft:#79646f;
  color-scheme:dark!important;border-radius:22px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium>.ary-profile2-header{
@@ -1085,9 +1085,9 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium>.ary-profile2-head
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium>.ary-profile2-header h1{font-size:clamp(25px,4vw,34px)!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studio-account{
- color:#e4eefc!important;background:var(--pp-soft)!important;border:1px solid #426487!important;min-width:0!important;
+ color:#faf4ed!important;background:var(--pp-soft)!important;border:1px solid #79646f!important;min-width:0!important;
 }
-html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studio-account::before{background:#2c65a3!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-studio-account::before{background:#e9bea0!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero{overflow:hidden!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover{
  height:clamp(88px,16vw,152px)!important;min-height:88px!important;
@@ -1096,16 +1096,16 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero
  position:absolute!important;top:8px!important;right:8px!important;z-index:4!important;margin:0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-hero>.ary-profile2-cover-actions .ary-profile2-action{
- background:#17283f!important;color:#e8f2fe!important;border-color:#3d5575!important;min-height:34px!important;font-size:11px!important;padding:6px 10px!important;
+ background:#454048!important;color:#faf4ed!important;border-color:#746777!important;min-height:34px!important;font-size:11px!important;padding:6px 10px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar{
- color:#f6faff!important;border-color:#17283f!important;border-radius:50%!important;
+ color:#faf4ed!important;border-color:#454048!important;border-radius:50%!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar-edit{
- background:var(--pp-soft)!important;color:#e4eefc!important;
+ background:var(--pp-soft)!important;color:#faf4ed!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar:not([style*="url("]){
- background-image:linear-gradient(140deg,#365e8a,#233d59)!important;
+ background-image:linear-gradient(140deg,#8c6e7b,#4c454e)!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-identity{
  margin-top:-18px!important;padding-bottom:16px!important;align-items:flex-end!important;
@@ -1123,53 +1123,53 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-jump-
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-jump-nav button{
  min-width:0!important;min-height:44px!important;padding:9px 6px!important;
- background:#203b57!important;border:1px solid #3d5575!important;border-radius:11px!important;
- color:#e8f2fe!important;font-size:13px!important;font-weight:700!important;cursor:pointer;
+ background:#4c454e!important;border:1px solid #746777!important;border-radius:11px!important;
+ color:#faf4ed!important;font-size:13px!important;font-weight:700!important;cursor:pointer;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-details,.ary-profile2-device,.ary-profile-signin-row){
  scroll-margin-top:22px;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-stat-icon{
- background:#203b57!important;color:#a3d5ff!important;
+ background:#4c454e!important;color:#e9bea0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-card-heading .ary-profile2-heading-icon{
- background:#203b57!important;color:#a3d5ff!important;border-color:#3d5575!important;
+ background:#4c454e!important;color:#e9bea0!important;border-color:#746777!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-device-grid,.ary-v1-device-identity,.ary-v1-location-copy){color:var(--pp-ink)!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-v1-device-identity-copy>small,.ary-v1-device-history-heading small,.ary-v1-location-eyebrow){
- color:#a3d5ff!important;
+ color:#e9bea0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-v1-device-identity-copy>b,.ary-v1-location h3,.ary-v1-device-history-copy>b,.ary-v1-map-details dd,.ary-v1-device-current h3){
- color:#e8f2fe!important;
+ color:#faf4ed!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-v1-map-details dt,.ary-v1-device-history-copy>small,.ary-v1-device-empty,.ary-v1-device-disclaimer){
- color:#b7cce6!important;
+ color:#ded5d0!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-device-specs>div,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-map-details>div,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-map-panel,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-device-list>div{
- background:#17283f!important;border-color:#3d5575!important;color:#e8f2fe!important;
+ background:#454048!important;border-color:#746777!important;color:#faf4ed!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-device-active,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-device-history-badge{
- background:#203b57!important;color:#b5e8cb!important;
+ background:#4c454e!important;color:#b5e8cb!important;
 }
-html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-bezel{background:#37516e!important;border-color:#2a405b!important}
-html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-screen{background:linear-gradient(150deg,#233d59,#416b99)!important}
-html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-v1-phone-glyph,.ary-v1-phone-caption,.ary-v1-phone-signal){color:#f6faff!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-bezel{background:#66505e!important;border-color:#4c454e!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-screen{background:linear-gradient(150deg,#4c454e,#79646f)!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-v1-phone-glyph,.ary-v1-phone-caption,.ary-v1-phone-signal){color:#faf4ed!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-primary{
  background:var(--pp-action)!important;color:var(--pp-action-ink)!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-secondary,.ary-profile2-action,.ary-profile2-text-button){
- background:#203b57!important;color:#e8f2fe!important;
+ background:#4c454e!important;color:#faf4ed!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-location-remove{
  color:#ffc8ce!important;border-color:#a26983!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone h3,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone p{color:#ffc8ce!important}
-html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input,textarea,summary):focus-visible{outline-color:#7cc5fc!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input,textarea,summary):focus-visible{outline-color:#f5d2b9!important}
 @media(max-width:767px){
  html body #profile#profile.ary-profile-v2.ary-profile-premium>.ary-profile2-header{
   grid-template-columns:minmax(0,1fr) auto!important;gap:7px!important;margin-bottom:12px!important;
@@ -1192,8 +1192,29 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input
  html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-jump-nav button{font-size:12px!important}
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium{
- --pp-accent:#a9d9ff;--pp-action:#2c65a3;--pp-action-ink:#f6faff;color-scheme:dark!important;
+ --pp-accent:#e9bea0;--pp-action:#e9bea0;--pp-action-ink:#faf4ed;color-scheme:dark!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar:not([style*="url("]){
- background-image:linear-gradient(140deg,#4074ab,#234365)!important;color:#edf4ff!important
+ background-image:linear-gradient(140deg,#8c6e7b,#594650)!important;color:#faf4ed!important
 }
+
+/* Glass v6 profile: sculpture is the one account monogram; actual uploaded
+   images still replace the artwork. Hidden IDs remain available internally. */
+html body #profile#profile.ary-profile-v2.ary-profile-premium{--pp-action-ink:#392b29!important;--pp-accent-ink:#392b29!important;--pp-accent:#e9bea0!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-hidden-account-id,#profileCopyId,.ary-profile-studio-kicker,.ary-profile-studio-note,.ary-profile2-cover-orbit){display:none!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover{position:relative!important;height:clamp(174px,23vw,260px)!important;}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover:not([style*="url("]){background:radial-gradient(ellipse at 82% 25%,#c58e8b78,transparent 58%),linear-gradient(112deg,#59444e,#654f66 63%,#99766d)!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover[style*="url("]{background-repeat:no-repeat!important;background-size:cover!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover .g-sculpture{position:absolute;top:-16px;right:4%;width:min(80%,510px);height:calc(100% + 32px);pointer-events:none}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover[style*="url("] .g-sculpture{display:none}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar:not([style*="url("]){background:none!important;color:transparent!important;border:0!important;box-shadow:none!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-avatar-wrap:has(.ary-profile2-avatar:not([style*="url("])){width:36px!important;height:36px!important;flex:0 0 36px!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-identity{margin:0!important;padding:14px!important;align-items:center!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-identity-copy{padding:0!important;min-width:0!important;overflow-wrap:anywhere}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-primary{background:#e9bea0!important;color:#392b29!important}
+#aryLoginNameSetup[hidden]{display:none!important}
+#aryLoginNameForm{display:grid;gap:12px;margin-top:12px}#aryLoginNameForm label{display:grid;gap:6px}#aryLoginNameForm input{min-width:0;width:100%;font-size:16px}
+@media(max-width:650px){html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover{height:154px!important;min-height:154px!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-cover .g-sculpture{top:-13px;right:0;width:84%;height:calc(100% + 26px)}}
+
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone{background:#4c454e!important}
