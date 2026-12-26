@@ -41,6 +41,18 @@ try{
  const active=async(p,id)=>{await p.locator('#'+id+'.active').waitFor({state:'visible'});assert.ok(await p.evaluate(id=>[...document.querySelectorAll('#toolsArea>.panel.active')].every(e=>e.id===id),id));assert.ok(await p.locator('#home').evaluate(e=>e.hidden));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4));};
 
  role='guest';
+ // Motion is a real route effect, not one generic animation or a scroll loop.
+ const motionPage=await make({viewport:{width:390,height:844}});
+ for(const [slug,sel,name] of [['','#v89Welcome','aryGlassDimensional'],['all-tools','#allTools','aryGlassSweep'],['my-profile','#profile','aryGlassProfile'],['owner-profile','#owner','aryGlassOwner'],['library','#history','aryGlassLibrary'],['membership-aryanzz','#membership','aryGlassPlan']]){
+   await motionPage.goto(base+(slug?'/tools/'+slug:'/'),{waitUntil:'domcontentloaded'});await waitReady(motionPage);
+   if(slug==='all-tools')await motionPage.evaluate(()=>window.aryanzzShowPanel('allTools'));
+   const animation=await motionPage.locator(sel).evaluate(el=>getComputedStyle(el).animationName);
+   assert.ok(animation.includes(name),slug+' must use '+name);
+ }
+ await motionPage.evaluate(()=>localStorage.setItem('aryanzz.motion.enabled.v3','0'));await motionPage.reload();await waitReady(motionPage);
+ assert.equal(await motionPage.locator('body').getAttribute('data-motion'),'off');
+ assert.ok(!(await motionPage.locator('#membership').evaluate(el=>getComputedStyle(el).animationName)).includes('aryGlassPlan'));
+ await motionPage.context().close();console.log('PASS six route-specific Glass animations and stored motion-off preference');
  for(const [width,height] of [[360,780],[390,844],[768,1024],[1280,900]]){
   const page=await make({desktop:width>=768,viewport:{width,height}});
   await go(page,'library');await active(page,'history');

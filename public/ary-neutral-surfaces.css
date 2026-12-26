@@ -308,10 +308,10 @@ html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #history .ary-libr
 @keyframes aryGlassPlan{from{opacity:.25;transform:perspective(850px) rotateY(-4deg) translateX(8px)}to{opacity:1;transform:none}}
 @keyframes aryGlassOwner{from{opacity:.18;filter:blur(7px) saturate(.7);transform:scale(.99)}to{opacity:1;filter:none;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #home:not([hidden])>.v89-welcome{animation:aryGlassDimensional .62s cubic-bezier(.16,.8,.22,1) both}
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel.active{animation:aryGlassSweep .36s ease-out both}
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#profile.panel.active{animation:aryGlassProfile .42s cubic-bezier(.16,.8,.22,1) both}
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#owner.panel.active{animation:aryGlassOwner .48s ease-out both}
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#history.panel.active{animation:aryGlassLibrary .32s ease-out both}
- html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#membership.panel.active{animation:aryGlassPlan .45s cubic-bezier(.16,.8,.22,1) both}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #home:not([hidden])>.v89-welcome{animation:aryGlassDimensional .62s cubic-bezier(.16,.8,.22,1) both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel.active{animation:aryGlassSweep .36s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#profile.panel.active{animation:aryGlassProfile .42s cubic-bezier(.16,.8,.22,1) both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#owner.panel.active{animation:aryGlassOwner .48s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#history.panel.active{animation:aryGlassLibrary .32s ease-out both!important}
+ html body:not([data-motion="off"]):not(.ary-reduced-motion):not([data-ary-theme="custom"]) #toolsArea#toolsArea>#membership.panel.active{animation:aryGlassPlan .45s cubic-bezier(.16,.8,.22,1) both!important}
 }
