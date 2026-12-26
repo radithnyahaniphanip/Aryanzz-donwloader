@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const gate = $("aryAuthGate"), message = $("aryAuthMessage");
   function installAccountMotion() {
-    if (!gate) return;
+    if (!gate || !document.head?.append || !document.createElement) return;
     const style = document.createElement("style");
     style.textContent = `
 @keyframes aryFormReveal {from {opacity:.35;transform:translateY(6px)}}
@@ -134,7 +134,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-st
             loginCaptchaErrorCode="";
             loginCaptchaToken=String(token||"");
             loginCaptchaHelp("");
-            loginCaptchaStatus(loginCaptchaToken?"Terverifikasi.":"Verifikasi belum berhasil.");
+            loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Verifikasi belum berhasil.");
           },
           "expired-callback":()=>{
             if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
@@ -157,7 +157,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-st
         throw Error("Widget CAPTCHA tidak terpasang.");
       if(!loginCaptchaErrorCode&&!loginCaptchaToken)startCaptchaDeadline(epoch);
       if(!loginCaptchaErrorCode)
-        loginCaptchaStatus(loginCaptchaToken?"Terverifikasi.":"Selesaikan verifikasi.");
+        loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
     }catch(error){
       if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
       loginCaptchaToken="";
@@ -181,7 +181,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-st
       try{window.turnstile.reset(loginCaptchaWidgetId);if(!gate?.hidden&&!$("aryLoginForm")?.hidden)startCaptchaDeadline(loginCaptchaEpoch);}catch{}
     }
     if(turnstileReady()&&!loginCaptchaErrorCode)
-      loginCaptchaStatus("Selesaikan verifikasi.");
+      loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
   }
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
@@ -578,7 +578,7 @@ function glassAccountScene(kind){
     const hint=$("aryAuthModeHint");
     if(hint){
       hint.hidden=gate?.dataset.authStep!=="aryRegisterForm";
-      hint.textContent=unavailable||"";
+      hint.textContent=unavailable||"Gunakan nama pengguna dan password untuk masuk kembali.";
     }
     const wrap=$("aryRegAssignedIdWrap");
     if(wrap){wrap.hidden=true;wrap.style.display="none";}
