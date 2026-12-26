@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'public/auth-gate.js'
+      - 'public/auth-gate.css'
+      - 'public/auth-profile-v1.css'
+      - 'public/owner.css'
+      - 'public/ary-neutral-surfaces.css'
       - 'public/guest-access.js'
       - 'src/auth.js'
       - 'tests/auth-signup-recovery-browser.mjs'
