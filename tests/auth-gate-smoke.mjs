@@ -92,3 +92,23 @@ assert.equal(shouldAutoOpenSignup({panelHidden:true,value:"https://example.test/
 assert.equal(shouldAutoOpenSignup({accountOpen:true}),0,"do not replace an existing manually opened dialog");
 assert.equal(shouldAutoOpenSignup({hasUser:true}),0,"signed-in sessions never get unsolicited signup");
 assert.equal(shouldAutoOpenSignup({priorIdentity:"ARY-123456ABCD"}),0,"returning guests never get unsolicited signup");
+
+/* The premium presentation must not replace the existing account engine. */
+const authCss=fs.readFileSync(new URL("../public/auth-gate.css",import.meta.url),"utf8");
+const profileCss=fs.readFileSync(new URL("../public/auth-profile-v1.css",import.meta.url),"utf8");
+assert.match(authCss,/ary-auth-premium/);
+assert.match(authCss,/prefers-reduced-motion:reduce/);
+assert.match(authCss,/font-size:16px!important/,"Mobile text fields must avoid zoom");
+assert.match(profileCss,/ary-profile-premium/);
+assert.match(client,/installPremiumAccountDesign\(\);/);
+assert.match(client,/if\(main&&!main\.disabled\)\{main\.click\(\);return;\}/,"Profile shortcut must open the real account flow");
+const copyFn=client.slice(client.indexOf("  function updatePremiumAuthCopy("),client.indexOf("  function installPremiumAccountDesign("));
+const copyNodes={span:{textContent:""},title:{textContent:""},p:{textContent:""}};
+const copyContext={$:id=>id==="aryAuthTitle"?copyNodes.title:id==="aryAuthIntro"?{querySelector:key=>copyNodes[key]}:null};
+for(const [step,title] of Object.entries({aryLoginForm:"Selamat datang kembali",aryRegisterForm:"Mulai dengan akun baru",aryResetStartForm:"Pulihkan akses",aryLegacyVerifyForm:"Pindahkan akun lama",aryRegisterVerifyForm:"Verifikasi akun",aryResetVerifyForm:"Buat password baru"})){
+  runInNewContext(copyFn+";updatePremiumAuthCopy("+JSON.stringify(step)+");",copyContext);
+  assert.equal(copyNodes.title.textContent,title);
+  assert.ok(copyNodes.p.textContent.length>10);
+}
+assert.ok(!/oauth\/google|signInWithGoogle|accounts\.google\.com/.test(copyFn),"Do not imply Google sign-in is enabled without real OAuth configuration");
+console.log("ARYANZZ Account Studio: six form introductions, native auth flow and premium style checks passed.");
