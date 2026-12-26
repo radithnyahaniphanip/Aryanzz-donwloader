@@ -24,6 +24,22 @@ const pub = path => readFileSync(new URL("../public/"+path, import.meta.url));
 const html = pub("index.html").toString();
 const panel = html.slice(html.indexOf('<div id="aryAuthGate"'), html.indexOf('<script src="/auth-gate.js'));
 assert(panel.includes('id="aryForgotPassword"'));
+const dangerStart = html.indexOf('<section class="ary-account-danger-zone"');
+assert(dangerStart > 0);
+const danger = html.slice(dangerStart, html.indexOf('</section>', dangerStart) + 10);
+const testedStyles = ["auth-gate.css", "auth-profile-v1.css", "owner.css", "ary-neutral-surfaces.css", "membership.css"];
+const versionedShell = pub("sw.js").toString();
+for (const style of testedStyles.slice(0, 4)) {
+  const url = "/" + style + "?v=__ARYANZZ_VERSION__";
+  assert(html.includes(url), "Versioned HTML stylesheet: " + style);
+  assert(versionedShell.includes(url), "Versioned service worker stylesheet: " + style);
+}
+assert(pub("auth-gate.css").toString().includes("input:-webkit-autofill"), "Chrome autofill contrast override");
+const styleLinks = testedStyles.map(path => '<link href="/'+path+'" rel="stylesheet">').join("");
+const profileFixture = '<div id="profile" class="ary-profile-v2 ary-profile-premium">'+danger+'</div>';
+const ownerFixture = '<section id="toolsArea"><article id="owner" class="ary-owner-v2 active"><div class="ary-owner2-admin"><input class="field"></div></article></section>';
+const qrFixture = '<div class="ary-membership-qr">QR</div>';
+const shiroFixture = '<div id="shiroDevelopmentNotice"><button>Hubungkan</button></div>';
 const trail = [];
 const server = createServer(async (req, res) => {
   try {
@@ -42,11 +58,11 @@ const server = createServer(async (req, res) => {
       res.writeHead(worker.status, { "content-type":"application/json", "set-cookie":worker.headers.getSetCookie() });
       res.end(body); return;
     }
-    const allowed = { "/auth-gate.js":"text/javascript", "/guest-access.js":"text/javascript","/auth-gate.css":"text/css" };
+    const allowed = { "/auth-gate.js":"text/javascript", "/guest-access.js":"text/javascript", ...Object.fromEntries(testedStyles.map(path=>["/"+path,"text/css"])) };
     if (allowed[path]) { res.writeHead(200, {"content-type":allowed[path]}); res.end(pub(path.slice(1))); return; }
     if (path !== "/") { res.writeHead(404).end(); return; }
     res.writeHead(200, {"content-type":"text/html; charset=utf-8"});
-    res.end('<!doctype html><meta name="viewport" content="width=device-width"><link href="/auth-gate.css" rel="stylesheet"><button id="aryAccountOpen">Masuk / Daftar</button><button id="accountLogout" hidden>Keluar</button><output id="profileRandomId"></output>'+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
+    res.end('<!doctype html><meta name="viewport" content="width=device-width">'+styleLinks+'<button id="aryAccountOpen">Masuk / Daftar</button><button id="accountLogout" hidden>Keluar</button><output id="profileRandomId"></output>'+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
   } catch(error) { console.error(error); res.writeHead(500).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -61,6 +77,20 @@ try {
   const noticed = text=>page.locator("#aryAuthMessage").filter({hasText:text}).waitFor();
   const auth = role => page.waitForFunction(role => window.aryanzzAuthUser?.role===role,role);
   await page.waitForFunction(() => /^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value));
+  const paint = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
+  for (const legacy of [false, true]) {
+    await page.evaluate(legacy => { if(legacy) document.body.dataset.theme = "light"; else delete document.body.dataset.theme; }, legacy);
+    await page.evaluate(() => { document.body.dataset.view = "owner"; });
+    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgb(24, 43, 67)");
+    assert.equal(await paint("#aryRegName", "backgroundColor"), "rgb(16, 32, 56)");
+    assert.equal(await paint(".ary-account-danger-zone", "backgroundColor"), "rgb(25, 43, 69)");
+    assert.equal(await paint(".ary-account-danger-zone p", "color"), "rgb(255, 200, 206)");
+    assert.equal(await paint(".ary-owner2-admin .field", "backgroundColor"), "rgb(16, 34, 59)");
+    assert.equal(await paint("#shiroDevelopmentNotice button", "backgroundColor"), "rgb(36, 76, 122)");
+    assert.equal(await paint(".ary-membership-qr", "backgroundColor"), "rgb(255, 255, 255)");
+  }
+  await page.evaluate(()=>{ delete document.body.dataset.theme; delete document.body.dataset.view; });
+  console.log("PASS navy account/panel paints with fresh and legacy themes; preserved white QR; versioned CSS and autofill rule");
   const id = await page.locator("#aryRegAssignedId").inputValue();
   for(const [node,value] of [["aryRegName","Isolated Browser QA"],["aryRegPassword",pass],["aryRegPasswordConfirm",pass]])
     await page.locator("#"+node).fill(value);

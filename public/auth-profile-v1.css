@@ -1027,7 +1027,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-visu
 html body #profile#profile.ary-profile-v2.ary-profile-premium #aryAccountStatus{font-size:12px!important;color:var(--pp-muted)!important;line-height:1.45!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile-signin-row{border-top:1px solid var(--pp-border)!important;padding-top:16px!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone{
-  padding:15px!important;background:#f4e5e4!important;border:1px solid #b98384!important;border-radius:14px!important;
+  padding:15px!important;background:#192b45!important;border:1px solid #a26983!important;border-radius:14px!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input,textarea,summary):focus-visible{outline:2px solid var(--pp-accent)!important;outline-offset:3px!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium [hidden]{display:none!important}
@@ -1153,7 +1153,7 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-profile2-devi
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-device-active,
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-device-history-badge{
- background:#c9dfc8!important;color:#28533a!important;
+ background:#203b57!important;color:#b5e8cb!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-bezel{background:#37516e!important;border-color:#2a405b!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-phone-screen{background:linear-gradient(150deg,#233d59,#416b99)!important}
@@ -1165,10 +1165,10 @@ html body #profile#profile.ary-profile-v2.ary-profile-premium :is(.ary-profile2-
  background:#203b57!important;color:#e8f2fe!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-v1-location-remove{
- color:#94363f!important;border-color:#be8d90!important;
+ color:#ffc8ce!important;border-color:#a26983!important;
 }
 html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone h3,
-html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone p{color:#863d45!important}
+html body #profile#profile.ary-profile-v2.ary-profile-premium .ary-account-danger-zone p{color:#ffc8ce!important}
 html body #profile#profile.ary-profile-v2.ary-profile-premium :is(button,a,input,textarea,summary):focus-visible{outline-color:#7cc5fc!important}
 @media(max-width:767px){
  html body #profile#profile.ary-profile-v2.ary-profile-premium>.ary-profile2-header{
