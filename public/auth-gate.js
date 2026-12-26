@@ -80,7 +80,7 @@
             loginCaptchaErrorCode="";
             loginCaptchaToken=String(token||"");
             loginCaptchaHelp("");
-            loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Verifikasi belum berhasil.");
+            loginCaptchaStatus(loginCaptchaToken?"Terverifikasi.":"Verifikasi belum berhasil.");
           },
           "expired-callback":()=>{
             if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
@@ -103,7 +103,7 @@
         throw Error("Widget CAPTCHA tidak terpasang.");
       if(!loginCaptchaErrorCode&&!loginCaptchaToken)startCaptchaDeadline(epoch);
       if(!loginCaptchaErrorCode)
-        loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
+        loginCaptchaStatus(loginCaptchaToken?"Terverifikasi.":"Selesaikan verifikasi.");
     }catch(error){
       if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
       loginCaptchaToken="";
@@ -127,7 +127,7 @@
       try{window.turnstile.reset(loginCaptchaWidgetId);if(!gate?.hidden&&!$("aryLoginForm")?.hidden)startCaptchaDeadline(loginCaptchaEpoch);}catch{}
     }
     if(turnstileReady()&&!loginCaptchaErrorCode)
-      loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
+      loginCaptchaStatus("Selesaikan verifikasi.");
   }
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
@@ -524,14 +524,14 @@ function glassAccountScene(kind){
     const hint=$("aryAuthModeHint");
     if(hint){
       hint.hidden=gate?.dataset.authStep!=="aryRegisterForm";
-      hint.textContent=unavailable||"Gunakan nama pengguna dan password untuk masuk kembali. Simpan keduanya.";
+      hint.textContent=unavailable||"";
     }
     const wrap=$("aryRegAssignedIdWrap");
     if(wrap){wrap.hidden=true;wrap.style.display="none";}
     const button=$("aryRegisterSubmit");
     if(button){
       button.disabled=registrationPending||!!unavailable;
-      button.textContent=registrationPending?"Membuat akun…":"Buat akun ARYANZZ";
+      button.textContent=registrationPending?"Membuat akun…":"Buat akun";
     }
   }
   function startOtpResendCooldown(seconds=60){
@@ -559,7 +559,7 @@ function glassAccountScene(kind){
         const input=$(id);if(input)input.value="";
       }
       mode("login");
-      say("Perangkat ini sudah terhubung ke akun ARYANZZ. Masuk dengan nama pengguna dan password akunmu, atau pilih Lupa password?");
+      say("Perangkat dikenali.");
     }
     return true;
   }
@@ -695,7 +695,7 @@ function glassAccountScene(kind){
     } catch (error) { if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED")showModerationBlock(error.message);else say(error.message, true); }
     finally {
       if(config.ready&&turnstileReady())resetLoginChallenge();
-      button.disabled = false; button.textContent = "Masuk ke ARYANZZ";
+      button.disabled = false; button.textContent = "Masuk";
     }
   }
   async function startLegacyMigration() {
@@ -964,7 +964,7 @@ function glassAccountScene(kind){
     try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
     if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding() && !isStandaloneLocalEditor()){
       openAccount("register");
-      say("Buat akun dengan nama pengguna dan password, atau pilih Masuk jika sudah memiliki akun.");
+      say("");
     }
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
   }
@@ -984,6 +984,60 @@ function glassAccountScene(kind){
     return document.activeElement===input || document.activeElement===$("analyze") ||
       Boolean(input.value.trim()) || Boolean(result&&!result.hidden);
   }
+  function installAccountMotion() {
+    if (!gate) return;
+    const style = document.createElement("style");
+    style.textContent = `
+@keyframes aryFormReveal {from {opacity:.35;transform:translateY(6px)}}
+html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-step="aryLoginForm"],[data-auth-step="aryRegisterForm"]) {
+  --glow:#ffd7b8;
+  & .ary-auth-shell {background:linear-gradient(145deg,#42383f,#231f28 85%)!important;border:1px solid #ffdec52b!important;box-shadow:0 22px 80px #10091180!important}
+  & .ary-auth-main {background:transparent!important}
+  & :is(.ary-auth-intro,.ary-auth-aside-copy,.ary-auth-captcha-label,.ary-auth-captcha-panel button+p,.ary-auth-form-heading) {display:none!important}
+  & #aryAuthTabs {display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;padding:4px!important;border-radius:18px!important;background:#17141b88!important;isolation:isolate;margin:0 0 16px!important}
+  & #aryAuthTabs::before {content:""!important;display:block!important;position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);background:linear-gradient(110deg,#ffdab9,#eab69f);box-shadow:0 3px 12px #120b1140;border-radius:14px;transition:transform .29s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+  &[data-auth-step="aryRegisterForm"] #aryAuthTabs::before {transform:translateX(100%)}
+  & #aryAuthTabs button {position:relative!important;z-index:1;background:transparent!important;box-shadow:none!important;border:0!important;color:#eedfdc!important;min-height:41px!important;transition:color .2s!important;font-size:15px!important}
+  & #aryAuthTabs button.active {color:#38252a!important}
+  & .ary-auth-form:not([hidden]) {animation:aryFormReveal .24s ease-out!important;gap:13px!important}
+  & .ary-auth-form label {color:#e7d9d8!important;font-size:13px!important;transition:color .2s}
+  & .ary-auth-form label:focus-within {color:var(--glow)!important}
+  & .ary-auth-form input:not([type=hidden]) {min-height:47px!important;font-size:16px!important;background:#19161e87!important;border:1px solid #ffe3ce2b!important;border-radius:14px!important;transition:border-color .2s,background .2s,box-shadow .2s!important}
+  & .ary-auth-form input:not([aria-invalid=true]):focus {background:#302730!important;border-color:var(--glow)!important;box-shadow:0 0 0 3px #f2bd991c!important;outline:none!important}
+  & .ary-auth-password button {background:#ffffff09!important;color:var(--glow)!important;border-radius:13px!important}
+  & .ary-auth-submit {background:linear-gradient(105deg,#ffdab9,#eab69f)!important;min-height:48px!important;border-radius:16px!important;transition:transform .16s!important}
+  & button:active {transform:scale(.97)}
+  & #aryAuthMessage:empty {display:none!important}
+  & .ary-auth-strength-track i {transition:width .26s ease}
+  @media(max-width:767px) {
+    & .ary-auth-aside {min-height:78px!important;max-height:78px!important}
+    & .ary-auth-aside .g-sculpture {height:94px!important;bottom:-8px!important;right:5%!important}
+    & .ary-auth-main {padding:16px!important}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    & .ary-auth-form:not([hidden]), & #aryAuthTabs::before, & .ary-auth-form input:not([type=hidden]), & button {transition:none!important;animation:none!important;transform:none}
+    &[data-auth-step="aryRegisterForm"] #aryAuthTabs::before {transform:translateX(100%)}
+  }
+}`;
+    document.head.append(style);
+    if (!$("aryLoginSubmit") || !$("aryRegisterSubmit") || !$("aryLoginIdentifier") || !$("aryRegName")) return;
+    $("aryLoginSubmit").textContent = "Masuk";
+    $("aryRegisterSubmit").textContent = "Buat akun";
+    $("aryLoginIdentifier").placeholder = "Contoh: arya.design";
+    $("aryRegName").placeholder = "Nama kamu";
+    let pulse;
+    gate.addEventListener("input", event => {
+      const field = event.target;
+      if (!field.matches("#aryLoginForm input, #aryRegisterForm input") ||
+          !field.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      pulse?.cancel();
+      pulse = field.animate([
+        {filter:"brightness(1.15)", translate:"0 -1px"},
+        {filter:"brightness(1)", translate:"0 0"}
+      ], {duration:260, easing:"ease-out"});
+    });
+  }
+  installAccountMotion();
   const startAuthInit=()=>Promise.resolve(init()).catch(error=>{console.warn("[ARYANZZ_AUTH] init_failed",error?.message||"unknown");return null;});
   window.aryanzzAuthReady=new Promise(resolve=>{
     const start=()=>startAuthInit().then(resolve);
