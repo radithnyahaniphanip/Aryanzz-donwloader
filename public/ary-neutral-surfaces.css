@@ -34,3 +34,130 @@ html body #home#home .v736-platform-search-wrap :is(input,span){border:0!importa
 html body #home#home>.v89-welcome .v89-welcome-mark::before,html body #home#home>.v89-welcome .v89-welcome-mark::after{content:none!important;display:none!important;border:0!important;background:none!important;box-shadow:none!important}
 html body #home#home>.v89-welcome .v89-welcome-mark img{filter:none!important}
 html body #home#home .v674-top button{border-color:var(--ary-chrome-border)!important;box-shadow:none!important}
+
+/* Sage & Ivory — site chrome only. Tool-specific illustrations, editor
+   canvases and semantic success/warning/error colors retain their own palettes. */
+:root{
+ --ary-comfort-canvas:#d8ded2;--ary-comfort-ivory:#f2efe5;
+ --ary-comfort-slate:#45574f;--ary-comfort-raised:#53645a;
+ --ary-comfort-text:#f7f4eb;--ary-comfort-muted:#e0e6d9;
+ --ary-comfort-accent:#c6d6bd;--ary-comfort-accent-ink:#253a31;
+ --ary-comfort-ink:#2d3b33;--ary-comfort-border:#aebdaf;
+ --ary-chrome-border:#aebdaf66;
+}
+html{background:var(--ary-comfort-canvas)!important}
+html body:not([data-ary-theme="custom"]){
+ background:var(--ary-comfort-canvas)!important;color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) .app-shell.wrap{
+ background:transparent!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v674-top{
+ background:var(--ary-comfort-ivory)!important;color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v674-top :is(.v674-brand,.v674-brand small,.v674-security-indicator){
+ color:var(--ary-comfort-ink)!important;-webkit-text-fill-color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v674-top :is(.v674-logo,.v674-version){
+ background:var(--ary-comfort-accent)!important;color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v89-welcome,
+html body:not([data-ary-theme="custom"]) #home#home .v674-download,
+html body:not([data-ary-theme="custom"]) #home#home .ary-seo-guides,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>#allTools.panel{
+ background:var(--ary-comfort-slate)!important;color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v89-welcome :is(h1,.ary-v1-hero-line),
+html body:not([data-ary-theme="custom"]) #home#home .v674-download-heading h2,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .v674-tools-head h2{
+ background:none!important;color:var(--ary-comfort-text)!important;-webkit-text-fill-color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home>.v89-welcome p,
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(.section-kicker,.muted,.v674-title-help,.v736-platform-search-label,.v736-platform-total,#platformPageLabel,.v674-search-loading,.v674-search-empty),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(.v674-tools-head p,.v674-tools-head .section-kicker,.ary-catalog-meta,.v674-tool-total){
+ color:var(--ary-comfort-muted)!important;-webkit-text-fill-color:var(--ary-comfort-muted)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(.v674-mode-switch,.v736-platform-search-wrap),
+html body:not([data-ary-theme="custom"]) #home#home .home-shortcuts .shortcut,
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform,
+html body:not([data-ary-theme="custom"]) #home#home :is(.v674-search-result,.v674-search-loading,.v674-search-empty,.youtube-result,.v736-search-handoff,.v674-result),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card){
+ background:var(--ary-comfort-raised)!important;color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .home-shortcuts .shortcut :is(b,strong),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card) :is(b,h3,strong),
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform>span:not(.v736-logo):not(.v736-platform-tier){
+ color:var(--ary-comfort-text)!important;-webkit-text-fill-color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .home-shortcuts .shortcut small,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolGrid .tool,#aryLabCatalogGrid .ary-lab-catalog-card) :is(small,p,.v674-tool-category){
+ color:var(--ary-comfort-muted)!important;-webkit-text-fill-color:var(--ary-comfort-muted)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform.active,
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch [aria-selected="true"],
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch button.active,
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .primary:not(.danger):not(.error),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolFilters :is(button.active,[aria-pressed="true"],[aria-selected="true"]){
+ background:var(--ary-comfort-accent)!important;color:var(--ary-comfort-accent-ink)!important;
+ -webkit-text-fill-color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v736-platform.active>span:not(.v736-logo),
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch [aria-selected="true"] *{
+ color:var(--ary-comfort-accent-ink)!important;-webkit-text-fill-color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-mode-switch button:not(.active){
+ background:transparent!important;color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.field:not([type="color"]),select.field,textarea.field),
+html body:not([data-ary-theme="custom"]) #home#home .v736-platform-search-wrap,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel :is(#toolSearch,.ary-catalog-search,.v674-tool-search){
+ color:var(--ary-comfort-ink)!important;background:var(--ary-comfort-ivory)!important;caret-color:var(--ary-comfort-ink)!important;
+ -webkit-text-fill-color:var(--ary-comfort-ink)!important;color-scheme:light!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v736-platform-search-wrap :is(.v736-platform-search-icon,.ary-field-clear),
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .ary-catalog-search svg{
+ color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.field,textarea.field)::placeholder,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolSearch::placeholder{
+ color:#59675d!important;-webkit-text-fill-color:#59675d!important;opacity:1!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v736-platform-pager button,
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel #toolFilters button:not(.active):not([aria-pressed="true"]):not([aria-selected="true"]){
+ background:var(--ary-comfort-raised)!important;color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home :is(.v674-home-foot,.ary-android-home-top,.v674-security-indicator){
+ color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .ary-android-home{
+ background:var(--ary-comfort-ivory)!important;color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar{
+ background:var(--ary-comfort-slate)!important;color:var(--ary-comfort-text)!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea>.ary-tools-backbar :is(.ary-tools-back,a.ary-tools-back,button.ary-tools-back){
+ background:var(--ary-comfort-accent)!important;color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #allTools.panel .v674-tools-orb,
+html body:not([data-ary-theme="custom"]) #home#home :is(.v674-download-mark,.v89-welcome-mark){
+ background:var(--ary-comfort-accent)!important;color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav{
+ background:var(--ary-comfort-ivory)!important;color:var(--ary-comfort-ink)!important;
+ border-color:var(--ary-comfort-border)!important;box-shadow:0 8px 28px #5263582b!important;color-scheme:light;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav],
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav] .nav-icon{
+ color:var(--ary-comfort-ink)!important;-webkit-text-fill-color:var(--ary-comfort-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav]:not(.active){background:transparent!important;}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav].active,
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav][aria-current="page"]{
+ background:var(--ary-comfort-accent)!important;color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav [data-nav].active .nav-icon{
+ color:var(--ary-comfort-accent-ink)!important;
+}
+html body:not([data-ary-theme="custom"]) nav.nav.nav :is(a,button):focus-visible{
+ outline:2px solid var(--ary-comfort-ink)!important;outline-offset:2px!important;
+}
