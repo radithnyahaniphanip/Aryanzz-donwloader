@@ -45,6 +45,58 @@ try{
  const active=async(p,id)=>{await p.locator('#'+id+'.active').waitFor({state:'visible'});assert.ok(await p.evaluate(id=>[...document.querySelectorAll('#toolsArea>.panel.active')].every(e=>e.id===id),id));assert.ok(await p.locator('#home').evaluate(e=>e.hidden));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4));};
 
  role='guest';
+ // Live entry-path regression for the three reported surfaces plus nested dialogs
+ // and individually served canonical information pages.
+ for(const width of [360,393]){
+   const q=await make({viewport:{width,height:852}});
+   const ready=async()=>{await q.goto(base,{waitUntil:'domcontentloaded'});await waitReady(q);};
+   const paint=(selector,prop)=>q.locator(selector).first().evaluate((el,prop)=>getComputedStyle(el)[prop],prop);
+   await ready();await q.locator('#home [data-panel="about"]').click();await active(q,'about');
+   assert.match(await paint('#about .ary-editorial-hero','backgroundImage'),/rgb\(85, 70, 80\)/);
+   assert.match(await paint('#about .ary-editorial-section','backgroundImage'),/rgb\(85, 70, 80\)/);
+   assert.equal(await paint('#about .ary-editorial-number','backgroundColor'),'rgb(109, 80, 92)');
+   assert.equal(await paint('#about .ary-editorial-hero p','color'),'rgb(241, 228, 218)');
+   await ready();await q.locator('#home [data-panel="help"]').click();await active(q,'help');
+   assert.match(await paint('#help .ary-editorial-hero','backgroundImage'),/rgb\(85, 70, 80\)/);
+   await q.locator('#help details summary').nth(1).click();
+   assert.equal(await q.locator('#help details').nth(1).getAttribute('open'),'');
+   assert.equal(await paint('#help details','backgroundColor'),'rgb(76, 65, 75)');
+   await ready();await q.locator('nav.nav [data-nav="allTools"]').click();await q.locator('[data-guide-open="all"]').first().click();
+   await q.locator('#aryGuideOverlay').waitFor();
+   assert.match(await paint('.ary-guide-dialog','backgroundImage'),/rgb\(81, 67, 76\)/);
+   assert.equal(await paint('.ary-guide-header','backgroundColor'),'rgb(69, 59, 68)');
+   assert.equal(await paint('.ary-guide-progress-track','backgroundColor'),'rgb(53, 45, 53)');
+   assert.match(await paint('#aryGuideProgressBar','backgroundImage'),/rgb\(188, 132, 149\)/);
+   assert.equal(await paint('#aryGuideSearch','backgroundColor'),'rgb(85, 70, 80)');
+   await q.locator('#aryGuideSearch').focus();assert.equal(await paint('#aryGuideSearch','outlineColor'),'rgb(233, 190, 160)');
+   await q.locator('#aryGuideFilters button[data-guide-filter="utility"]').click();
+   await q.locator('.ary-guide-item').first().click();
+   assert.equal(await paint('#aryGuideFilters button.active','backgroundColor'),'rgb(233, 190, 160)');
+   assert.equal(await paint('.ary-guide-item[aria-selected="true"]','backgroundColor'),'rgb(233, 190, 160)');
+   assert.equal(await paint('.ary-guide-steps li','backgroundColor'),'rgb(85, 70, 80)');
+   assert.equal(await paint('.ary-guide-footer','backgroundColor'),'rgb(69, 59, 68)');
+   const oldProgress=await q.locator('#aryGuideProgressPercent').textContent();
+   await q.locator('.ary-guide-mark').click();
+   assert.notEqual(await q.locator('#aryGuideProgressPercent').textContent(),oldProgress);
+   await q.locator('#aryGuideClose').click();assert.equal(await q.locator('#aryGuideOverlay').isVisible(),false);
+   await ready();await q.locator('#aryNotifBell').click();await q.locator('#aryNotifications').waitFor();
+   assert.equal(await paint('#aryNotifications','backgroundColor'),'rgb(56, 52, 59)');
+   await q.locator('#aryNotifCheckUpdate').focus();assert.ok(['rgb(233, 190, 160)','rgb(255, 226, 197)'].includes(await paint('#aryNotifCheckUpdate','outlineColor')),'Warm accessible focus outline');
+   await q.locator('#aryNotifClose').click();
+   for(const path of ['youtube-app.html','panduan.html','download-video.html','download-mp3.html','download-gambar.html','aryanzz-music-privacy.html','aryanzz-tube-privacy.html','mp4-ke-mp3.html']){
+     await q.goto(base+'/'+path,{waitUntil:'domcontentloaded'});
+     assert.ok(await q.locator("h1").first().isVisible(),path);
+     assert.equal(await paint(path==='mp4-ke-mp3.html'?'html':'body','backgroundColor'),'rgb(56, 52, 59)',path);
+     if(path==='youtube-app.html'){assert.match(await q.locator('main').innerText(),/tahap perbaikan/);assert.match(await paint('main','backgroundImage'),/rgb\(85, 70, 80\)/);}
+     assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4),path);
+   }
+   await q.goto(base+'/tools/100-tools-lab',{waitUntil:'domcontentloaded'});await waitReady(q);await active(q,'toolbox100');
+   await q.locator('#t100Groups button').nth(1).click();
+   assert.equal(await paint('#t100Groups button.active','backgroundColor'),'rgb(233, 190, 160)');
+   assert.equal(await paint('#t100Groups button:not(.active)','backgroundColor'),'rgb(76, 65, 75)');
+   await q.context().close();
+   console.log('PASS '+width+' actual About/Help, Guide search/filter/progress/focus, notification and 8 canonical standalone pages including Music maintenance');
+ }
  // Motion is a real route effect, not one generic animation or a scroll loop.
  const motionPage=await make({viewport:{width:390,height:844}});
  for(const [slug,sel,name] of [['','#v89Welcome','aryGlassDimensional'],['all-tools','#allTools','aryGlassSweep'],['my-profile','#profile','aryGlassProfile'],['owner-profile','#owner','aryGlassOwner'],['library','#history','aryGlassLibrary'],['membership-aryanzz','#membership','aryGlassPlan']]){
@@ -147,8 +199,8 @@ try{
   await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.locator('[data-lab-id="uppercase"]').click()]);assert.equal(new URL(page.url()).origin,standaloneOrigin);assert.equal(new URL(page.url()).pathname,"/tools/lab-uppercase");await page.locator('#input').fill('hello');await page.locator('#run').click();await page.waitForFunction(()=>document.querySelector('#result').value==='HELLO');assert.equal(await page.locator('#aryAuthGate').count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem('aryanzz.profile.info.v25')),null);await page.reload();await page.locator('#run').waitFor();assert.equal(await page.locator('h1').innerText(),'Uppercase Converter');await go(page,'lab-uppercase');await active(page,'toolbox100');assert.equal(await page.locator('#t100Title').innerText(),'Uppercase Converter');assert.equal(await page.locator('#toolbox100').getAttribute('data-lab-focused'),'1');assert.equal(await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().length),100);
   assert.equal(await page.locator('.ary-tool-standalone-link').getAttribute('href'),standaloneOrigin+'/tools/lab-uppercase');if(width===360){const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('.ary-tool-standalone-link').click()]);await popup.waitForLoadState('domcontentloaded');assert.equal(new URL(popup.url()).origin,standaloneOrigin);assert.equal(await popup.locator('h1').innerText(),'Uppercase Converter');await popup.close();console.log('PASS independent origin document and native standalone tab, no profile transfer');}
   if(width===360){
-   const results=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().map(r=>{const ok=window.ARYANZZWorkspaceNavigation.openRoute(r.slug,"replace");return {ok,title:document.getElementById("t100Title").textContent===r.title,path:location.pathname==="/tools/"+r.slug,focused:document.getElementById("toolbox100").dataset.labFocused==="1",art:!!document.querySelector("#toolbox100 .t100-selected .ary-tool-cover[data-model-key] .ary-tool-model"),slug:r.slug};}));
-   assert.equal(new Set(results.map(r=>r.slug)).size,100);assert.ok(results.every(r=>r.ok&&r.title&&r.path&&r.focused&&r.art));console.log("PASS all 100 dedicated local route selections");
+   const results=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation.listLabRoutes().map(r=>{const ok=window.ARYANZZWorkspaceNavigation.openRoute(r.slug,"replace");return {ok,title:document.getElementById("t100Title").textContent===r.title,path:location.pathname==="/tools/"+r.slug,focused:document.getElementById("toolbox100").dataset.labFocused==="1",warmRun:!document.getElementById("t100Run").getClientRects().length||getComputedStyle(document.getElementById("t100Run")).backgroundColor==="rgb(109, 80, 92)",art:!!document.querySelector("#toolbox100 .t100-selected .ary-tool-cover[data-model-key] .ary-tool-model"),slug:r.slug};}));
+   assert.equal(new Set(results.map(r=>r.slug)).size,100);assert.ok(results.every(r=>r.ok&&r.title&&r.path&&r.focused&&r.art&&r.warmRun));console.log("PASS all 100 dedicated local route selections");
    await page.goto(base+"/tools/uppercase-converter",{waitUntil:"domcontentloaded"});await waitReady(page);await active(page,"toolbox100");assert.equal(new URL(page.url()).pathname,"/tools/lab-uppercase");
    const cold=await make({seed:false,viewport:{width,height}});await go(cold,"lab-uppercase");await active(cold,"toolbox100");assert.equal(await cold.locator("#aryAuthGate").isVisible(),false);await cold.context().close();
   }await page.locator(".ary-tools-back").click();await active(page,"allTools");await page.locator('[data-tool-filter="all"]').click();

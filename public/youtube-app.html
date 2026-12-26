@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#080d17">
+<meta name="theme-color" content="#38343b">
 <title>ARYANZZ Music — Dalam Perbaikan</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
@@ -16,6 +16,17 @@ small{color:#7ddbe7;font-weight:800;letter-spacing:.18em}
 h1{margin:14px 0 10px;font-size:clamp(32px,8vw,48px);letter-spacing:-.05em}
 p{color:#c1cee0;line-height:1.7}
 a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
+
+/* Glass public informational page, independent from app shell. */
+:root{--bg:#38343b;--panel:#453b44;--line:#a18a94;--text:#faf4ed;--muted:#e4d6cf;--blue:#e9bea0;--cyan:#e9bea0;background:#38343b!important;color:#faf4ed!important}
+html body{background:radial-gradient(850px 440px at 85% -5%,#76505d 0%,transparent 65%),#38343b!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc,main){border-color:#a18a94!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc){background:linear-gradient(145deg,#554650,#403b42)!important}
+html body :is(p,li,small,.lead,.breadcrumb){color:#e4d6cf!important}
+html body :is(.brand,.kicker,a,code){color:#f7d4bd!important}
+html body :is(a.cta,.music-icon){background:linear-gradient(145deg,#a66880,#6d4b56)!important;color:#fff4e8!important;border-color:#c99ba3!important}
+html body :is(a,summary):focus-visible{outline:3px solid #e9bea0!important;outline-offset:3px!important}
+html body main{background:linear-gradient(145deg,#554650,#403b42)!important;border:1px solid #a18a94!important}html body main small{color:#f7d4bd!important}html body main a{border-color:#c99ba3!important}
 </style>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
 </head>

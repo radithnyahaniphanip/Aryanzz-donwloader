@@ -74,3 +74,9 @@
 @media (max-width: 420px) {
   .aryanzz-music-dialog__body { padding: 30px 20px 21px; }
 }
+
+.aryanzz-music-dialog{background:linear-gradient(145deg,#554650,#403b42)!important;border-color:#a18a94!important;color:#faf4ed!important}
+.aryanzz-music-dialog__close-x{background:#4c414b!important;border-color:#a18a94!important;color:#faf4ed!important}
+.aryanzz-music-dialog__icon,.aryanzz-music-dialog__confirm{background:linear-gradient(145deg,#a66880,#6d4b56)!important;border-color:#c99ba3!important;color:#fff4e8!important;box-shadow:none!important}
+.aryanzz-music-dialog__eyebrow{color:#f7d4bd!important}.aryanzz-music-dialog p{color:#e4d6cf!important}
+.aryanzz-music-dialog button:focus-visible{outline:2px solid #e9bea0!important;outline-offset:2px!important}

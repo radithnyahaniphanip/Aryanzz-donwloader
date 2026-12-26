@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080d18">
+<meta name="theme-color" content="#38343b">
 <meta name="description" content="Pelajari cara menggunakan ARYANZZ Downloader, memahami format media, mengatasi tautan gagal, serta menjaga hak cipta dan keamanan saat mengunduh.">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="author" content="ARYANZZ">
@@ -150,6 +150,16 @@ details p{margin:10px 0 0}
 footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line);color:#91a2bc;font-size:13px}
 footer a{margin-right:14px}
 @media(max-width:600px){.shell{width:min(100% - 24px,920px);padding-top:16px}.top{margin-bottom:24px}.hero{padding-top:18px}.lead{font-size:16px}.toc,.content-section,.faq{padding:17px}.home-link{font-size:12px;padding:7px 11px}}
+
+/* Glass public informational page, independent from app shell. */
+:root{--bg:#38343b;--panel:#453b44;--line:#a18a94;--text:#faf4ed;--muted:#e4d6cf;--blue:#e9bea0;--cyan:#e9bea0;background:#38343b!important;color:#faf4ed!important}
+html body{background:radial-gradient(850px 440px at 85% -5%,#76505d 0%,transparent 65%),#38343b!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc,main){border-color:#a18a94!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc){background:linear-gradient(145deg,#554650,#403b42)!important}
+html body :is(p,li,small,.lead,.breadcrumb){color:#e4d6cf!important}
+html body :is(.brand,.kicker,a,code){color:#f7d4bd!important}
+html body :is(a.cta,.music-icon){background:linear-gradient(145deg,#a66880,#6d4b56)!important;color:#fff4e8!important;border-color:#c99ba3!important}
+html body :is(a,summary):focus-visible{outline:3px solid #e9bea0!important;outline-offset:3px!important}
 </style>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
 </head>
