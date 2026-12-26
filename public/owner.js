@@ -97,13 +97,15 @@
     const avatarData = validImage(design.avatar) || validImage(profile.photo);
     const bannerData = validImage(design.banner);
     if (avatar) {
+      avatar.dataset.customArtwork = avatarData ? "yes" : "no";
       avatar.textContent = avatarData ? "" : (name.charAt(0) || "A").toUpperCase();
       avatar.style.backgroundImage = avatarData ? 'url("' + avatarData + '")' : "none";
       avatar.style.backgroundSize = "cover";
       avatar.style.backgroundPosition = "center";
     }
     if (cover) {
-      cover.style.backgroundImage = bannerData ? 'linear-gradient(120deg,rgba(7,13,25,.45),rgba(7,13,25,.58)),url("' + bannerData + '")' : "none";
+      cover.dataset.customArtwork = bannerData ? "yes" : "no";
+      cover.style.backgroundImage = bannerData ? 'linear-gradient(120deg,rgba(45,59,51,.10),rgba(45,59,51,.22)),url("' + bannerData + '")' : "none";
       cover.style.backgroundSize = "cover";
       cover.style.backgroundPosition = "center";
     }
