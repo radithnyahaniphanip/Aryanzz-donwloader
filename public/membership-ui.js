@@ -514,7 +514,7 @@
       top.append(identity,make("span", "ary-membership-plan-label", periodLabel(state.period)));
       card.append(top);
       card.append(make("div", "ary-membership-plan-price", money(price)));
-      card.append(make("div", "ary-membership-plan-period", "Akses "+periodDuration(state.period,plan.id)));
+      card.append(make("div", "ary-membership-plan-period", "per paket · "+periodDuration(state.period,plan.id)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
       const list = make("ul", "");
       card.append(make("small","ary-membership-tool-label","ALAT & MANFAAT"));
