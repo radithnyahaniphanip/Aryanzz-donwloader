@@ -404,3 +404,283 @@ body .nav button span:last-child{font-size:9px}
 #membership .ary-membership-period button{min-height:40px;padding:9px 16px;border:1px solid transparent;border-radius:10px;background:transparent;color:#a8c2d7;font-size:12px;font-weight:850;white-space:nowrap}
 #membership .ary-membership-period button.active{background:linear-gradient(135deg,#174d6c,#17677b);border-color:rgba(104,211,223,.35);color:#f1fcff;box-shadow:0 5px 14px rgba(0,0,0,.16)}
 @media(max-width:420px){#membership .ary-membership-period{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#membership .ary-membership-period button{padding:8px 5px}}
+
+/* Membership studio — scoped to the existing payment UI. No provider, amount,
+   order, timer, entitlement or session logic is changed by this visual layer. */
+body #membership.ary-membership-panel,
+body #toolsArea[data-view] #membership.ary-membership-panel{
+ --member-canvas:#d8ded2;
+ --member-paper:#f2efe5;
+ --member-white:#fbfaf5;
+ --member-slate:#45574f;
+ --member-raised:#53645a;
+ --member-ink:#2d3b33;
+ --member-muted:#536158;
+ --member-on-dark:#f7f4eb;
+ --member-muted-dark:#e0e6d9;
+ --member-sage:#c6d6bd;
+ --member-green:#354d3d;
+ --member-edge:#aebdaf;
+ --member-rule:#d7ddd1;
+ --member-warn:#6c4a22;
+ --member-warn-bg:#f5e7cf;
+ --member-error:#823d36;
+ --member-error-bg:#f7e7e1;
+ color-scheme:light;
+ background:var(--member-canvas)!important;color:var(--member-ink)!important;
+ border:0!important;border-radius:28px!important;
+ padding:clamp(14px,2.3vw,30px)!important;
+ box-shadow:0 20px 50px #31433716!important;
+ container-type:inline-size;
+}
+body #membership.ary-membership-panel :is(button,input,select,textarea,a,summary):focus-visible{
+ outline:3px solid #57775f!important;outline-offset:3px!important;
+ box-shadow:none!important;
+}
+body #toolsArea[data-view] #membership.ary-membership-panel .ary-membership-hero,
+body #membership.ary-membership-panel .ary-membership-hero{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:radial-gradient(ellipse 80% 170% at 100% 0%,#738f7466,transparent 65%),var(--member-slate)!important;
+ border:0!important;border-radius:23px!important;
+ box-shadow:none!important;color:var(--member-on-dark)!important;
+ padding:clamp(21px,4.5vw,48px)!important;margin:0 0 16px!important;
+ gap:22px;min-height:152px;align-items:center;justify-content:space-between;
+}
+#membership .ary-membership-hero::after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;
+ right:-82px;top:-94px;width:240px;height:240px;border-radius:50%;
+ border:32px solid #dce9cb15;box-shadow:0 0 0 28px #dce9cb0b;
+}
+#membership .ary-membership-hero .ary-membership-kicker{color:var(--member-muted-dark)!important;font-size:10px;font-weight:760;letter-spacing:.16em}
+#membership .ary-membership-hero h2{
+ color:var(--member-on-dark)!important;font-size:clamp(27px,4.4vw,45px)!important;line-height:1.06;
+ max-width:18ch;font-weight:780;letter-spacing:-.045em;margin:8px 0 0!important;text-wrap:balance;
+}
+#membership .ary-membership-hero p{color:var(--member-muted-dark)!important}
+#membership .ary-membership-current{
+ border:1px solid #dce7d8a0;background:#536a5e!important;color:var(--member-on-dark)!important;
+ border-radius:100px;padding:12px 15px;font-size:11px;letter-spacing:.07em;font-weight:850;
+}
+#membership .ary-membership-cart-toggle{
+ border:0!important;border-radius:100px!important;background:var(--member-paper)!important;color:var(--member-ink)!important;
+ min-height:44px;padding:10px 15px;box-shadow:0 7px 18px #2b40332b!important;font-size:12px;font-weight:750;
+}
+#membership .ary-membership-cart-toggle b{background:var(--member-green)!important;color:var(--member-on-dark)!important;border-radius:100px;min-width:23px;height:23px}
+#membership .ary-membership-account{
+ padding:16px 18px!important;margin:0 0 20px;gap:15px;
+ background:var(--member-paper)!important;border:1px solid var(--member-rule)!important;
+ border-radius:17px;color:var(--member-ink)!important;
+}
+#membership .ary-membership-account strong{color:var(--member-ink)!important;font-size:15px;font-weight:750}
+#membership .ary-membership-account small{color:var(--member-muted)!important;font-size:12px;line-height:1.55}
+#membership .ary-membership-account .ary-membership-plan-label{padding:6px 9px;border-radius:100px;background:#e0e9da;color:#425b43!important;letter-spacing:.04em;white-space:nowrap}
+#membership .ary-membership-period{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,470px)!important;
+ gap:5px;padding:6px!important;margin:0 auto 18px;
+ border:1px solid var(--member-edge)!important;border-radius:16px!important;
+ background:#e4e9dd!important;overflow:visible!important;
+}
+#membership .ary-membership-period button{
+ border:0!important;background:transparent!important;color:#47594a!important;min-height:46px;padding:9px 6px!important;
+ border-radius:11px!important;font-size:13px!important;font-weight:750!important;box-shadow:none!important;white-space:normal;
+}
+#membership .ary-membership-period button.active{
+ background:var(--member-slate)!important;color:var(--member-on-dark)!important;box-shadow:0 5px 12px #435a4b29!important;
+}
+/* Desktop used to force a horizontal rail in a late stylesheet. A responsive
+   grid follows the available membership width, not the physical screen. */
+body #toolsArea #membership #membershipPlans.ary-membership-plan-grid,
+body #membership.ary-membership-panel #membershipPlans.ary-membership-plan-grid{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,234px),1fr))!important;
+ grid-auto-flow:row!important;grid-auto-columns:auto!important;
+ gap:14px!important;overflow:visible!important;scroll-snap-type:none!important;
+ padding:0!important;margin:0;align-items:stretch!important;width:100%!important;max-width:100%!important;
+}
+#membership #membershipPlans>.ary-membership-plan{
+ --plan-tone:#a4b69a;--plan-tint:#e4e9dc;--plan-ink:#3a563d;
+ position:relative;isolation:isolate;overflow:visible;display:flex;flex-direction:column;
+ height:auto!important;min-width:0!important;width:100%!important;max-width:none!important;
+ background:var(--member-white)!important;border:1px solid #c6d0c2!important;border-radius:20px!important;
+ box-shadow:0 9px 26px #3e4c3612!important;color:var(--member-ink)!important;
+ padding:clamp(17px,2vw,24px)!important;animation:none!important;
+ transition:border-color .2s,box-shadow .2s,transform .2s;
+}
+#membership #membershipPlans>.ary-membership-plan[data-plan-id="starter"]{--plan-tone:#b0c5a5;--plan-tint:#e5ebde;--plan-ink:#3c5b3f}
+#membership #membershipPlans>.ary-membership-plan[data-plan-id="pro"]{--plan-tone:#829b83;--plan-tint:#dce7d9;--plan-ink:#304837}
+#membership #membershipPlans>.ary-membership-plan[data-plan-id="ultra"]{--plan-tone:#d0b383;--plan-tint:#f2e8d7;--plan-ink:#6a502c}
+#membership #membershipPlans>.ary-membership-plan[data-plan-id="max"]{--plan-tone:#c8a797;--plan-tint:#f1e4dc;--plan-ink:#795040}
+#membership #membershipPlans>.ary-membership-plan.is-popular{
+ background:linear-gradient(155deg,#eff4e9,var(--member-white) 60%)!important;
+ border:2px solid #92a68f!important;box-shadow:0 9px 28px #45634020!important;
+}
+#membership #membershipPlans>.ary-membership-plan[data-cart-selected="true"]{
+ border:2px solid #577b5d!important;box-shadow:0 0 0 3px #76987c33!important;
+ animation:memberSelection .42s ease-out both!important;
+}
+@keyframes memberSelection{from{transform:scale(.987);box-shadow:0 0 0 0 #76987c66}to{transform:none;box-shadow:0 0 0 3px #76987c33}}
+@media(hover:hover) and (pointer:fine){
+ #membership #membershipPlans>.ary-membership-plan:hover{transform:translateY(-2px);border-color:#8da18b!important;box-shadow:0 11px 28px #3d583321!important}
+}
+#membership .ary-membership-plan-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;margin:0 0 17px;min-width:0}
+#membership .ary-membership-plan-identity{display:flex;align-items:center;gap:10px;min-width:0}
+#membership .ary-membership-plan-identity h3{color:var(--member-ink)!important;font-size:20px!important;font-weight:790;line-height:1.2;letter-spacing:-.025em;margin:0}
+#membership .ary-membership-plan-mark{
+ width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;position:relative;overflow:hidden;
+ border-radius:13px;background:var(--plan-tint);color:var(--plan-ink);
+}
+#membership .ary-membership-plan-mark::before{content:"";width:16px;height:16px;background:var(--plan-tone);border-radius:100% 0 100% 0;box-shadow:0 2px 6px #60725622;transform:rotate(-18deg)}
+#membership .ary-membership-plan[data-plan-id="pro"] .ary-membership-plan-mark::before{height:19px;width:19px;border-radius:4px;transform:rotate(45deg)}
+#membership .ary-membership-plan[data-plan-id="ultra"] .ary-membership-plan-mark::before{width:19px;height:19px;transform:none;border-radius:50%;box-shadow:0 0 0 3px var(--plan-tint),0 0 0 4px var(--plan-tone)}
+#membership .ary-membership-plan[data-plan-id="max"] .ary-membership-plan-mark::before{width:21px;height:16px;transform:none;border-radius:4px;clip-path:polygon(0 5%,24% 48%,50% 0,76% 48%,100% 5%,91% 100%,9% 100%)}
+#membership .ary-membership-plan-top .ary-membership-plan-label{background:var(--plan-tint);color:var(--plan-ink)!important;border-radius:100px;letter-spacing:0;font-size:11px;font-weight:750;padding:6px 8px}
+#membership .ary-membership-plan-price{
+ color:var(--member-ink)!important;font-weight:850;font-size:clamp(25px,3vw,34px)!important;
+ margin:0 0 3px!important;letter-spacing:-.045em;white-space:normal!important;overflow-wrap:anywhere;line-height:1.13;
+ font-variant-numeric:tabular-nums;
+}
+#membership .ary-membership-plan-period{color:var(--member-muted)!important;font-size:12px!important;font-weight:650;line-height:1.45}
+#membership .ary-membership-plan-summary{font-size:13px!important;color:var(--member-muted)!important;line-height:1.55;margin:13px 0!important;min-height:0!important}
+#membership .ary-membership-tool-label{color:var(--plan-ink)!important;font-size:10px!important;letter-spacing:.065em;font-weight:800;padding-top:12px;border-top:1px solid var(--member-rule);margin:0 0 8px}
+#membership .ary-membership-plan ul{
+ list-style:none;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+ gap:10px;padding:0!important;margin:0 0 15px!important;flex:1;min-width:0;
+}
+#membership .ary-membership-plan li{font-size:12px!important;color:var(--member-ink)!important;padding-left:21px!important;line-height:1.55;font-weight:500;overflow-wrap:anywhere}
+#membership .ary-membership-plan li:before{color:var(--plan-ink)!important;content:"✓";background:var(--plan-tint);border-radius:50%;width:15px;height:15px;display:grid;place-items:center;font-size:10px}
+#membership .ary-membership-tool-note{color:var(--member-muted)!important;font-size:11px!important;line-height:1.44;margin:0 0 11px}
+#membership .ary-membership-select{
+ background:var(--member-slate)!important;color:var(--member-on-dark)!important;min-height:46px!important;
+ border:1px solid transparent!important;border-radius:13px!important;padding:12px 8px!important;font-size:12px!important;font-weight:780;box-shadow:none!important;
+}
+#membership .ary-membership-plan[data-cart-selected="true"] .ary-membership-select{background:var(--member-sage)!important;color:#253a31!important;border-color:#92a88e!important}
+/* A real catalog comparison with two selectable plans, exact access duration,
+   exact price and exact benefits. Never implies an entitlement not listed. */
+#membership .ary-membership-comparison{
+ margin:16px 0 0;padding:0 18px;background:var(--member-paper);color:var(--member-ink);
+ border:1px solid var(--member-rule);border-radius:18px;overflow:hidden;
+}
+#membership .ary-membership-comparison[hidden]{display:none!important}
+#membership .ary-membership-comparison-title{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ min-height:53px;cursor:pointer;list-style:none;font-size:15px;font-weight:760;color:var(--member-ink);
+}
+#membership .ary-membership-comparison-title::-webkit-details-marker{display:none}
+#membership .ary-membership-comparison-title::after{content:"+";font-size:20px;color:var(--member-green);font-weight:550}
+#membership .ary-membership-comparison[open] .ary-membership-comparison-title::after{content:"−"}
+#membership .ary-membership-compare-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:5px 0 13px}
+#membership .ary-membership-compare-field{display:grid;gap:6px;min-width:0;font-size:12px;color:var(--member-muted);font-weight:650}
+#membership .ary-membership-compare-field select{
+ min-width:0;width:100%;max-width:100%;min-height:46px;border:1px solid var(--member-edge);
+ border-radius:10px;background:var(--member-white);color:var(--member-ink);font:inherit;padding:8px 10px;
+}
+#membership .ary-membership-compare-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 0 18px}
+#membership .ary-membership-compare-card{background:var(--member-white);border:1px solid var(--member-rule);border-radius:15px;padding:15px;min-width:0;overflow-wrap:anywhere}
+#membership .ary-membership-compare-card h4{margin:0 0 7px;font-size:16px;color:var(--member-ink);font-weight:800}
+#membership .ary-membership-compare-price{display:block;color:var(--member-green);font-size:clamp(18px,2.4vw,23px);font-weight:850;letter-spacing:-.025em;overflow-wrap:anywhere}
+#membership .ary-membership-compare-duration{display:block;font-size:12px;color:var(--member-muted);margin-top:4px}
+#membership .ary-membership-compare-card ul{padding-left:18px;margin:13px 0 0;display:grid;gap:8px;color:var(--member-ink);font-size:12px;line-height:1.55}
+/* Cart, checkout and real payment panels use the same warm neutral surfaces. */
+#membership :is(.ary-membership-cart,.ary-membership-checkout,.ary-membership-payment,#membershipReceipt,.ary-membership-orders){
+ background:var(--member-paper)!important;color:var(--member-ink)!important;
+ border:1px solid var(--member-rule)!important;border-radius:20px!important;padding:clamp(18px,3vw,25px)!important;box-shadow:none!important;min-width:0;
+}
+#membership .ary-membership-cart{margin:0 0 18px}
+#membership :is(.ary-membership-checkout,.ary-membership-payment,#membershipReceipt,.ary-membership-orders){margin-top:18px!important}
+#membership .ary-membership-cart-head :is(h3,p),#membership .ary-membership-checkout h3,#membership .ary-membership-payment h3,#membership .ary-membership-orders h3,#membership #membershipReceipt h3{color:var(--member-ink)!important;text-wrap:balance}
+#membership :is(.ary-membership-cart-head h3,.ary-membership-checkout h3,.ary-membership-payment h3,.ary-membership-orders h3,#membershipReceipt h3){font-size:clamp(19px,3.4vw,25px)!important;font-weight:800;letter-spacing:-.025em}
+#membership .ary-membership-cart-head p,#membership .ary-membership-checkout :is(p,.ary-pay-method-intro),#membership .ary-membership-payment p,#membership #membershipReceipt p{color:var(--member-muted)!important;font-size:13px!important;line-height:1.6}
+#membership .ary-membership-cart .ary-membership-kicker{color:var(--member-green)!important}
+#membership .ary-membership-cart-icon{background:var(--member-sage)!important;border:0!important;color:var(--member-green)!important}
+#membership .ary-membership-cart-empty,#membership .ary-membership-order-empty{border:1px dashed var(--member-edge)!important;border-radius:13px;background:var(--member-white)!important;color:var(--member-muted)!important;font-size:13px!important;padding:18px}
+#membership .ary-membership-cart-item{
+ background:var(--member-white)!important;color:var(--member-ink)!important;border:1px solid var(--member-rule)!important;padding:16px!important;gap:12px;
+}
+#membership .ary-membership-cart-item-copy strong{color:var(--member-ink)!important;font-size:14px!important}
+#membership .ary-membership-cart-item-copy small{color:var(--member-muted)!important;font-size:12px!important}
+#membership .ary-membership-cart-item-price,#membership .ary-membership-cart-footer>strong{color:var(--member-ink)!important;font-size:17px!important;white-space:normal;overflow-wrap:anywhere}
+#membership .ary-membership-cart-footer{border-top:1px solid var(--member-rule)!important;gap:14px}
+#membership .ary-membership-cart-footer>div{flex-wrap:wrap}
+#membership :is(.ary-membership-cart-checkout,.ary-membership-submit,.ary-membership-check-status,.ary-membership-trakteer-start,.ary-trakteer-open){
+ background:var(--member-slate)!important;color:var(--member-on-dark)!important;
+ border:1px solid transparent!important;box-shadow:none!important;border-radius:12px!important;
+ min-height:46px;font-size:13px!important;padding:12px 16px;
+}
+#membership :is(.ary-membership-cart-clear,.ary-membership-payment-back,.ary-membership-back,.ary-qris-download,.ary-membership-receipt,.ary-trakteer-code-row button){
+ background:var(--member-white)!important;border:1px solid var(--member-edge)!important;color:var(--member-green)!important;box-shadow:none!important;
+ min-height:44px;border-radius:12px!important;font-size:12px!important;
+}
+#membership :is(.ary-membership-cart-remove,.ary-membership-clear-failed){background:var(--member-error-bg)!important;border:1px solid #d7aaa1!important;color:var(--member-error)!important;min-height:42px;border-radius:10px;font-size:12px!important}
+#membership .ary-membership-cart-hint{background:var(--member-warn-bg)!important;color:var(--member-warn)!important;border:1px solid #d7c3a5!important;font-size:12px!important}
+#membership #membershipCheckoutSummary{color:var(--member-ink)!important;font-weight:780;font-size:18px!important;margin:5px 0 16px}
+#membership .ary-pay-method-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#membership .ary-pay-method{min-height:80px;padding:14px;border-radius:15px;background:var(--member-white)!important;border:1px solid var(--member-edge)!important;box-shadow:none!important;color:var(--member-ink)!important}
+#membership .ary-pay-method strong{font-size:14px!important;color:var(--member-ink)!important}
+#membership .ary-pay-method small{font-size:11px!important;color:var(--member-muted)!important;line-height:1.45}
+#membership .ary-pay-method.selected{background:var(--member-sage)!important;border:2px solid #7c987e!important;box-shadow:0 0 0 2px #76987c24!important}
+#membership .ary-pay-method-bank{grid-column:1/-1!important}
+#membership :is(.ary-pay-buyer-details,.ary-trakteer-ovo-field,.ary-trakteer-quote,.ary-trakteer-breakdown,.ary-trakteer-instructions,.ary-trakteer-code-row){
+ background:var(--member-white)!important;border:1px solid var(--member-rule)!important;color:var(--member-ink)!important;border-radius:14px!important;min-width:0;
+}
+#membership :is(.ary-pay-buyer-details summary,.ary-trakteer-ovo-field label,.ary-trakteer-quote h4,.ary-trakteer-instructions-head b,.ary-trakteer-instructions-head span,.ary-membership-form label,.ary-trakteer-code-row code){color:var(--member-ink)!important}
+#membership :is(.ary-trakteer-quote p,.ary-trakteer-ovo-field small,.ary-trakteer-instructions p,.ary-trakteer-instructions ol){color:var(--member-muted)!important;font-size:12px!important;line-height:1.55}
+#membership :is(.ary-membership-form input,.ary-trakteer-ovo-field input){background:#f5f4ee!important;color:var(--member-ink)!important;border:1px solid var(--member-edge)!important;border-radius:12px!important;min-height:46px;font-size:16px!important}
+#membership :is(.ary-membership-form input,.ary-trakteer-ovo-field input)::placeholder{color:#748073!important;opacity:1}
+#membership .ary-auto-receipt-row{border-bottom:1px solid var(--member-rule)!important;font-size:13px!important}
+#membership .ary-auto-receipt-row span,#membership .ary-trakteer-quote .ary-auto-receipt-row span{color:var(--member-muted)!important}
+#membership .ary-auto-receipt-row strong,#membership .ary-trakteer-quote .ary-auto-receipt-row strong{color:var(--member-ink)!important}
+#membership .ary-trakteer-quote .ary-auto-receipt-row:last-child strong{color:var(--member-green)!important;font-weight:850}
+#membership .ary-trakteer-code-row code{min-width:0;overflow-wrap:anywhere}
+#membership .ary-membership-amount{color:var(--member-ink)!important;font-size:clamp(25px,4vw,35px)!important;letter-spacing:-.04em;font-weight:850;overflow-wrap:anywhere}
+#membership .ary-membership-payment-details .ary-membership-plan-label,#membership .ary-pay-selected-method{color:var(--member-green)!important}
+#membership .ary-membership-countdown{border-color:#d7c3a5!important;background:var(--member-warn-bg)!important;color:var(--member-warn)!important;box-shadow:none!important}
+#membership :is(.ary-membership-countdown-caption,.ary-membership-methods-note,.ary-qris-order-id){color:var(--member-muted)!important;font-size:12px!important}
+#membership .ary-membership-qr{background:#fff!important;box-shadow:0 3px 13px #6e786d1d!important;color:#222}
+#membership .ary-qris-loading{color:var(--member-muted)!important}
+#membership .ary-qris-loading span{color:var(--member-green)!important}
+#membership .ary-qris-image-error{color:var(--member-error)!important}
+#membership #membershipReceipt{background:#e4ebdc!important;border-color:#afc2a8!important;white-space:normal!important;overflow-wrap:anywhere}
+#membership .ary-membership-status{max-width:100%;padding:11px 14px;border-radius:12px;background:var(--member-white)!important;color:var(--member-green)!important;font-size:12px!important;line-height:1.5}
+#membership .ary-membership-status[data-kind="warning"],#membership .ary-membership-status[data-kind="pending"]{background:var(--member-warn-bg)!important;color:var(--member-warn)!important}
+#membership .ary-membership-status[data-kind="error"]{background:var(--member-error-bg)!important;color:var(--member-error)!important}
+#membership .ary-checkout-error{background:var(--member-error-bg)!important;color:var(--member-error)!important;border-color:#d7aaa1!important}
+#membership .ary-checkout-error :is(strong,p,#membershipCheckoutSupport){color:var(--member-error)!important}
+#membership .ary-checkout-error button{background:#885047!important;color:#fff7ef!important;border-color:transparent!important;min-height:44px}
+#membership .ary-airpay-diagnostic,#membership .ary-airpay-diagnostic pre{background:var(--member-white)!important;color:var(--member-ink)!important;border-color:var(--member-rule)!important}
+#membership .ary-airpay-diagnostic summary{color:var(--member-error)!important}
+#membership .ary-membership-order{border-color:var(--member-rule)!important;padding:14px 0!important;gap:9px;align-items:center}
+#membership .ary-membership-order strong{color:var(--member-ink)!important;font-size:13px!important}
+#membership .ary-membership-order small{color:var(--member-muted)!important;font-size:12px!important}
+#membership .ary-membership-order-status{color:var(--member-green)!important;font-size:11px!important}
+#membership .ary-membership-order-status.status-paid{color:#35613d!important}
+#membership .ary-membership-order-status.status-pending{color:var(--member-warn)!important}
+#membership .ary-membership-order-status:is(.status-failed,.status-expired,.status-rejected,.status-cancelled){color:var(--member-error)!important}
+#membership .ary-membership-rail-controls{display:none!important}
+#membership :is(button[disabled],button:disabled){opacity:.55;box-shadow:none!important}
+#membership :is(.ary-membership-cart-toggle,.ary-membership-period button,.ary-membership-select,.ary-pay-method,.ary-membership-cart-checkout,.ary-membership-submit,.ary-membership-check-status,.ary-membership-trakteer-start):active:not(:disabled){transform:scale(.975)}
+@container(max-width:500px){
+ #membership .ary-membership-hero{min-height:0;align-items:flex-start;gap:17px}
+ #membership .ary-membership-hero-actions{width:100%;justify-content:space-between;flex-wrap:wrap}
+ #membership .ary-membership-account{align-items:flex-start;flex-wrap:wrap}
+ #membership .ary-membership-compare-results{grid-template-columns:minmax(0,1fr)}
+ #membership .ary-membership-compare-controls{gap:8px}
+ #membership .ary-pay-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #membership .ary-membership-cart-footer{flex-direction:column;align-items:stretch}
+ #membership .ary-membership-cart-footer>div{width:100%}
+ #membership .ary-membership-cart-checkout{flex:1;white-space:normal}
+}
+@media(max-width:520px){
+ body #toolsArea[data-view] #membership.ary-membership-panel,body #membership.ary-membership-panel{padding:12px!important;border-radius:21px!important}
+ body #toolsArea[data-view] #membership.ary-membership-panel .ary-membership-hero{padding:22px 18px!important;border-radius:17px!important}
+ #membership .ary-membership-account{padding:14px 15px!important;margin-bottom:16px}
+ #membership #membershipPlans>.ary-membership-plan{padding:17px!important;border-radius:18px!important}
+ #membership .ary-membership-plan-price{font-size:29px!important}
+ #membership .ary-membership-plan-top{margin-bottom:13px}
+ #membership .ary-membership-compare-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #membership .ary-membership-compare-results{grid-template-columns:minmax(0,1fr)}
+ #membership .ary-membership-comparison{padding:0 14px}
+ #membership :is(.ary-membership-cart,.ary-membership-checkout,.ary-membership-payment,#membershipReceipt,.ary-membership-orders){padding:16px!important;border-radius:16px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #membership #membershipPlans>.ary-membership-plan{transition:none!important;animation:none!important;transform:none!important}
+ #membership :is(button,a){transition:none!important;transform:none!important;animation:none!important}
+}
