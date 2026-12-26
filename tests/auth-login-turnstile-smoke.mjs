@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import {readFileSync} from "node:fs";
 import {handleAuthRequest} from "../src/auth.js";
 
@@ -81,3 +82,25 @@ try{
  assert.equal(noConfig.status,404,"Existing logins work if Turnstile was never configured");
  console.log("PASS Turnstile Login: lazy mobile widget, missing/invalid/foreign token rejected, valid continues, outage fail-closed.");
 }finally{globalThis.fetch=originalFetch;}
+
+// Browser API fixture: real callbacks are simulated solely in this isolated VM.
+const timers=new Map();let seq=0,rendered=0,removed=0,options;
+const els=new Map(["aryLoginCaptchaPanel","aryLoginCaptcha","aryLoginCaptchaStatus","aryLoginCaptchaHelp","aryLoginForm"].map(id=>[id,{hidden:false,textContent:"",setAttribute(){},removeAttribute(){},replaceChildren(){}}]));
+const declared=client.slice(client.indexOf("  let loginCaptchaWidgetId="),client.indexOf("  const say ="));
+const ctx={config:{ready:true,captchaRequired:true,captchaSiteKey:"isolated-test"},gate:{hidden:false},$:id=>els.get(id),window:{turnstile:{render(target,opts){rendered++;options=opts;return "widget"+rendered},remove(){removed++;},reset(){}}},setTimeout(fn,ms){const id=++seq;timers.set(id,{fn,ms});return id},clearTimeout(id){timers.delete(id)}};
+const vm=runInNewContext(declared+";({setupLoginChallenge,resetLoginChallenge,getToken:()=>loginCaptchaToken})",ctx);
+await vm.setupLoginChallenge();
+assert.equal(rendered,1);
+const expiry=[...timers.values()].find(t=>t.ms===30000);assert(expiry);expiry.fn();
+assert.match(els.get("aryLoginCaptchaStatus").textContent,/belum selesai/i);assert.equal(vm.getToken(),"");
+const stale=options.callback;
+vm.resetLoginChallenge(true);assert.equal(removed,1);
+els.get("aryLoginForm").hidden=true;
+await vm.setupLoginChallenge();assert.equal(rendered,1);
+stale("stale-test-token");assert.equal(vm.getToken(),"");
+els.get("aryLoginForm").hidden=false;
+await vm.setupLoginChallenge();assert.equal(rendered,2);
+options["unsupported-callback"]();assert.match(els.get("aryLoginCaptchaStatus").textContent,/Chrome terbaru/);
+options.callback("isolated-test-token");assert.equal(vm.getToken(),"isolated-test-token");assert.equal(els.get("aryLoginCaptchaHelp").hidden,true);
+vm.resetLoginChallenge(true);assert.equal(vm.getToken(),"");
+console.log("PASS isolated challenge deadline, retry, stale callbacks, unsupported browser and success callback lifecycle.");

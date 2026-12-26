@@ -11,7 +11,9 @@
   // Lazy-load Turnstile ONLY while the Login form is actually visible.
   // Never initialize an iframe beneath a hidden Android account dialog.
   // Do not auto-loop on iframe/network errors: preserve the error code for diagnosis.
-  let loginCaptchaWidgetId=null,loginCaptchaToken="",loginCaptchaLoader=null,loginCaptchaErrorCode="";
+  let loginCaptchaWidgetId=null,loginCaptchaToken="",loginCaptchaLoader=null,loginCaptchaErrorCode="",loginCaptchaEpoch=0,loginCaptchaDeadline=null;
+  function stopCaptchaDeadline(){if(loginCaptchaDeadline!==null)clearTimeout(loginCaptchaDeadline);loginCaptchaDeadline=null;}
+  function startCaptchaDeadline(epoch){stopCaptchaDeadline();loginCaptchaDeadline=setTimeout(()=>{if(epoch!==loginCaptchaEpoch||loginCaptchaToken||gate?.hidden||$("aryLoginForm")?.hidden)return;loginCaptchaErrorCode="CHALLENGE_PENDING";loginCaptchaHelp(loginCaptchaErrorCode);loginCaptchaStatus("Verifikasi belum selesai. Jika tetap berputar, tekan Muat ulang CAPTCHA, buka di Chrome terbaru, atau ganti jaringan. Untuk mendaftar akun baru, pilih Daftar.");},30000);}
   function turnstileReady(){
     return config.ready===true&&config.captchaRequired===true&&!!config.captchaSiteKey;
   }
@@ -22,6 +24,8 @@
     const help=$("aryLoginCaptchaHelp");if(help)help.hidden=!code;
   }
   function turnstileFailureMessage(raw){
+    if(raw==="CHALLENGE_PENDING")return "Verifikasi belum selesai. Muat ulang CAPTCHA atau buka di Chrome terbaru.";
+    if(raw==="UNSUPPORTED_BROWSER")return "Browser ini tidak mendukung verifikasi. Buka website di Chrome terbaru.";
     const code=String(raw||"").match(/^\d{3,6}/)?.[0]||"";
     if(code==="110200")return "Kode 110200: domain ARYANZZ belum diizinkan untuk site key ini. Pengelola perlu menambah hostname di Cloudflare Turnstile.";
     if(["110100","110110","400020","400070"].includes(code))return "Kode "+code+": konfigurasi site key Turnstile bermasalah. Pengelola perlu memperbaikinya di Cloudflare.";
@@ -38,8 +42,9 @@
       const script=document.createElement("script");
       script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       script.async=true;script.defer=true;script.dataset.aryanzzTurnstile="login";
-      script.onload=()=>window.turnstile?.render?resolve(window.turnstile):reject(Error("Turnstile tidak siap"));
-      script.onerror=()=>reject(Error("Gagal memuat verifikasi Cloudflare"));
+      const timeout=setTimeout(()=>{script.onload=null;script.onerror=null;script.remove();reject(Error("TURNSTILE_SCRIPT_TIMEOUT"));},15000);
+      script.onload=()=>{clearTimeout(timeout);window.turnstile?.render?resolve(window.turnstile):reject(Error("Turnstile tidak siap"));};
+      script.onerror=()=>{clearTimeout(timeout);reject(Error("Gagal memuat verifikasi Cloudflare"));};
       document.head.append(script);
     }).catch(error=>{
       loginCaptchaLoader=null;
@@ -57,29 +62,35 @@
       if(loginCaptchaErrorCode)loginCaptchaStatus(turnstileFailureMessage(loginCaptchaErrorCode));
       return;
     }
+    const epoch=loginCaptchaEpoch;
     loginCaptchaErrorCode="";
     loginCaptchaHelp("");
     loginCaptchaStatus("Memuat CAPTCHA Cloudflare…");
     target.setAttribute("aria-busy","true");
     try{
       const api=await loadTurnstileApi();
-      if(gate?.hidden||$("aryLoginForm")?.hidden)return;
+      if(epoch!==loginCaptchaEpoch||gate?.hidden||$("aryLoginForm")?.hidden)return;
       if(loginCaptchaWidgetId===null){
         loginCaptchaWidgetId=api.render(target,{
           sitekey:config.captchaSiteKey,theme:"dark",size:"flexible",
           action:"aryanzz_login",retry:"never",
           "refresh-expired":"manual",
           callback:token=>{
+            if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
             loginCaptchaErrorCode="";
             loginCaptchaToken=String(token||"");
             loginCaptchaHelp("");
             loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Verifikasi belum berhasil.");
           },
           "expired-callback":()=>{
+            if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
             loginCaptchaToken="";
             loginCaptchaStatus("CAPTCHA kedaluwarsa. Tekan Muat ulang CAPTCHA.");
           },
+          "timeout-callback":()=>{if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();loginCaptchaToken="";loginCaptchaErrorCode="CHALLENGE_PENDING";loginCaptchaHelp(loginCaptchaErrorCode);loginCaptchaStatus(turnstileFailureMessage(loginCaptchaErrorCode));},
+          "unsupported-callback":()=>{if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();loginCaptchaToken="";loginCaptchaErrorCode="UNSUPPORTED_BROWSER";loginCaptchaHelp(loginCaptchaErrorCode);loginCaptchaStatus(turnstileFailureMessage(loginCaptchaErrorCode));},
           "error-callback":code=>{
+            if(epoch!==loginCaptchaEpoch)return true;stopCaptchaDeadline();
             loginCaptchaToken="";
             loginCaptchaErrorCode=String(code||"").match(/^\d{3,6}/)?.[0]||"UNKNOWN";
             loginCaptchaHelp(loginCaptchaErrorCode);
@@ -90,27 +101,30 @@
       }
       if(loginCaptchaWidgetId===undefined||loginCaptchaWidgetId===null)
         throw Error("Widget CAPTCHA tidak terpasang.");
+      if(!loginCaptchaErrorCode&&!loginCaptchaToken)startCaptchaDeadline(epoch);
       if(!loginCaptchaErrorCode)
         loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
-    }catch{
+    }catch(error){
+      if(epoch!==loginCaptchaEpoch)return;stopCaptchaDeadline();
       loginCaptchaToken="";
       loginCaptchaErrorCode="SCRIPT_LOAD_FAILED";
       loginCaptchaHelp(loginCaptchaErrorCode);
-      loginCaptchaStatus("Script CAPTCHA Cloudflare gagal dimuat. Coba jaringan berbeda, lalu Muat ulang CAPTCHA.");
-    }finally{target.removeAttribute("aria-busy");}
+      loginCaptchaStatus(error?.message==="TURNSTILE_SCRIPT_TIMEOUT"?"CAPTCHA tidak terhubung dalam 15 detik. Muat ulang atau buka website di Chrome. Daftar akun baru tidak memakai CAPTCHA login.":"Script CAPTCHA Cloudflare gagal dimuat. Coba jaringan berbeda, lalu Muat ulang CAPTCHA.");
+    }finally{if(epoch===loginCaptchaEpoch)target.removeAttribute("aria-busy");}
   }
   function resetLoginChallenge(hard=false){
-    loginCaptchaToken="";
+    loginCaptchaToken="";stopCaptchaDeadline();
     if(hard){
+      loginCaptchaEpoch++;
       if(loginCaptchaWidgetId!==null&&window.turnstile?.remove){
         try{window.turnstile.remove(loginCaptchaWidgetId);}catch{}
       }
       loginCaptchaWidgetId=null;
       loginCaptchaErrorCode="";
-      const target=$("aryLoginCaptcha");if(target)target.replaceChildren();
+      const target=$("aryLoginCaptcha");if(target){target.replaceChildren();target.removeAttribute("aria-busy");}
       loginCaptchaHelp("");
     }else if(loginCaptchaWidgetId!==null&&window.turnstile?.reset&&!loginCaptchaErrorCode){
-      try{window.turnstile.reset(loginCaptchaWidgetId);}catch{}
+      try{window.turnstile.reset(loginCaptchaWidgetId);if(!gate?.hidden&&!$("aryLoginForm")?.hidden)startCaptchaDeadline(loginCaptchaEpoch);}catch{}
     }
     if(turnstileReady()&&!loginCaptchaErrorCode)
       loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
@@ -208,9 +222,10 @@
     if (security) security.hidden=!isDeveloper;
     if (ownerEdit) ownerEdit.hidden=!isDeveloper;
     document.body.classList.toggle("ary-developer-account", isDeveloper);
-    if(user)window.ARYANZZAccountOpen=false;
+    const registered=!!accountUser&&!accountUser.guest;
+    if(registered){window.ARYANZZAccountOpen=false;resetLoginChallenge(true);}
     if (gate) {
-      gate.hidden = !!user || (!ownerMode && !window.ARYANZZAccountOpen);
+      gate.hidden = registered || (!ownerMode && !window.ARYANZZAccountOpen);
       gate.setAttribute("aria-hidden",String(gate.hidden));
     }
     document.body.classList.toggle("ary-authenticated", !!user);
@@ -434,6 +449,7 @@ function glassAccountScene(kind){
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
+    if(id!=="aryLoginForm")resetLoginChallenge(true);
     if(id==="aryRegisterForm")syncRegistrationMode();
     if(id==="aryLoginForm")void setupLoginChallenge();
   }
@@ -578,7 +594,7 @@ function glassAccountScene(kind){
         recoverExistingRegistration({code:"ACCOUNT_ALREADY_ACTIVATED"});return;
       }
       if(!guest?.ok||guest.user?.role!=="guest")
-        return say("ID pengunjung belum siap. Pastikan koneksi aktif, lalu coba daftar kembali.",true);
+        return say("Sesi perangkat belum siap. Periksa koneksi, lalu coba daftar kembali.",true);
       if($("aryRegAssignedId"))$("aryRegAssignedId").value=String(guest.user.id||"");
       const result=await post("/api/auth/guest/claim",{
         fullName,username,password,passwordConfirm:confirm,deviceHash:await currentDeviceHash()
@@ -640,12 +656,12 @@ function glassAccountScene(kind){
       ?verifiedPostResetLoginId:enteredIdentifier;
     if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
-    if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
+    if (!identifier || !password) return say("Masukkan nama pengguna atau email dan password.", true);
     if(!validUsername(identifier)&&!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
       return say("Gunakan nama pengguna, email terverifikasi, atau identitas login lama.",true);
     if(turnstileReady()&&!loginCaptchaToken){
       void setupLoginChallenge();
-      return say("Selesaikan verifikasi Cloudflare (CAPTCHA) sebelum masuk.",true);
+      return say("Selesaikan verifikasi keamanan sebelum masuk. Jika ingin mendaftar akun baru, pilih Daftar.",true);
     }
     const button = $("aryLoginSubmit"); button.disabled = true; button.textContent = "Memeriksa…";
     try {
@@ -848,6 +864,7 @@ function glassAccountScene(kind){
     $("aryAuthClose")?.focus({preventScroll:true});
   }
   function closeAccount(){
+    resetLoginChallenge(true);
     window.ARYANZZAccountOpen=false;
     if(gate){gate.hidden=true;gate.setAttribute("aria-hidden","true");}
     if(premiumAccountOpener?.isConnected&&!premiumAccountOpener.disabled)premiumAccountOpener.focus({preventScroll:true});
@@ -947,7 +964,7 @@ function glassAccountScene(kind){
     try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
     if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding() && !isStandaloneLocalEditor()){
       openAccount("register");
-      say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
+      say("Buat akun dengan nama pengguna dan password, atau pilih Masuk jika sudah memiliki akun.");
     }
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
   }

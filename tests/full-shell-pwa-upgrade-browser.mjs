@@ -21,6 +21,13 @@ try{
  const pub=resolve(buildDir,'public');
  const manifest=JSON.parse(readFileSync(resolve(pub,'release-manifest.json'),'utf8'));
  assert.equal(manifest.buildId,buildId);assert.ok(manifest.files.length>=157);
+ for(const file of ['panduan.html','download-video.html','download-mp3.html','download-gambar.html','youtube-app.html','aryanzz-music-privacy.html','aryanzz-tube-privacy.html','mp4-ke-mp3.html']){
+   const html=readFileSync(resolve(pub,file),'utf8');
+   assert.ok(!html.includes('__ARYANZZ_VERSION__'),file+' must not leak unexpanded version placeholders');
+   const links=[...html.matchAll(/(?:src|href)=["'](\/[^"']+\.(?:js|css))\?v=([^"']+)/g)];
+   assert.ok(links.length>0,file+' has versioned local assets');
+   assert.ok(links.every(x=>x[2]===buildId),file+' uses exact same release cache key');
+ }
  const sw=readFileSync(resolve(pub,'sw.js'),'utf8');
  const entries=runInNewContext(sw.match(/const CANONICAL_SHELL_ALIASES=new Map\((\[.*?\])\);/s)[1]);
  assert.ok(entries.every(x=>x.length===2),'alias map entries must be exactly [from,to], never an accidental concatenation');
@@ -91,5 +98,13 @@ try{
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute('content'),buildId);
  console.log('PASS offline navigation serves the verified current shell');
+ for(const slug of ['download-video','download-mp3','download-gambar']){
+   await page.goto(origin+'/'+slug,{waitUntil:'domcontentloaded'});
+   assert.ok(await page.locator('h1').isVisible(),slug);
+   assert.ok((await page.locator('link[href*="arya-glass-bento.css"]').getAttribute('href')).endsWith('?v='+buildId),slug+' offline asset uses updated build');
+   assert.match(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(85, 70, 80\)/);
+ }
+ console.log('PASS all 3 public guide pages on upgraded legacy Android cache offline');
+
  }
 }finally{await browser?.close();server?.closeAllConnections();server?.close();rmSync(buildDir,{recursive:true,force:true});}

@@ -25,7 +25,7 @@ const server=createServer(async(req,res)=>{try{
 
   res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data));return;
  }
- const name=pathname==='/'||pathname.startsWith('/tools')?'index.html':pathname.slice(1),file=path.resolve(root,name);
+ const cleanGuide=['/panduan','/download-video','/download-mp3','/download-gambar'].includes(pathname);const name=pathname==='/'||pathname.startsWith('/tools')?'index.html':pathname.slice(1)+(cleanGuide?'.html':''),file=path.resolve(root,name);
  if(!file.startsWith(root))throw Error();let body=await readFile(file);if(name==='index.html'&&rename)body=Buffer.from(body.toString().replace('<b>File Hash Checker</b>','<b>Audit SHA Renamed</b>'));
  res.setHeader('content-type',mime[path.extname(file)]||'application/octet-stream');res.end(body);
 }catch{res.statusCode=404;res.end('not found')}});
@@ -83,6 +83,26 @@ try{
    assert.equal(await paint('#aryNotifications','backgroundColor'),'rgb(56, 52, 59)');
    await q.locator('#aryNotifCheckUpdate').focus();assert.ok(['rgb(233, 190, 160)','rgb(255, 226, 197)'].includes(await paint('#aryNotifCheckUpdate','outlineColor')),'Warm accessible focus outline');
    await q.locator('#aryNotifClose').click();
+   // Actual Home card clicks navigate to extensionless public guide documents.
+   for(const slug of ['download-video','download-mp3','download-gambar']){
+     await ready();
+     const card=q.locator('#home .ary-seo-guide-card[href="/'+slug+'"]');
+     assert.equal(await card.locator('b').evaluate(e=>getComputedStyle(e).color),'rgb(250, 244, 237)');
+     assert.equal(await card.locator('small').evaluate(e=>getComputedStyle(e).color),'rgb(240, 226, 216)');
+     await card.focus();
+     assert.equal(await card.evaluate(e=>getComputedStyle(e).outlineColor),'rgb(233, 190, 160)');
+     await Promise.all([q.waitForNavigation({waitUntil:'domcontentloaded'}),card.click()]);
+     assert.equal(new URL(q.url()).pathname,'/'+slug);
+     for(const region of ['.top','.hero','.content-section','.faq'])
+       assert.match(await paint(region,'backgroundImage'),/rgb\(85, 70, 80\)/,slug+' '+region);
+     assert.equal(await paint('.note','backgroundColor'),'rgb(73, 61, 54)',slug+' note');
+     assert.equal(await paint('details:nth-of-type(2)','borderTopColor'),'rgb(161, 138, 148)',slug+' divider');
+     assert.equal(await paint('summary','color'),'rgb(250, 244, 237)');
+     assert.equal(await paint('footer','color'),'rgb(250, 244, 237)');
+     await q.keyboard.press('Tab');await q.locator('.home-link').focus();assert.equal(await paint('.home-link','outlineColor'),'rgb(233, 190, 160)');
+     await q.locator('summary').first().click();assert.equal(await q.locator('details').first().getAttribute('open'),'');
+     assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4),slug);
+   }
    for(const path of ['youtube-app.html','panduan.html','download-video.html','download-mp3.html','download-gambar.html','aryanzz-music-privacy.html','aryanzz-tube-privacy.html','mp4-ke-mp3.html']){
      await q.goto(base+'/'+path,{waitUntil:'domcontentloaded'});
      assert.ok(await q.locator("h1").first().isVisible(),path);

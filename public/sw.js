@@ -347,7 +347,13 @@ self.addEventListener("fetch",e=>{
    // timeout, serve only the previously installed release (not arbitrary HTML).
    // Private /api routes are excluded above and never cached by this handler.
    e.respondWith((async()=>{
-    const installed=await getReleaseProof().then(proof=>proof?.cache.match("/?v=__ARYANZZ_VERSION__")).catch(()=>null);
+    const installed=await getReleaseProof().then(proof=>{
+     // The public guide documents already have verified manifest entries.
+     // A failed navigation must not display the unrelated app shell under their URL.
+     const canonical=u.pathname.replace(/\.html$/,"");
+     const guide=["/panduan","/download-video","/download-mp3","/download-gambar"].includes(canonical)?canonical:null;
+     return proof?.cache.match(guide||"/?v=__ARYANZZ_VERSION__");
+    }).catch(()=>null);
     const controller=new AbortController();
     const fallbackAfterMs=installed?6500:12000;
     const timeout=setTimeout(()=>controller.abort(),fallbackAfterMs);
@@ -360,7 +366,7 @@ self.addEventListener("fetch",e=>{
       response.headers.set("x-aryanzz-offline-fallback","1");
       return response;
      }
-     return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18"><title>Koneksi ARYANZZ terhambat</title><style>body{background:#080d18;color:#eef5ff;font:16px/1.6 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}.card{max-width:420px;padding:25px;border-radius:18px;border:1px solid #324866;background:#111d31}h1{font-size:22px}p{color:#b5c7df}button{background:#488fff;color:#fff;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700}</style><main class="card"><h1>ARYANZZ belum terhubung</h1><p>Halaman tidak mendapat respons dari jaringan. Coba buka lagi atau beralih sementara ke jaringan lain. Data Pustaka di browser tidak dihapus.</p><button onclick="location.reload()">Coba lagi</button></main></html>',{status:504,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+     return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#38343b"><title>Koneksi ARYANZZ terhambat</title><style>body{background:#38343b;color:#faf4ed;font:16px/1.6 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}.card{max-width:420px;padding:25px;border-radius:18px;border:1px solid #a18a94;background:#453b44}h1{font-size:22px}p{color:#e4d6cf}button{background:#e9bea0;color:#382a24;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700}</style><main class="card"><h1>ARYANZZ belum terhubung</h1><p>Halaman tidak mendapat respons dari jaringan. Coba buka lagi atau beralih sementara ke jaringan lain. Data Pustaka di browser tidak dihapus.</p><button onclick="location.reload()">Coba lagi</button></main></html>',{status:504,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
     }finally{clearTimeout(timeout)}
    })());
    return;
