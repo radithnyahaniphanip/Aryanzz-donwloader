@@ -383,3 +383,85 @@ body[data-tool-embed="1"] #toolsArea>.panel.active[hidden]{display:none!importan
   padding:10px; border-radius:16px;
  }
 }
+
+/* Premium functional identities: actual per-tool scenery and compositions.
+   Apply to dedicated tool pages only, never catalog, auth, Shiro or Creator Studio. */
+#toolsArea[data-ary-tool-theme="avatar"]{--workspace-header-bg:radial-gradient(circle at 86% 4%,#78416a80,transparent 52%),linear-gradient(140deg,#2d1740,#141020);--workspace-header-radius:26px;--workspace-art-width:148px;--workspace-art-height:112px;--workspace-reveal:aryStageReveal;--workspace-duration:780ms;}
+#toolsArea[data-ary-tool-theme="speed"]{--workspace-header-bg:repeating-radial-gradient(circle at 88% 55%,transparent 0 11px,#7adfe915 12px 13px),linear-gradient(140deg,#09272f,#101c26);--workspace-header-radius:30px;--workspace-art-width:148px;--workspace-art-height:92px;--workspace-reveal:arySweepReveal;--workspace-duration:600ms;}
+#toolsArea[data-ary-tool-theme="checker"]{--workspace-header-bg:repeating-linear-gradient(90deg,#adcaff13 0 1px,transparent 1px 26px),linear-gradient(140deg,#202944,#111520);--workspace-header-radius:12px;--workspace-art-width:126px;--workspace-art-height:84px;--workspace-reveal:aryScanReveal;--workspace-duration:510ms;}
+#toolsArea[data-ary-tool-theme="camera"]{--workspace-header-bg:radial-gradient(circle at 83% 42%,#b9cecf1a 0 20%,transparent 21% 27%,#b9cecf18 28% 29%,transparent 30%),linear-gradient(140deg,#252729,#111315);--workspace-header-radius:8px;--workspace-art-width:154px;--workspace-art-height:98px;--workspace-reveal:aryLensReveal;--workspace-duration:650ms;}
+#toolsArea[data-ary-tool-theme="bypass"]{--workspace-header-bg:repeating-linear-gradient(125deg,transparent 0 24px,#f8b58313 25px 26px),linear-gradient(140deg,#382219,#1c1715);--workspace-header-radius:12px;--workspace-art-width:132px;--workspace-art-height:82px;--workspace-reveal:aryRouteReveal;--workspace-duration:490ms;}
+#toolsArea[data-ary-tool-theme="queue"]{--workspace-header-bg:repeating-linear-gradient(0deg,#ffb79816 0 1px,transparent 1px 28px),linear-gradient(140deg,#302020,#181619);--workspace-header-radius:10px;--workspace-art-width:116px;--workspace-art-height:76px;--workspace-reveal:aryRouteReveal;--workspace-duration:560ms;}
+#toolsArea[data-ary-tool-theme="photo"]{--workspace-header-bg:radial-gradient(ellipse at 90% 14%,#d9ad764a,transparent 55%),linear-gradient(140deg,#33251e,#181419);--workspace-header-radius:24px;--workspace-art-width:160px;--workspace-art-height:112px;--workspace-reveal:aryLensReveal;--workspace-duration:650ms;}
+#toolsArea[data-ary-tool-theme="developer"]{--workspace-header-bg:repeating-linear-gradient(0deg,#adf2b610 0 1px,transparent 1px 7px),linear-gradient(140deg,#122d24,#101713);--workspace-header-radius:7px;--workspace-art-width:164px;--workspace-art-height:88px;--workspace-reveal:aryScanReveal;--workspace-duration:450ms;}
+#toolsArea[data-ary-tool-theme="chatmock"]{--workspace-header-bg:radial-gradient(circle at 18% 25%,#5da48626,transparent 45%),repeating-linear-gradient(135deg,#6cbf9c0a 0 1px,transparent 1px 20px),linear-gradient(140deg,#15362e,#111b18);--workspace-header-radius:22px;--workspace-art-width:142px;--workspace-art-height:96px;--workspace-reveal:aryStageReveal;--workspace-duration:540ms;}
+#toolsArea[data-ary-tool-theme="theme"]{--workspace-header-bg:conic-gradient(from 110deg at 90% 42%,#b6a4e937,#72d5c52c,#e9b77b32,#b6a4e937),linear-gradient(140deg,#302041,#151321);--workspace-header-radius:20px;--workspace-art-width:150px;--workspace-art-height:98px;--workspace-reveal:aryLensReveal;--workspace-duration:670ms;}
+#toolsArea[data-ary-tool-theme="music"]{--workspace-header-bg:repeating-linear-gradient(90deg,#bee86c16 0 3px,transparent 3px 12px),linear-gradient(140deg,#263422,#121810);--workspace-header-radius:24px;--workspace-art-width:138px;--workspace-art-height:90px;--workspace-reveal:aryWaveReveal;--workspace-duration:700ms;}
+#toolsArea[data-ary-tool-theme="audio"]{--workspace-header-bg:repeating-linear-gradient(90deg,#78e5e21c 0 2px,transparent 2px 9px),linear-gradient(140deg,#15373c,#101a22);--workspace-header-radius:16px;--workspace-art-width:160px;--workspace-art-height:100px;--workspace-reveal:aryWaveReveal;--workspace-duration:660ms;}
+#toolsArea[data-ary-tool-theme="media"]{--workspace-header-bg:repeating-linear-gradient(90deg,#d8bd7616 0 1px,transparent 1px 48px),linear-gradient(140deg,#34291d,#181611);--workspace-header-radius:14px;--workspace-art-width:158px;--workspace-art-height:100px;--workspace-reveal:aryStageReveal;--workspace-duration:640ms;}
+#toolsArea[data-ary-tool-theme="gradient"]{--workspace-header-bg:conic-gradient(from 30deg at 91% 58%,#bd75f044,#f39c7d42,#88d6cf32,#bd75f044),linear-gradient(140deg,#302145,#1c1627);--workspace-header-radius:28px;--workspace-art-width:150px;--workspace-art-height:108px;--workspace-reveal:aryLensReveal;--workspace-duration:720ms;}
+#toolsArea[data-ary-tool-theme="document"]{--workspace-header-bg:repeating-linear-gradient(0deg,#9fc0e714 0 1px,transparent 1px 19px),linear-gradient(140deg,#27374a,#161b25);--workspace-header-radius:10px;--workspace-art-width:110px;--workspace-art-height:74px;--workspace-reveal:aryScanReveal;--workspace-duration:490ms;}
+#toolsArea[data-ary-tool-theme="qr"]{--workspace-header-bg:repeating-conic-gradient(#dec98c13 0 25%,transparent 0 50%) 0/24px 24px,linear-gradient(140deg,#352b17,#1b1814);--workspace-header-radius:12px;--workspace-art-width:116px;--workspace-art-height:82px;--workspace-reveal:aryScanReveal;--workspace-duration:500ms;}
+#toolsArea[data-ary-tool-theme="security"]{--workspace-header-bg:repeating-linear-gradient(135deg,#b1e2bc12 0 1px,transparent 1px 16px),linear-gradient(140deg,#213128,#141b19);--workspace-header-radius:8px;--workspace-art-width:112px;--workspace-art-height:74px;--workspace-reveal:aryScanReveal;--workspace-duration:500ms;}
+#toolsArea[data-ary-tool-theme="hash"]{--workspace-header-bg:repeating-linear-gradient(90deg,#9fb9d914 0 1px,transparent 1px 14px),linear-gradient(140deg,#28303a,#15191f);--workspace-header-radius:9px;--workspace-art-width:118px;--workspace-art-height:80px;--workspace-reveal:aryScanReveal;--workspace-duration:490ms;}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header{
+ background:var(--workspace-header-bg,linear-gradient(145deg,var(--ary-identity-glow),var(--ary-identity-surface)))!important;
+ border-color:var(--ary-identity-line)!important;border-radius:var(--workspace-header-radius,18px)!important;
+ padding:clamp(16px,3vw,34px)!important;gap:clamp(10px,2vw,22px)!important;
+ margin:0 0 clamp(16px,2.7vw,28px)!important;box-shadow:0 16px 42px #0002,inset 0 1px 0  #ffffff0d!important;
+ align-items:center!important;isolation:isolate;min-width:0!important;
+}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header :is(h2,h3){font-size:clamp(21px,4.2vw,34px)!important;line-height:1.14!important;letter-spacing:-.04em!important;text-wrap:balance}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header p{font-size:clamp(12px,1.3vw,14px)!important;color:#e1e3e8!important;max-width:55ch;line-height:1.6!important;text-wrap:pretty}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-mark,
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-art{
+ flex:0 0 var(--workspace-art-width,110px)!important;width:var(--workspace-art-width,110px)!important;height:var(--workspace-art-height,80px)!important;max-width:45%!important;
+}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-art{border-radius:calc(var(--workspace-header-radius,18px) * .62)!important;box-shadow:0 12px 22px #0003,inset 0 1px 0 #ffffff20!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-mark .ary-premium-main-art{width:100%!important;max-width:100%!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="avatar"] .ary-avatar-preview{padding:clamp(13px,3vw,28px)!important;background:radial-gradient(circle at 48% 24%,#a46cb33a,transparent 54%),#16131f!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="speed"] .speed-network-grid{gap:clamp(8px,2vw,18px)!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="speed"] .speed-main{border-radius:30px!important;background:radial-gradient(ellipse at 50% 30%,#15516a38,transparent 68%),#111d29!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="checker"] #checker>.inputrow{padding:12px;border:1px solid #9bbcff30;border-radius:12px;background:#111827}
+#toolsArea[data-view="tool"][data-ary-tool-theme="bypass"] #sflBypassForm{padding:clamp(14px,3vw,26px)!important;border-radius:16px!important;border:1px solid #f1b27835!important;background:#261a17!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="camera"] #camStage{border-radius:8px!important;background:radial-gradient(ellipse at center,#31373b,#090d10 70%)!important;border:1px solid #c5d3dd30}
+#toolsArea[data-view="tool"][data-ary-tool-theme="queue"] .queue-counts{font-family:ui-monospace,SFMono-Regular,monospace!important;background:#2d2020!important;border-top:3px solid #ffb38c!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="photo"] .image-studio-tabs{gap:9px!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="photo"] .image-editor-preview{border-radius:11px!important;border-color:#d8ac8240!important;background-color:#211b19!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="developer"] .ary-apk-card{border-radius:8px!important;border-color:#82e3a32b!important;background:#111a16!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="developer"] .ary-apk-source{background:#0a100d!important;color:#d5f5de!important;font-family:ui-monospace,SFMono-Regular,monospace!important;tab-size:2}
+#toolsArea[data-view="tool"][data-ary-tool-theme="chatmock"] .waq-section{background:#15231e!important;border-color:#94e4ba26!important;border-radius:18px!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="theme"] .ary-theme-presets button{border-radius:18px!important;border-color:#c8a7f038!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="theme"] .ary-theme-custom{padding:16px;border:1px solid #c8a7f026;border-radius:16px;background:#21192f}
+#toolsArea[data-view="tool"][data-ary-tool-theme="music"] .music-card{border-radius:24px!important;background:#1c2719!important;border-color:#c6e8722b!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="audio"] .audio-file-drop{padding:clamp(24px,4vw,46px)!important;border-radius:20px!important;background:radial-gradient(ellipse at center,#237f802b,#101b22 72%)!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="media"] .media-studio-stats>div{border-radius:12px!important;background:#2a2119!important;border-color:#e5bd8433!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="gradient"] .v680-tool-card{border-radius:23px!important;background:#21182e!important;border-color:#e2a7ff33!important}
+/* The remaining account-aware destinations keep their own live controls. */
+#toolsArea[data-view="tool"][data-ary-tool-theme="video"] #editor .editor-pro-head{background:linear-gradient(115deg,#1e3023,#111b16)!important;border-color:#a6cd7933!important;padding:clamp(14px,2.8vw,27px)!important;border-radius:12px!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="community"] #worldChat .ary-world-chat-header{border-radius:22px!important;background:radial-gradient(circle at 88% 30%,#768eed3d,transparent 42%),linear-gradient(135deg,#26344b,#131b28)!important;padding:clamp(14px,2.5vw,28px)!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="members"] #members>.v674-tools-head{padding:clamp(13px,2.3vw,26px)!important;border-radius:15px;background:linear-gradient(125deg,#17342f,#101b20);border:1px solid #79dfd231}
+#toolsArea[data-view="tool"][data-ary-tool-theme="membership"] #membership .ary-membership-hero{background:radial-gradient(ellipse at 90% 0%,#ecd19133,transparent 55%),linear-gradient(135deg,#352b19,#1a1a1c)!important;border-color:#e9ca8a38!important;border-radius:18px!important;padding:clamp(15px,2.5vw,26px)!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme="emote"] #emoteStudio .v1lt-view{border-radius:26px!important;background:radial-gradient(circle at 80% 12%,#b16ca534,transparent 44%),#1c1522!important}
+#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) .ary-premium-main-header .ary-premium-main-art svg{transform-origin:center}
+@keyframes aryStageReveal{0%{opacity:0;transform:translateY(14px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes arySweepReveal{0%{opacity:0;transform:translateX(-16px)}100%{opacity:1;transform:none}}
+@keyframes aryScanReveal{0%{opacity:0;clip-path:inset(0 100% 0 0)}100%{opacity:1;clip-path:inset(0)}}
+@keyframes aryLensReveal{0%{opacity:0;transform:scale(.85) rotate(-3deg)}100%{opacity:1;transform:none}}
+@keyframes aryRouteReveal{0%{opacity:0;transform:translate(14px,7px)}100%{opacity:1;transform:none}}
+@keyframes aryWaveReveal{0%{opacity:0;transform:scaleY(.45) translateY(7px)}100%{opacity:1;transform:none}}
+/* Rich one-shot arrival: no looping on scroll, no motion after navigating away. */
+@media(prefers-reduced-motion:no-preference){
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])::before,#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])::after,#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])>.panel.active:not(.ary-identity-enter){animation:none!important}
+ html[data-arya-effects="full"] [data-motion="on"] #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])>.panel.active.ary-identity-enter .ary-premium-main-art{
+  animation:var(--workspace-reveal,aryStageReveal) var(--workspace-duration,560ms) cubic-bezier(.2,.7,.2,1) both;
+ }
+}
+@media(max-width:620px){
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header{padding:13px!important;gap:10px!important}
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-mark,
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-art{width:min(92px,32vw)!important;max-width:34%!important;height:68px!important;flex:0 0 min(92px,32vw)!important}
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header .ary-premium-main-mark .ary-premium-main-art{width:100%!important;max-width:100%!important}
+ #toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) > .ary-premium-main-panel.active .ary-premium-main-header :is(h2,h3){font-size:clamp(17px,5.1vw,23px)!important}
+}
+@media(prefers-reduced-motion:reduce){#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"]) .ary-premium-main-art{animation:none!important;transition:none!important}}
