@@ -6,6 +6,7 @@ on:
     paths:
       - "src/membership-store.js"
       - "public/membership-ui.js"
+      - "public/membership.css"
       - "public/workspace-library.js"
       - "public/workspace-tools.js"
       - "public/workspace-identities.js"
@@ -19,6 +20,7 @@ on:
     paths:
       - "src/membership-store.js"
       - "public/membership-ui.js"
+      - "public/membership.css"
       - "public/workspace-library.js"
       - "public/workspace-tools.js"
       - "public/workspace-identities.js"
@@ -52,3 +54,21 @@ jobs:
           node --check public/workspace-identities.js
       - name: Run membership regression suite
         run: npm run test:membership
+
+      - name: Install browser QA harness
+        run: |
+          npm install --prefix "$RUNNER_TEMP/member-qa" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/member-qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$(node --input-type=module -e "import chromium from '$RUNNER_TEMP/member-qa/node_modules/@sparticuz/chromium/build/index.js';process.stdout.write(await chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Test pricing, comparator and checkout UI without orders
+        run: node tests/membership-tool-offer-browser.mjs
+      - name: Upload fixture-only membership previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: membership-fixture-preview
+          path: |
+            /tmp/member-tool-offer-390.png
+            /tmp/member-tool-offer-1440.png
+            /tmp/member-checkout-390.png
+          if-no-files-found: ignore

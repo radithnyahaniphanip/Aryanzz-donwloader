@@ -147,6 +147,7 @@
       const button=make("button","ary-pay-method"+(method.id===state.paymentMethod?" selected":""));
       button.type="button";
       button.dataset.aryPayMethod=method.id;
+      button.setAttribute("aria-pressed",String(method.id===state.paymentMethod));
       const title=make("strong","",trakteerMethodNames[method.id]||publicPaymentText(method.name)||method.id.toUpperCase());
       const description=make("small","",method.loginRequired?"Mungkin perlu masuk di halaman pembayaran":publicPaymentText(method.description||"Bayar langsung lewat metode ini"));
       button.append(title,description);
@@ -154,7 +155,7 @@
         if(state.checkoutBusy||state.quoteBusy)return;
         state.paymentMethod=method.id;
         state.paymentQuote=null;
-        grid.querySelectorAll("[data-ary-pay-method]").forEach(item=>item.classList.toggle("selected",item===button));
+        grid.querySelectorAll("[data-ary-pay-method]").forEach(item=>{item.classList.toggle("selected",item===button);item.setAttribute("aria-pressed",String(item===button))});
         byId("membershipOvoPhoneField").hidden=method.id!=="ovo";
         await refreshTrakteerQuote();
       });
@@ -453,6 +454,51 @@
     rail.scrollBy({ left: direction * step, behavior: reducedMotion ? "auto" : "smooth" });
   }
 
+
+  // Comparison uses the exact same server catalog, price and duration helpers
+  // as checkout. It is informational only and never makes an order request.
+  function renderPlanComparison(plans) {
+    const grid=byId("membershipPlans");
+    if(!grid || typeof grid.insertAdjacentElement !== "function")return;
+    let comparison=byId("membershipComparison");
+    if(!comparison){
+      comparison=make("details","ary-membership-comparison");comparison.id="membershipComparison";
+      const summary=make("summary","ary-membership-comparison-title","Bandingkan paket");
+      const controls=make("div","ary-membership-compare-controls");
+      for(const [id,label] of [["membershipCompareA","Paket pertama"],["membershipCompareB","Paket kedua"]]){
+        const field=make("label","ary-membership-compare-field");field.htmlFor=id;
+        field.append(make("span","",label));
+        const select=make("select","");select.id=id;field.append(select);controls.append(field);
+      }
+      const results=make("div","ary-membership-compare-results");results.id="membershipCompareResults";
+      results.setAttribute("aria-live","polite");
+      comparison.append(summary,controls,results);grid.insertAdjacentElement("afterend",comparison);
+    }
+    comparison.hidden=plans.length<2;
+    if(plans.length<2)return;
+    const first=byId("membershipCompareA"),second=byId("membershipCompareB"),results=byId("membershipCompareResults");
+    [first,second].forEach((select,i)=>{
+      const previous=select.value;select.replaceChildren();
+      plans.forEach(plan=>{const option=make("option","",plan.name);option.value=plan.id;select.append(option);});
+      select.value=plans.some(plan=>plan.id===previous)?previous:plans[Math.min(i,plans.length-1)].id;
+    });
+    function compare(){
+      results.replaceChildren();
+      for(const select of [first,second]){
+        const plan=plans.find(item=>item.id===select.value);if(!plan)continue;
+        const card=make("article","ary-membership-compare-card");card.dataset.planId=plan.id;
+        card.append(make("h4","",plan.name),make("strong","ary-membership-compare-price",money(priceForPeriod(plan,state.period))),
+          make("small","ary-membership-compare-duration","Akses "+periodDuration(state.period,plan.id)));
+        const list=make("ul","");
+        (plan.periodBenefits?.[state.period]||plan.features||[]).forEach(feature=>list.append(make("li","",feature)));
+        card.append(list);results.append(card);
+      }
+    }
+    first.onchange=compare;second.onchange=compare;
+    comparison.querySelector("summary").textContent="Bandingkan paket · "+periodLabel(state.period);
+    compare();
+  }
+
   function renderPlans() {
     const grid = byId("membershipPlans");
     grid.replaceChildren();
@@ -460,14 +506,16 @@
     plans.forEach(plan => {
       const price = priceForPeriod(plan, state.period);
       const card = make("article", "ary-membership-plan" + (plan.id === "pro" ? " is-popular" : ""));
+      card.dataset.planId=plan.id;
       const top = make("div", "ary-membership-plan-top");
-      top.append(make("h3", "", plan.name + " · " + periodLabel(state.period)));
-      top.append(make("span", "ary-membership-plan-label", plan.badge || plan.name.toUpperCase()));
+      const identity=make("div","ary-membership-plan-identity");
+      const mark=make("span","ary-membership-plan-mark");mark.setAttribute("aria-hidden","true");
+      identity.append(mark,make("h3", "", plan.name));
+      top.append(identity,make("span", "ary-membership-plan-label", periodLabel(state.period)));
       card.append(top);
       card.append(make("div", "ary-membership-plan-price", money(price)));
       card.append(make("div", "ary-membership-plan-period", "per paket · "+periodDuration(state.period,plan.id)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
-      card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period,plan.id)));
       const list = make("ul", "");
       card.append(make("small","ary-membership-tool-label","ALAT & MANFAAT"));
       const benefits=plan.periodBenefits?.[state.period]||plan.features||[];
@@ -476,13 +524,16 @@
       card.append(make("small","ary-membership-tool-note","Aktif setelah pembayaran terverifikasi."));
 
       const inCart = state.cart && state.cart.planId === plan.id && state.cart.period === state.period;
+      card.dataset.cartSelected=String(!!inCart);
       const button = make("button", "ary-membership-select", inCart ? "✓ Di keranjang" : "＋ Tambah ke keranjang");
+      button.setAttribute("aria-pressed",String(!!inCart));
       button.type = "button";
       button.disabled = false;
       button.addEventListener("click", () => addToCart(plan));
       card.append(button);
       grid.append(card);
     });
+    renderPlanComparison(plans);
     window.requestAnimationFrame(syncPlanNavigation);
   }
 
@@ -565,7 +616,7 @@
     setMessage(replaced
       ? "Keranjang diperbarui. Satu pesanan Membership hanya berisi satu paket."
       : "Paket " + plan.name + " ditambahkan ke keranjang.", "success");
-    byId("membershipCart").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    byId("membershipCart").scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   }
 
   async function openCheckout() {
@@ -683,7 +734,7 @@
       }
     }
     if (!trakteerMode) syncAirPayCooldownUI();
-    byId("membershipCheckout").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    byId("membershipCheckout").scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   }
 
   function safeProviderLink(value) {
@@ -1210,7 +1261,7 @@
     const trakteerRows=trakteerBreakdownRows(order.paymentBreakdown||{baseAmount:order.amount,totalAmount:order.totalAmount||order.amount,feeAmount:order.feeAmount||0});
     const trakteerReceiptHtml=trakteerRows.map(([label,value],index)=>`<div class="line ${index===trakteerRows.length-1?"total":""}"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("");
     const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bukti Transaksi ARYANZZ</title>
-    <style>body{font:15px/1.6 Arial,sans-serif;color:#172033;margin:0;padding:28px;background:#f3f6fa}.receipt{max-width:620px;margin:auto;padding:28px;background:#fff;border:1px solid #dce4ee;border-radius:18px}.brand{font-size:12px;letter-spacing:2px;font-weight:900;color:#2766b4}.title{font-size:25px;margin:8px 0 3px}.status{display:inline-block;margin:14px 0;padding:6px 11px;border-radius:30px;background:#e6f8ef;color:#13784c;font-weight:800}.line{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #e7edf4}.line span{color:#66758b}.total{font-size:19px;font-weight:900}.foot{margin-top:22px;color:#78869a;font-size:11px}@media print{body{background:#fff;padding:0}.receipt{border:0;box-shadow:none}}</style>
+    <style>body{font:15px/1.6 Arial,sans-serif;color:#2d3b33;margin:0;padding:28px;background:#d8ded2}.receipt{max-width:620px;margin:auto;padding:28px;background:#fbfaf5;border:1px solid #aebdaf;border-radius:18px}.brand{font-size:12px;letter-spacing:2px;font-weight:900;color:#45574f}.title{font-size:25px;margin:8px 0 3px}.status{display:inline-block;margin:14px 0;padding:6px 11px;border-radius:30px;background:#e4ebdc;color:#35613d;font-weight:800}.line{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #d7ddd1}.line span{color:#536158}.total{font-size:19px;font-weight:900}.foot{margin-top:22px;color:#536158;font-size:11px}@media print{body{background:#fff;padding:0}.receipt{border:0;box-shadow:none}}</style>
     <main class="receipt"><div class="brand">ARYANZZ MEMBERSHIP</div><h1 class="title">Bukti Transaksi</h1><div>Dokumen pembayaran digital</div><div class="status">PEMBAYARAN BERHASIL</div>
     <div class="line"><span>ID Pesanan</span><b>${escapeHtml(order.id)}</b></div>
     <div class="line"><span>Paket</span><b>${escapeHtml(order.planName || order.planId || "Membership")}</b></div>
@@ -1457,7 +1508,7 @@ ${isTrakteer
       const method = String(button.dataset.aryPayMethod || "");
       if (!allowedCheckoutMethods.has(method) || state.checkoutBusy || state.activeOrderId) return;
       state.paymentMethod = method;
-      document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]").forEach(item => item.classList.toggle("selected", item === button));
+      document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]").forEach(item => {item.classList.toggle("selected", item === button);item.setAttribute("aria-pressed",String(item===button))});
       if (state.gatewayAttemptedForCart === state.selectedPlan?.id + ":" + state.period) {
         setMessage("Pilihan aplikasi tidak membuat invoice QRIS baru.", "info");
         return;
