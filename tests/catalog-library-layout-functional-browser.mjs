@@ -45,7 +45,7 @@ try{
   const page=await make({desktop:width>=768,viewport:{width,height}});
   await go(page,'library');await active(page,'history');
   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'default',"An untouched browser must not select the legacy midnight theme");
-  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(37, 37, 42)');
+  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(56, 52, 59)');
   if(width===360){
    await page.evaluate(()=>localStorage.setItem('aryanzz.theme-studio.v94',JSON.stringify({accent:'#8b5cf6',background:'#080d1c',surface:'#111c33'})));
    await page.reload();await waitReady(page);await active(page,'history');
@@ -98,7 +98,7 @@ try{
     await page.evaluate(slug=>window.ARYANZZWorkspaceNavigation.openRoute(slug,"replace"),r.slug);
     const actual=await page.evaluate(()=>document.querySelector("#toolsArea > .panel.active")?.id);
     assert.ok(actual===r.panelId||actual==="membership",r.slug+" should resolve main or gated panel");
-    assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(37, 37, 42)',r.slug+" must keep the same glass canvas");
+    assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(56, 52, 59)',r.slug+" must keep the same glass canvas");
     if(r.panelId !== 'aiStudio' && r.panelId !== 'motionStudio' && actual!=='membership'){
       const glass=await page.locator('.ary-tools-backbar').evaluate(e=>({bg:getComputedStyle(e).backgroundColor,image:getComputedStyle(e).backgroundImage}));
       assert.notEqual(glass.bg,'rgb(246, 240, 231)',r.slug+" must not restore the ivory backbar");

@@ -22,7 +22,7 @@ assert.ok(downloader.includes('make("div","ary-video-preview-wrap ary-tiktok-pla
 assert.ok(downloader.includes("File asli belum dapat diverifikasi.")&&downloader.includes("previewWrap.remove()"),"Unavailable sources must have a compact notice rather than an empty player");
 assert.ok(downloader.includes("playerClock(preview.duration)"),"Native media duration is read from playback metadata");
 assert.ok(sw.includes("/brand-system.css?v=__ARYANZZ_VERSION__"),"New design stylesheet must be included in service-worker shell cache");
-assert.equal(manifest.theme_color,"#25252a","PWA theme must match refreshed dark visual identity");
+assert.equal(manifest.theme_color,"#38343b","PWA theme must match refreshed dark visual identity");
 console.log("ARYANZZ premium visual-system smoke test passed.");
 
 const identityCss=readFileSync("public/workspace-identities.css","utf8");

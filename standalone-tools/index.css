@@ -149,20 +149,20 @@ body[data-design][data-utility] .utility-qr-output #qrCanvas{background:#f4f8fc}
 
 /* Warm-sage default. Keep each individual tool's hue and composition in the
    artwork; no near-black outer backgrounds or saturated navy fields. */
-body[data-tool=""]{color-scheme:dark;--bg:#25252a;--surface:#35343a;--surface2:#3b393f;--ink:#f4eee6;--muted:#c4bdba;--accent:#e5b28e;--soft:#655d62;background:var(--bg);min-height:100vh}
-body[data-tool=""] .brand b,body[data-tool=""] .eyebrow{color:#e5b28e}
-body[data-tool=""] .tile{border:1px solid #655d6280;box-shadow:0 5px 14px #55423714}
-body[data-tool=""] .searchbar input{background:var(--surface);color:var(--ink);border:1px solid #655d62}
-body[data-tool=""] .filters button{border:1px solid #655d6280;color:var(--ink)}
-body[data-tool=""] .filters button[aria-pressed=true]{background:#3b393f;color:#f4eee6}
-body[data-tool=""] .back{color:#f4eee6;background:#35343a;padding:8px 14px;border-radius:100px;font-weight:650}
+body[data-tool=""]{color-scheme:dark;--bg:#38343b;--surface:#454048;--surface2:#4c454e;--ink:#faf4ed;--muted:#ded5d0;--accent:#e9bea0;--soft:#81717c;background:var(--bg);min-height:100vh}
+body[data-tool=""] .brand b,body[data-tool=""] .eyebrow{color:#e9bea0}
+body[data-tool=""] .tile{border:1px solid #81717c80;box-shadow:0 5px 14px #55423714}
+body[data-tool=""] .searchbar input{background:var(--surface);color:var(--ink);border:1px solid #81717c}
+body[data-tool=""] .filters button{border:1px solid #81717c80;color:var(--ink)}
+body[data-tool=""] .filters button[aria-pressed=true]{background:#4c454e;color:#faf4ed}
+body[data-tool=""] .back{color:#faf4ed;background:#454048;padding:8px 14px;border-radius:100px;font-weight:650}
 body[data-tool=""] .filters button:disabled,body[data-tool=""] #search:disabled{opacity:.8;cursor:wait}
-body[data-tool=""] #count{font-size:13px;font-weight:700;color:#c4bdba}
+body[data-tool=""] #count{font-size:13px;font-weight:700;color:#ded5d0}
 body[data-design]{
- --bg:#25252a;--surface:#493b44;
- --surface2:#3b393f;--field:#302e34;
- --ink:#f4eee6;--muted:#c4bdba;--soft:#655d62;--edge:#25252a4a;
- --glow:#e5b28e29;
+ --bg:#38343b;--surface:#55464f;
+ --surface2:#4c454e;--field:#3d3941;
+ --ink:#faf4ed;--muted:#ded5d0;--soft:#81717c;--edge:#38343b4a;
+ --glow:#e9bea029;
 }
 body[data-design] .foot{color:var(--muted)}
 body[data-design] :is(input,textarea)::placeholder{color:#c6c9c1;opacity:1}
@@ -173,23 +173,38 @@ body[data-design][data-utility] .password-result input{color:var(--ink)}
    artwork downloads leave a visually meaningful, clickable card. The richer
    model and semantic overlay progressively enhance the same node. */
 .static-cover{background:radial-gradient(ellipse at 18% 20%,hsl(var(--fallback-tone,100) 24% 59%),transparent 65%),linear-gradient(135deg,hsl(var(--fallback-tone,100) 22% 44%),hsl(var(--fallback-tone,100) 13% 31%))!important}
-.catalog-fallback{position:absolute;z-index:0;left:12%;top:50%;transform:translateY(-50%);display:grid;place-items:center;border-radius:14px;width:46px;height:46px;background:#35343a38;color:#fff;font-weight:850;font-size:26px;box-shadow:0 8px 20px #3a302a33}
+.catalog-fallback{position:absolute;z-index:0;left:12%;top:50%;transform:translateY(-50%);display:grid;place-items:center;border-radius:14px;width:46px;height:46px;background:#45404838;color:#fff;font-weight:850;font-size:26px;box-shadow:0 8px 20px #3a302a33}
 .static-cover[data-model-key] .catalog-fallback{opacity:.32}
 .static-cover .ary-tool-model{z-index:2}
 @media(max-width:359px){body[data-tool=""] .catalog{gap:8px}.catalog-fallback{width:38px;height:38px;font-size:22px}}
 
-body[data-design] .top{color:#f4eee6!important}body[data-design] .brand b,body[data-design] .top .back{color:#e5b28e!important}body[data-design] .foot{color:#c4bdba!important}body[data-design] .hero{background:#493b44!important}body[data-design] .eyebrow{color:#e5b28e!important}
-body[data-design] .top .back{background:#35343a!important;color:#e5b28e!important}
-body[data-design]{--accent:#e5b28e;--muted:#c4bdba}
+body[data-design] .top{color:#faf4ed!important}body[data-design] .brand b,body[data-design] .top .back{color:#e9bea0!important}body[data-design] .foot{color:#ded5d0!important}body[data-design] .hero{background:#55464f!important}body[data-design] .eyebrow{color:#e9bea0!important}
+body[data-design] .top .back{background:#454048!important;color:#e9bea0!important}
+body[data-design]{--accent:#e9bea0;--muted:#ded5d0}
 body[data-tool=""],body[data-design]{
- background:radial-gradient(ellipse 65% 45% at 85% 0%,#8e576c50,transparent 72%),radial-gradient(ellipse 55% 42% at 4% 65%,#a8754c3b,transparent 80%),#25252a!important;background-attachment:fixed!important;color-scheme:dark;
+ background:radial-gradient(ellipse 65% 45% at 85% 0%,#8e576c50,transparent 72%),radial-gradient(ellipse 55% 42% at 4% 65%,#a8754c3b,transparent 80%),#38343b!important;background-attachment:fixed!important;color-scheme:dark;
 }
-body[data-design] .hero{background:radial-gradient(ellipse at 92% 10%,#99667560,transparent 70%),linear-gradient(135deg,#493b44,#35343a)!important;border:1px solid #76636c!important;box-shadow:0 12px 34px #18151b43,inset 0 1px #ffffff15!important}
+body[data-design] .hero{background:radial-gradient(ellipse at 92% 10%,#99667560,transparent 70%),linear-gradient(135deg,#55464f,#454048)!important;border:1px solid #89747f!important;box-shadow:0 12px 34px #2f293043,inset 0 1px #ffffff15!important}
 body[data-design] :is(.surface,.utility-panel),body[data-tool=""] .tile{
- background:linear-gradient(145deg,#493b44,#35343a 75%)!important;border:1px solid #76636c99!important;box-shadow:0 12px 30px #18151b43,inset 0 1px #ffffff15!important;
+ background:linear-gradient(145deg,#55464f,#454048 75%)!important;border:1px solid #89747f99!important;box-shadow:0 12px 30px #2f293043,inset 0 1px #ffffff15!important;
 }
-body[data-tool=""] .filters button[aria-pressed=true],body[data-design] .toolbar button.primary{background:#e5b28e!important;color:#36251f!important}
-body[data-design] .top .back{color:#f4eee6!important;background:#3b393f!important}
+body[data-tool=""] .filters button[aria-pressed=true],body[data-design] .toolbar button.primary{background:#e9bea0!important;color:#382a24!important}
+body[data-design] .top .back{color:#faf4ed!important;background:#4c454e!important}
 @keyframes aryIndependentGlassEntry{from{opacity:0;transform:translateY(11px) scale(.99)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){body[data-design] .hero,body[data-design] .workspace{animation:aryIndependentGlassEntry .42s cubic-bezier(.2,.72,.26,1) both}}
 @media(prefers-reduced-motion:reduce){body[data-design] .hero,body[data-design] .workspace{animation:none!important}}
+/* Distinct motion language by workspace type (one-shot entrance, no scroll loop). */
+body[data-design] .surface :is(.field,.tips){font-size:14px!important;line-height:1.5}
+body[data-design] .hero p{color:#ded5d0!important;font-size:15px!important}
+body[data-design] .toolbar button{font-size:14px!important}
+body[data-tool=""] .tile b{font-size:14px!important}
+@keyframes aryGlassConsole{from{opacity:.25;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes aryGlassCanvas{from{opacity:.3;transform:scale(.96);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@keyframes aryGlassTimeline{from{opacity:.2;transform:translateY(13px) skewX(-1deg)}to{opacity:1;transform:none}}
+@keyframes aryGlassArchive{from{opacity:.25;transform:perspective(900px) rotateX(3deg)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ body[data-design="console"] .workspace,body[data-design="editor"] .workspace,body[data-design="compare"] .workspace{animation:aryGlassConsole .4s ease-out both}
+ body[data-design="palette"] .workspace,body[data-design="gallery"] .workspace,body[data-design="focus"] .workspace{animation:aryGlassCanvas .48s cubic-bezier(.16,.8,.22,1) both}
+ body[data-design="timeline"] .workspace,body[data-design="media"] .workspace,body[data-design="calculator"] .workspace{animation:aryGlassTimeline .44s ease-out both}
+ body[data-design="archive"] .workspace{animation:aryGlassArchive .42s ease-out both}
+}

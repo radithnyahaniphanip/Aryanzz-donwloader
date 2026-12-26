@@ -2,7 +2,7 @@
 const KEY="aryanzz.theme-studio.v94",MOTION_KEY="aryanzz.motion.enabled.v3",DESIGN_KEY="aryanzz.design.studio.v1";
 const $=id=>document.getElementById(id);
 const legacyDefault={accent:"#8b5cf6",background:"#080d1c",surface:"#111c33"};
-const defaultTheme={accent:"#e5b28e",background:"#25252a",surface:"#35343a"};
+const defaultTheme={accent:"#e9bea0",background:"#38343b",surface:"#454048"};
 const same=(a,b)=>a&&b&&["accent","background","surface"].every(k=>a[k].toLowerCase()===b[k].toLowerCase());
 const presets={
  default:defaultTheme,
@@ -11,7 +11,7 @@ const presets={
  violet:{accent:"#b36cff",background:"#10091f",surface:"#24143b"},
  emerald:{accent:"#36c99a",background:"#071a17",surface:"#102c27"}
 };
-const designDefaults={borderStyle:"solid",borderColor:"#655d62",borderWidth:1,radius:18,bgStyle:"solid",bgA:"#493b44",bgB:"#35343a",effect:"none",speed:1,intensity:42};
+const designDefaults={borderStyle:"solid",borderColor:"#81717c",borderWidth:1,radius:18,bgStyle:"solid",bgA:"#55464f",bgB:"#454048",effect:"none",speed:1,intensity:42};
 const borderStyles=new Set(["solid","dashed","double","dotted","groove","none"]);
 const bgStyles=new Set(["solid","gradient","aurora","grid","dots","glass","animated"]);
 const effects=new Set(["none","float","pulse","shimmer","scan"]);
