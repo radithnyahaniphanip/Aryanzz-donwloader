@@ -220,6 +220,84 @@
 
   // Only presentational changes. Reuse the existing forms, state, endpoints,
   // identity and payment-linked account; never create a separate social session.
+
+  let premiumAccountOpener=null;
+  const premiumPasswordRefreshers=[];
+  function passwordRuleResults(value){
+    return [value.length>=12&&value.length<=128,/[A-Z]/.test(value),/[a-z]/.test(value),/[0-9]/.test(value),/[^A-Za-z0-9]/.test(value)];
+  }
+  function installPasswordGuidance(inputId,confirmId){
+    const input=$(inputId),confirm=$(confirmId),label=input?.closest("label"),confirmLabel=confirm?.closest("label");
+    if(!input||!confirm||!label||!confirmLabel||$(inputId+"Rules"))return;
+    const list=document.createElement("ul");
+    list.id=inputId+"Rules";list.className="ary-password-rules";list.setAttribute("aria-label","Syarat password");
+    const labels=["12–128 karakter","Huruf besar","Huruf kecil","Angka","Simbol"];
+    const entries=labels.map(text=>{
+      const li=document.createElement("li"),mark=document.createElement("span");
+      mark.setAttribute("aria-hidden","true");li.append(mark,document.createTextNode(text));list.append(li);return {li,mark,text};
+    });
+    label.insertAdjacentElement("afterend",list);
+    input.setAttribute("aria-describedby",[input.getAttribute("aria-describedby"),list.id].filter(Boolean).join(" "));
+    const result=document.createElement("p");result.id=confirmId+"Match";result.className="ary-password-match";result.setAttribute("role","status");
+    confirmLabel.insertAdjacentElement("afterend",result);
+    confirm.setAttribute("aria-describedby",[confirm.getAttribute("aria-describedby"),result.id].filter(Boolean).join(" "));
+    const paint=()=>{
+      const states=passwordRuleResults(input.value);
+      entries.forEach((entry,i)=>{
+        entry.li.dataset.passed=String(states[i]);entry.mark.textContent=states[i]?"✓":"○";
+        entry.li.setAttribute("aria-label",entry.text+(states[i]?", terpenuhi":", belum terpenuhi"));
+      });
+      const has=confirm.value.length>0,match=has&&input.value===confirm.value;
+      result.hidden=!has;result.dataset.match=String(match);
+      const text=match?"Password cocok.":"Konfirmasi password belum sama.";
+      if(result.textContent!==text) result.textContent=text;
+    };
+    input.addEventListener("input",paint);confirm.addEventListener("input",paint);
+    premiumPasswordRefreshers.push(paint);paint();
+  }
+  function installCapsLockNotice(){
+    const input=$("aryLoginPassword"),label=input?.closest("label");
+    if(!input||!label||$("aryLoginCapsLock"))return;
+    const note=document.createElement("p");note.id="aryLoginCapsLock";note.className="ary-caps-lock";note.setAttribute("role","status");
+    note.textContent="Caps Lock aktif. Periksa huruf password.";note.hidden=true;label.insertAdjacentElement("afterend",note);
+    const paint=event=>{if(typeof event.getModifierState==="function")note.hidden=!event.getModifierState("CapsLock");};
+    input.addEventListener("keydown",paint);input.addEventListener("keyup",paint);input.addEventListener("blur",()=>{note.hidden=true;});
+  }
+  function installPremiumKeyboard(){
+    gate.addEventListener("keydown",event=>{
+      if(gate.hidden)return;
+      if(event.key==="Escape"){event.preventDefault();closeAccount();return;}
+      if(event.key!=="Tab")return;
+      const focusable=Array.from(gate.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex="0"]'))
+        .filter(el=>!el.closest("[hidden],[inert]")&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden");
+      if(!focusable.length)return;
+      const first=focusable[0],last=focusable[focusable.length-1],current=document.activeElement;
+      if(event.shiftKey&&current===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&current===last){event.preventDefault();first.focus();}
+    });
+  }
+  function installProfileJumpLinks(profile,header){
+    if(!header||profile.querySelector(".ary-profile-jump-nav"))return;
+    const hero=profile.querySelector(".ary-profile2-hero"),cover=profile.querySelector(".ary-profile2-cover-actions");
+    const moveCover=()=>{if(hero&&cover&&cover.parentElement!==hero)hero.appendChild(cover);};
+    moveCover();
+    // The older profile script may move this same row to the header on startup.
+    // Restore it to the cover without duplicating the file inputs or event listeners.
+    if(hero&&cover&&typeof MutationObserver==="function")new MutationObserver(moveCover).observe(header,{childList:true});
+    const jumps=document.createElement("nav");jumps.className="ary-profile-jump-nav";jumps.setAttribute("aria-label","Ke bagian profil");
+    for(const [name,selector] of [["Edit profil",".ary-profile2-details"],["Perangkat",".ary-profile2-device"],["Akun",".ary-profile-signin-row"]]){
+      const target=profile.querySelector(selector);if(!target)continue;
+      const button=document.createElement("button");button.type="button";button.textContent=name;
+      button.addEventListener("click",()=>{
+        const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
+        if(!target.hasAttribute("tabindex"))target.setAttribute("tabindex","-1");
+        target.focus({preventScroll:true});
+      });
+      jumps.append(button);
+    }
+    header.insertAdjacentElement("afterend",jumps);
+  }
   function updatePremiumAuthCopy(id){
     const copy={
       aryLoginForm:["MASUK","Selamat datang kembali","Gunakan ID ARYANZZ atau email akun lama dan password-mu."],
@@ -238,9 +316,11 @@
   function installPremiumAccountDesign(){
     const setText=(selector,label)=>{const el=gate?.querySelector(selector);if(el)el.textContent=label;};
     gate.classList.add("ary-auth-premium");
-    setText(".ary-auth-brand small","ACCOUNT STUDIO");
+    installPremiumKeyboard();installCapsLockNotice();
+    [["aryRegPassword","aryRegPasswordConfirm"],["aryResetPassword","aryResetPasswordConfirm"],["aryLegacyResetPassword","aryLegacyResetPasswordConfirm"]].forEach(pair=>installPasswordGuidance(...pair));
+    setText(".ary-auth-brand small","RUANG AKUN");
     setText(".ary-auth-aside-kicker","RUANG AKUN PRIBADI");
-    setText(".ary-auth-aside-copy h2","Satu akun. Semua karya.");
+    setText(".ary-auth-aside-copy h2","Akunmu, ruangmu.");
     setText(".ary-auth-aside-copy>p","Masuk untuk mengelola akun, profil, dan membership ARYANZZ.");
     const benefits=gate.querySelectorAll(".ary-auth-benefit");
     const details=[
@@ -260,8 +340,9 @@
     profile.classList.add("ary-profile-premium");
     const header=profile.querySelector(".ary-profile2-header"),copy=header?.querySelector("div"),heading=copy?.querySelector("h1");
     if(copy&&heading&&!copy.querySelector(".ary-profile-studio-note")){
-      const kicker=document.createElement("span");kicker.className="ary-profile-studio-kicker";kicker.textContent="RUANG PRIBADI";
-      const description=document.createElement("p");description.className="ary-profile-studio-note";description.textContent="Identitas, aktivitas dan pengaturan akun.";
+      heading.textContent="Akun Saya";
+      const kicker=document.createElement("span");kicker.className="ary-profile-studio-kicker";kicker.textContent="PROFIL ARYANZZ";
+      const description=document.createElement("p");description.className="ary-profile-studio-note";description.textContent="Kelola profil dan perangkat.";
       copy.insertBefore(kicker,heading);copy.append(description);
     }
     if(header&&!$("aryProfileAccountShortcut")){
@@ -277,6 +358,7 @@
       });
       header.append(shortcut);
     }
+    installProfileJumpLinks(profile,header);
     const personal=profile.querySelector(".ary-profile2-details .ary-profile2-card-heading>div>span");
     if(personal)personal.textContent="EDIT PROFIL";
     const device=profile.querySelector(".ary-profile2-device-heading>div>span");
@@ -301,6 +383,7 @@
     const localHint = $("aryAuthModeHint");
     if(localHint) localHint.hidden = id !== "aryRegisterForm";
     updatePremiumAuthCopy(id);
+    premiumPasswordRefreshers.forEach(refresh=>refresh());
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
@@ -707,15 +790,19 @@
     finally { button.disabled = false; button.textContent = "Simpan password baru"; }
   }
   function openAccount(initialMode="login"){
+    if(gate?.hidden&&!gate.contains(document.activeElement))premiumAccountOpener=document.activeElement;
     window.ARYANZZAccountOpen=true;
     if(gate){gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
     mode(initialMode==="register"?"register":"login");
-    // Do not autofocus a hidden login field when opening registration on
-    // Android: this could reopen the keyboard and obscure the active form.
+    // Focus a non-input control to expose the dialog to keyboard and screen-reader users,
+    // without summoning the Android keyboard prematurely.
+    $("aryAuthClose")?.focus({preventScroll:true});
   }
   function closeAccount(){
     window.ARYANZZAccountOpen=false;
     if(gate){gate.hidden=true;gate.setAttribute("aria-hidden","true");}
+    if(premiumAccountOpener?.isConnected&&!premiumAccountOpener.disabled)premiumAccountOpener.focus({preventScroll:true});
+    premiumAccountOpener=null;
   }
   window.ARYANZZAccount=Object.freeze({open:openAccount,close:closeAccount,getUser:()=>window.aryanzzAuthUser||null});
   async function init() {
