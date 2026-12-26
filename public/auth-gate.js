@@ -613,7 +613,7 @@ function glassAccountScene(kind){
         const input=$(id);if(input)input.value="";
       }
       mode("login");
-      say("Perangkat dikenali.");
+      say("Perangkat ini sudah terhubung ke akun. Masuk dengan nama pengguna dan password akunmu, atau pilih Lupa password?");
     }
     return true;
   }
