@@ -705,3 +705,55 @@ html body #toolsArea#toolsArea #membership#membership.ary-membership-panel{
 #membership #membershipPlans>.ary-membership-plan .ary-membership-tool-label{color:#e9bea0!important}
 #membership .ary-membership-plan .ary-membership-select,#membership :is(.ary-membership-submit,.ary-membership-cart-checkout,.ary-membership-trakteer-start){background:#e9bea0!important;color:#382a24!important;border-color:#e9bea0!important}
 #membership .ary-membership-cart-toggle b{background:#e9bea0!important;color:#382a24!important}
+
+/* Bespoke edition covers. Decorative vector artwork leaves all catalog and payment data intact. */
+html body #toolsArea #membership #membershipPlans .ary-membership-plan{
+ --cover-edge:#ead9b1;--cover-wash:#8e674c;--cover-base:#46392f;--cover-light:#fff0c6;
+}
+html body #toolsArea #membership #membershipPlans .ary-membership-plan[data-plan-id="starter"]{
+ --cover-edge:#a8d9b5;--cover-wash:#587c68;--cover-base:#244c46;--cover-light:#e7ffcf;
+}
+html body #toolsArea #membership #membershipPlans .ary-membership-plan[data-plan-id="pro"]{
+ --cover-edge:#eed1b1;--cover-wash:#a9644c;--cover-base:#6a3938;--cover-light:#fff1d8;
+}
+html body #toolsArea #membership #membershipPlans .ary-membership-plan[data-plan-id="ultra"]{
+ --cover-edge:#e2d4ee;--cover-wash:#907ba9;--cover-base:#4d345f;--cover-light:#fff0fc;
+}
+html body #toolsArea #membership #membershipPlans .ary-membership-plan[data-plan-id="max"]{
+ --cover-edge:#f6d88e;--cover-wash:#b28a39;--cover-base:#5e442c;--cover-light:#fff4bf;
+}
+#membership #membershipPlans .ary-membership-cover{
+ position:relative;isolation:isolate;overflow:hidden;margin:0 0 17px;min-width:0;
+ min-height:106px;aspect-ratio:2.5;max-height:152px;border-radius:14px;
+ color:var(--cover-light);border:1px solid var(--cover-edge);
+ box-shadow:inset 0 1px #fff5,0 7px 15px #291e282f;
+ background:linear-gradient(128deg,var(--cover-wash),var(--cover-base) 72%);
+}
+#membership #membershipPlans [data-billing-period="monthly"] .ary-membership-cover{
+ background:radial-gradient(ellipse at 5% 28%,var(--cover-wash),transparent 70%),linear-gradient(150deg,var(--cover-base),var(--cover-wash));
+}
+#membership #membershipPlans [data-billing-period="yearly"] .ary-membership-cover{
+ background:radial-gradient(ellipse at 77% 48%,var(--cover-wash),transparent 56%),linear-gradient(90deg,var(--cover-base),var(--cover-wash) 30%,var(--cover-base));
+}
+#membership #membershipPlans .ary-membership-cover svg{
+ display:block;position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 5px #281d286b);
+}
+#membership #membershipPlans .ary-cover-emblem{transform-box:fill-box;transform-origin:center}
+#membership #membershipPlans .ary-membership-cover[data-cover-motion="period"] .ary-cover-emblem{
+ animation:ary-membership-cover-reveal .62s cubic-bezier(.2,.8,.2,1) both;
+}
+#membership #membershipPlans .ary-membership-cover[data-cover-motion="period"] .ary-cover-contours{
+ animation:ary-membership-contour-reveal .8s ease-out both;
+}
+#membership #membershipPlans .ary-membership-cover[data-cover-motion="select"] .ary-cover-emblem{
+ animation:ary-membership-cover-select .65s cubic-bezier(.15,.85,.25,1) both;
+}
+#membership #membershipPlans [data-cart-selected="true"] .ary-membership-cover{
+ outline:2px solid var(--cover-edge);outline-offset:2px;
+}
+@keyframes ary-membership-cover-reveal{from{opacity:.5;transform:translateY(5px) scale(.88) rotate(-5deg)}to{opacity:1;transform:none}}
+@keyframes ary-membership-contour-reveal{from{opacity:.4;transform:translateX(-7px)}to{opacity:1;transform:none}}
+@keyframes ary-membership-cover-select{0%{transform:scale(.9)}42%{transform:scale(1.12)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){
+ #membership #membershipPlans .ary-membership-cover :is(.ary-cover-emblem,.ary-cover-contours){animation:none!important;transform:none!important}
+}
