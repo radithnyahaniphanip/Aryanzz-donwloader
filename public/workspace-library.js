@@ -130,7 +130,10 @@
   function mediaCategory(item) {
     const explicit=String(item.mode||item.type||item.mediaType||"").toLowerCase();
     if(["audio","video","image"].includes(explicit))return explicit;
-    const kind = String(item.type||item.mediaType||item.ext||item.name||item.title||item.url||"").toLowerCase();
+    if (/^(audio\/|mp3$|m4a$|aac$|wav$|flac$|ogg$|opus$)/.test(explicit)) return "audio";
+    if (/^(video\/|mp4$|m4v$|webm$|mov$|mkv$)/.test(explicit)) return "video";
+    if (/^(image\/|jpg$|jpeg$|png$|webp$|gif$|avif$)/.test(explicit)) return "image";
+    const kind = [item.type,item.mediaType,item.ext,item.name,item.title,item.url].filter(Boolean).join(" ").toLowerCase();
     if (/audio|mp3|m4a|wav|flac|ogg|spotify|soundcloud/.test(kind)) return "audio";
     if (/image|photo|jpg|jpeg|png|webp|gif|pic|picture/.test(kind)) return "image";
     return "video";
@@ -162,10 +165,18 @@
         if (category !== "all" && mediaCategory(item) !== category) return false;
         return !query || [item.name,item.title,item.url,item.platform,item.uploader].some(value => String(value||"").toLocaleLowerCase("id-ID").includes(query));
       }).sort((a,b) => {
-        if(sort === "name") return String(a.name||a.title||"").localeCompare(String(b.name||b.title||""),"id");
+        if(sort === "name" || sort === "name-desc") return (sort === "name" ? 1 : -1) * String(a.name||a.title||"").localeCompare(String(b.name||b.title||""),"id");
         const at = Number(a.savedAt||a.at||0), bt = Number(b.savedAt||b.at||0);
         return sort === "oldest" ? at-bt : bt-at;
       });
+      const statusId = kind === "history" ? "aryLibraryHistoryResults" : "aryLibraryFavoriteResults";
+      let status = $(statusId);
+      const heading = box.parentElement?.querySelector(".ary-library-section-head > div");
+      if (!status && heading) {
+        status = document.createElement("p"); status.id=statusId; status.className="ary-library-result-count";
+        status.setAttribute("role","status"); status.setAttribute("aria-live","polite"); heading.append(status);
+      }
+      if (status) { const message = `${visible.length} dari ${items.length} item`; if (status.textContent !== message) status.textContent=message; }
       if (!visible.length) {
         const empty = document.createElement("div");
         empty.className = "ary-library-empty-state";
@@ -249,6 +260,8 @@
     favoriteTab?.setAttribute("aria-selected", String(!historyActive));
     historyView?.classList.toggle("active", historyActive);
     favoriteView?.classList.toggle("active", !historyActive);
+    if (historyTab) historyTab.tabIndex=historyActive?0:-1;
+    if (favoriteTab) favoriteTab.tabIndex=historyActive?-1:0;
     if (historyView) historyView.hidden = !historyActive;
     if (favoriteView) favoriteView.hidden = historyActive;
   }
@@ -320,6 +333,17 @@
     }finally{event.target.value="";}
   });
 
+  const sortPicker=$("aryLibrarySort");
+  if(sortPicker && !sortPicker.querySelector('option[value="name-desc"]')) {const option=document.createElement("option");option.value="name-desc";option.textContent="Nama Z–A";sortPicker.append(option);}
+  for(const tabId of ["aryLibraryHistoryTab","aryLibraryFavoriteTab"]){
+    $(tabId)?.addEventListener("keydown",event=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+      event.preventDefault();
+      const tab=event.key==="Home"?"history":event.key==="End"?"favorite":tabId==="aryLibraryHistoryTab"?"favorite":"history";
+      setLibraryTab(tab);$(tab==="history"?"aryLibraryHistoryTab":"aryLibraryFavoriteTab")?.focus();
+    });
+  }
+  setLibraryTab("history");
   $("aryLibraryHistoryTab")?.addEventListener("click", () => setLibraryTab("history"));
   $("aryLibraryFavoriteTab")?.addEventListener("click", () => setLibraryTab("favorite"));
   $("aryLibrarySearch")?.addEventListener("input", renderLibrary);
