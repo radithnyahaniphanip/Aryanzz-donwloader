@@ -24,3 +24,17 @@ assert.ok(downloader.includes("playerClock(preview.duration)"),"Native media dur
 assert.ok(sw.includes("/brand-system.css?v=__ARYANZZ_VERSION__"),"New design stylesheet must be included in service-worker shell cache");
 assert.equal(manifest.theme_color,"#090a10","PWA theme must match refreshed dark visual identity");
 console.log("ARYANZZ premium visual-system smoke test passed.");
+
+const identityCss=readFileSync("public/workspace-identities.css","utf8");
+const toolThemes=["avatar","speed","checker","camera","bypass","queue","photo","developer","chatmock","theme","music","audio","media","gradient","document","qr","security","hash"];
+const headerArt=new Set();
+for(const theme of toolThemes){
+ const signature=identityCss.split('\n').find(line=>line.startsWith('#toolsArea[data-ary-tool-theme="'+theme+'"]{--workspace-header-bg:'));
+ assert.ok(signature,"Distinct dedicated header treatment missing for "+theme);
+ const bg=signature.slice(signature.indexOf('--workspace-header-bg:')+22,signature.indexOf(';--workspace-header-radius:'));
+ assert.ok(bg.length>20,"Header scenery must be defined for "+theme);headerArt.add(bg);
+}
+assert.equal(headerArt.size,toolThemes.length,"Each header must have a different scenic visual signature");
+assert.ok(identityCss.includes('body[data-view="tool"] #toolsArea[data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])'),"Preserve existing Shiro and Creator Studio treatment");
+assert.ok(identityCss.includes('animation:var(--workspace-reveal,aryStageReveal)')&&identityCss.includes('@media(prefers-reduced-motion:reduce)')&&identityCss.includes('width:min(92px,32vw)'),"Motion and mobile sizing are scoped to dedicated tools");
+console.log("Dedicated tool identities: 18 distinct header designs, scoped entry motion, responsive artwork.");
