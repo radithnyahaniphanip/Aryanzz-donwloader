@@ -113,11 +113,11 @@ for(const [step,title] of Object.entries({aryLoginForm:"Selamat datang kembali",
 assert.ok(!/oauth\/google|signInWithGoogle|accounts\.google\.com/.test(copyFn),"Do not imply Google sign-in is enabled without real OAuth configuration");
 console.log("ARYANZZ Account Studio: six form introductions, native auth flow and premium style checks passed.");
 
-/* Classic Blue account design: validate palette contrast and the UI rules
+/* Glass Premium account design: validate palette contrast and the UI rules
    against exactly the same password policy enforced by the existing form. */
 const neutralCss=fs.readFileSync(new URL("../public/ary-neutral-surfaces.css",import.meta.url),"utf8");
 assert.match(neutralCss,/--ary-chrome-border/);
-assert.match(profileCss,/--pp-bg:#0f1c2f;--pp-card:#17283f/);
+assert.match(profileCss,/--pp-bg:#38343b;--pp-card:#454048/);
 assert.match(profileCss,/ary-profile-jump-nav/);
 assert.match(client,/installProfileJumpLinks\(profile,header\)/);
 assert.match(client,/event\.key==="Escape"/);
@@ -128,8 +128,8 @@ for(const input of ["Abcd1234!xyz","abcdefgh1234!","ABCDEFG1234!","Abcd!efghijk"
  assert.equal(actual.visible,actual.policy,"Checklist must agree with real password validation");
 }
 function luminance(hex){const rgb=hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;}
-for(const [fg,bg] of [["#edf4ff","#1a314b"],["#bfd2e7","#233d59"],["#10233a","#a4d5ff"],["#e8f2fe","#17283f"],["#b7cce6","#17283f"],["#f6faff","#2c65a3"],["#a3d5ff","#17283f"],["#ffb8bd","#17283f"],["#a3dfb5","#17283f"]]){
+for(const [fg,bg] of [["#faf4ed","#38343b"],["#ded5d0","#4c454e"],["#392b29","#e9bea0"],["#faf4ed","#454048"],["#ded5d0","#454048"],["#392b29","#e9bea0"],["#e9bea0","#454048"],["#ffb8bd","#454048"],["#a3dfb5","#454048"]]){
  const a=luminance(fg),b=luminance(bg);
  assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,fg+" on "+bg+" must meet AA text contrast");
 }
-console.log("ARYANZZ Classic Blue: 8 password-policy equivalence checks and 9 AA design pairs passed.");
+console.log("ARYANZZ Glass Premium: 8 password-policy equivalence checks and 9 AA design pairs passed.");

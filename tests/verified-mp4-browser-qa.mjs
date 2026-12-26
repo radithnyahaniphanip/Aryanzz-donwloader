@@ -154,6 +154,10 @@ try{
    const visiblePercent=Number((await result.locator(".ary-download-progress-label").innerText()).match(/(\d+)%/)?.[1]);
    // Chromium can split the first server half into much smaller reads.
    assert.ok(visiblePercent>0&&visiblePercent<=50,"Real browser progress stays within sent bytes: "+liveProgress);
+   const paint=await result.locator(".progress-track").evaluate(el=>({percent:Number(el.getAttribute("aria-valuenow")),width:parseFloat(el.querySelector(".progress-fill").style.width),transition:getComputedStyle(el.querySelector(".progress-fill")).transitionProperty}));
+   assert.ok(paint.percent>0&&paint.percent<=50);
+   assert.ok(Math.abs(paint.width-paint.percent)<=.51,"Animated width represents actual verified byte progress (rounded ARIA)");
+   assert.match(paint.transition,/width|all/);
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
    assert.equal(downloads.length,0,"No Chrome download before complete transfer and exact validation");
    const pending=name==="valid"?page.waitForEvent("download",{timeout:15000}):null;

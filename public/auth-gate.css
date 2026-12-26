@@ -198,8 +198,8 @@
  * High specificity makes this independent of the legacy shared theme layers.
  */
 html body #aryAuthGate#aryAuthGate.ary-auth-premium {
-  --ap-bg:#17283f;--ap-panel:#0f1c2f;--ap-input:#102038;--ap-border:#9ead9e;
-  --ap-text:#e8f2fe;--ap-muted:#b7cce6;--ap-accent:#416b99;--ap-accent-ink:#e4eefc;
+  --ap-bg:#454048;--ap-panel:#38343b;--ap-input:#38343b;--ap-border:#746777;
+  --ap-text:#faf4ed;--ap-muted:#ded5d0;--ap-accent:#79646f;--ap-accent-ink:#faf4ed;
   padding:clamp(10px,2.8vw,36px)!important;background:rgba(69,87,79,.72)!important;
   color:var(--ap-text)!important;align-items:center!important;
 }
@@ -217,24 +217,24 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-brand {gap:12px;border:0!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{
-  border-radius:15px!important;background:#416b99!important;border:0!important;box-shadow:none!important;
+  border-radius:15px!important;background:#79646f!important;border:0!important;box-shadow:none!important;
 }
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-brand b{font-size:15px!important;color:#e4eefc!important;letter-spacing:.08em!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-brand b{font-size:15px!important;color:#faf4ed!important;letter-spacing:.08em!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-brand small{color:#d3e6ff!important;font-size:9px!important;letter-spacing:.08em!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-free{display:none!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-close{
   flex:0 0 44px!important;width:44px!important;height:44px!important;margin-left:auto!important;
-  border:1px solid #426487!important;background:#1e3b56!important;color:#e8f2fe!important;border-radius:50%!important;font-size:24px!important;
+  border:1px solid #426487!important;background:#1e3b56!important;color:#faf4ed!important;border-radius:50%!important;font-size:24px!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-kicker{
   color:var(--ap-accent)!important;font-size:10px!important;letter-spacing:.16em;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy h2{
-  color:#e8f2fe!important;font-size:clamp(34px,4.1vw,49px)!important;letter-spacing:-.045em!important;line-height:1.06!important;
+  color:#faf4ed!important;font-size:clamp(34px,4.1vw,49px)!important;letter-spacing:-.045em!important;line-height:1.06!important;
   max-width:9em;margin-bottom:20px!important;font-weight:720!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy>p{
-  font-size:14px!important;line-height:1.65!important;color:#b7cce6!important
+  font-size:14px!important;line-height:1.65!important;color:#ded5d0!important
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefits{gap:16px!important;margin-top:28px!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit{
@@ -242,11 +242,11 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit{
   padding:12px!important;border:1px solid #456284!important;border-radius:15px!important;background:#1b344e!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit>span{
-  width:37px!important;height:37px!important;background:#416b99!important;border:0!important;color:var(--ap-accent)!important;font-size:14px!important;
+  width:37px!important;height:37px!important;background:#79646f!important;border:0!important;color:var(--ap-accent)!important;font-size:14px!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit b{font-size:12px!important;color:var(--ap-text)!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit small{font-size:11px!important;color:#bdd0e5!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-foot{font-size:11px!important;color:#bdd0e5!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit small{font-size:11px!important;color:#ded5d0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-foot{font-size:11px!important;color:#ded5d0!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-foot span{background:#426e53!important;box-shadow:none!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main{
   background:var(--ap-bg)!important;border:0!important;padding:clamp(24px,4.4vw,54px)!important;overflow:auto;
@@ -264,7 +264,7 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-tabs button{
   background:transparent!important;border-radius:11px!important;border:0!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-tabs button.active{
-  background:#416b99!important;color:#e4eefc!important;box-shadow:0 3px 8px #52635825!important;
+  background:#79646f!important;color:#faf4ed!important;box-shadow:0 3px 8px #52635825!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form:not([hidden]){
   gap:14px!important;animation:aryPremiumEnter .24s ease-out both;
@@ -276,13 +276,13 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-form input,.ar
   border:1px solid var(--ap-border)!important;border-radius:13px!important;min-width:0!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input::placeholder{color:#afd0ec!important;opacity:1}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input[readonly]{background:#223b56!important;color:#416b99!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input[readonly]{background:#223b56!important;color:#79646f!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-id-field>span{
-  color:#416b99!important;background:#223b56!important;border:1px solid #a5b79f!important;font-size:9px!important;padding:7px!important;
+  color:#79646f!important;background:#223b56!important;border:1px solid #a5b79f!important;font-size:9px!important;padding:7px!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-password button{
   min-height:50px!important;min-width:48px!important;flex:0 0 48px!important;width:48px!important;
-  background:#203750!important;color:#e8f2fe!important;border:1px solid var(--ap-border)!important;border-radius:13px!important;
+  background:#203750!important;color:#faf4ed!important;border:1px solid var(--ap-border)!important;border-radius:13px!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-form>label>small,.ary-auth-strength b,.ary-auth-step-note,.ary-auth-mode-hint,.ary-auth-form-foot){color:var(--ap-muted)!important;font-size:12px!important;line-height:1.5!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-strength-track{background:#426487!important;border:0!important}
@@ -304,7 +304,7 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-captcha-label,
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-captcha-panel[hidden]{display:none!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryLoginCaptchaHelp{color:var(--ap-accent)!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-message{font-size:13px!important;line-height:1.6!important;overflow-wrap:anywhere!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main-foot{font-size:11px!important;color:var(--ap-muted)!important;border-top:1px solid #3d5575!important;margin-top:16px!important;padding-top:13px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main-foot{font-size:11px!important;color:var(--ap-muted)!important;border-top:1px solid #746777!important;margin-top:16px!important;padding-top:13px!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(button,a,input,select):focus-visible{outline:2px solid var(--ap-accent)!important;outline-offset:3px!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form[hidden],
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-tabs[hidden],
@@ -337,7 +337,7 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium [hidden]{display:none!import
 }
 
 /* Sage paper forms keep all action meaning and verification statuses intact. */
-html body #aryAuthGate#aryAuthGate.ary-auth-premium {--ap-link:#a3d5ff;color-scheme:dark}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium {--ap-link:#e9bea0;color-scheme:dark}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-kicker,
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-intro>span,
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-link,
@@ -346,9 +346,9 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit>span,
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input[readonly],
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-id-field>span{color:var(--ap-link)!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{
- background:#2c65a3!important;color:#f6faff!important;
+ background:#e9bea0!important;color:#faf4ed!important;
 }
-html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(button,a,input,select):focus-visible{outline-color:#7cc5fc!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(button,a,input,select):focus-visible{outline-color:#f5d2b9!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input[aria-invalid="true"]{border-color:#a44850!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-message{color:#a3dfb5!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-message.is-error{color:#ffb8bd!important}
@@ -359,11 +359,11 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-reset-check-result,
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules{
  margin:0!important;padding:11px 12px!important;list-style:none!important;display:grid!important;
  grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px!important;
- border:1px solid #3b5573!important;border-radius:12px!important;background:#1c3049!important;
- color:#bdd0e5!important;font-size:12px!important;line-height:1.45!important;
+ border:1px solid #746777!important;border-radius:12px!important;background:#454048!important;
+ color:#ded5d0!important;font-size:12px!important;line-height:1.45!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li[data-passed="true"]{color:#b5e8cb!important;font-weight:700!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li span{display:inline-block;min-width:13px;margin-right:4px;color:#9ad9ff!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li span{display:inline-block;min-width:13px;margin-right:4px;color:#e9bea0!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-password-match,.ary-caps-lock){
  margin:0!important;font-size:12px!important;line-height:1.5!important;color:#b5e8cb!important;
 }
@@ -377,15 +377,37 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-caps-lock[hidden]{displ
 }
 /* Return the pale account form to its original blue family, retain form flow. */
 html body #aryAuthGate#aryAuthGate.ary-auth-premium{
- --ap-border:#3d5575;--ap-accent:#9dd6ff;--ap-accent-ink:#122740;
- background:rgba(12,26,45,.85)!important;color-scheme:dark!important;
+ --ap-border:#746777;--ap-accent:#e9bea0;--ap-accent-ink:#392b29;
+ background:rgba(56,52,59,.92)!important;color-scheme:dark!important;
 }
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit>span{background:#25476c!important;color:#bfe6ff!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{background:#80b6f4!important}
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{background:#2c65a3!important;color:#f6faff!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit>span{background:#66505e!important;color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{background:#e9bea0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{background:#e9bea0!important;color:#faf4ed!important}
 /* Keep Chromium's autofill paint inside the account palette on mobile. */
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input:-webkit-autofill{
  -webkit-box-shadow:0 0 0 1000px var(--ap-input) inset!important;
  -webkit-text-fill-color:var(--ap-text)!important;
  caret-color:var(--ap-text)!important;
 }
+
+/* Glass Premium v6 approved account artwork and compact navigation. */
+html body #aryAuthGate#aryAuthGate.ary-auth-premium{--ap-accent-ink:#392b29!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-shell{background:#454048!important;border-color:#746777!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryAuthTabs{background:#38343b!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main{background:#454048!important;color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{position:relative!important;isolation:isolate;overflow:hidden!important;background:radial-gradient(ellipse at 30% 22%,#c18a9b65,transparent 70%),linear-gradient(155deg,#735567,#4e444f)!important;min-height:380px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside .g-sculpture{position:absolute;z-index:-1;bottom:4%;right:0;width:100%;height:65%;pointer-events:none}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy{position:relative;z-index:1}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-brand small,.ary-auth-free,.ary-auth-aside-kicker,.ary-auth-benefits,.ary-auth-aside-foot,.ary-auth-intro>span,.ary-auth-main-foot,.ary-auth-form-foot){display:none!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{display:grid!important;place-items:center;font-weight:900;font-size:20px;color:#392b29!important;border-radius:10px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{background:#e9bea0!important;color:#392b29!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryRegAssignedIdWrap{display:none!important}
+@keyframes aryGlassFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+html body #aryAuthGate .g-art-object,html body #profile .g-art-object{animation:aryGlassFloat 5s ease-in-out infinite;transform-origin:center}
+@media(max-width:767px){html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{min-height:140px!important;padding:12px 14px!important;justify-content:flex-start!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside .g-sculpture{height:139px!important;width:65%!important;bottom:-5px!important;right:0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy{display:block!important;max-width:48%;margin-top:10px!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy h2{font-size:19px!important;line-height:1.2!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside-copy p{display:none!important}}
+@media(prefers-reduced-motion:reduce){html body #aryAuthGate .g-art-object,html body #profile .g-art-object{animation:none!important}}
+body[data-motion=off] :is(#aryAuthGate,#profile) .g-art-object{animation:none!important}

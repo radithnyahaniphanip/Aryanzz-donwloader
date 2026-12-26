@@ -2200,7 +2200,7 @@ function socialNetworkPlan(selected=0){
       try{
         if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url.href);
         else{const area=make("textarea");area.value=url.href;area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.select();if(!document.execCommand("copy"))throw new Error("copy");area.remove();}
-        copy.textContent="Link tersalin ✓";
+        copy.textContent="Link tersalin ✓";window.ARYANZZGlassCopySuccess?.(copy);
       }catch{copy.textContent="Salin manual dari kolom URL";}
     });
     actions.append(source,copy);box.append(actions);
