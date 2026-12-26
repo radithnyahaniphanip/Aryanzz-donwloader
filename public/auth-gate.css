@@ -257,7 +257,7 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-intro>span{color:v
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-intro h1{font-size:clamp(28px,3.8vw,42px)!important;line-height:1.1!important;letter-spacing:-.035em!important;color:var(--ap-text)!important;margin:11px 0!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-intro p{color:var(--ap-muted)!important;font-size:14px!important;line-height:1.55!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-tabs{
-  background:#dfe6d8!important;border:0!important;border-radius:15px!important;padding:5px!important;gap:5px!important;margin:0 0 22px!important;
+  background:#182b43!important;border:0!important;border-radius:15px!important;padding:5px!important;gap:5px!important;margin:0 0 22px!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-tabs button{
   min-height:46px!important;padding:10px 14px!important;font-size:14px!important;font-weight:700!important;color:var(--ap-muted)!important;
@@ -362,13 +362,13 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules{
  border:1px solid #3b5573!important;border-radius:12px!important;background:#1c3049!important;
  color:#bdd0e5!important;font-size:12px!important;line-height:1.45!important;
 }
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li[data-passed="true"]{color:#28533a!important;font-weight:700!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li[data-passed="true"]{color:#b5e8cb!important;font-weight:700!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules li span{display:inline-block;min-width:13px;margin-right:4px;color:#9ad9ff!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-password-match,.ary-caps-lock){
- margin:0!important;font-size:12px!important;line-height:1.5!important;color:#396047!important;
+ margin:0!important;font-size:12px!important;line-height:1.5!important;color:#b5e8cb!important;
 }
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-match[data-match="false"],
-html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-caps-lock{color:#95434c!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-caps-lock{color:#ffbdc6!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-rules[hidden],
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-password-match[hidden],
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-caps-lock[hidden]{display:none!important}
@@ -383,3 +383,9 @@ html body #aryAuthGate#aryAuthGate.ary-auth-premium{
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-benefit>span{background:#25476c!important;color:#bfe6ff!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{background:#80b6f4!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{background:#2c65a3!important;color:#f6faff!important}
+/* Keep Chromium's autofill paint inside the account palette on mobile. */
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input:-webkit-autofill{
+ -webkit-box-shadow:0 0 0 1000px var(--ap-input) inset!important;
+ -webkit-text-fill-color:var(--ap-text)!important;
+ caret-color:var(--ap-text)!important;
+}
