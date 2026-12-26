@@ -387,6 +387,22 @@ self.addEventListener("fetch",e=>{
   })());
   return;
  }
+ // A previously open document can request its own version after a newer
+ // worker takes control. Check verified prior bytes before asking the server,
+ // which serves only its current deployment regardless of the query string.
+ // Never add unverified cross-version bytes to a verified release cache.
+ const assetVersion=u.searchParams.get("v");
+ if(assetVersion&&/^\d+\.\d+\.\d+$/.test(assetVersion)&&/\.(?:js|css|svg|png|jpe?g|webp|gif|woff2?|ico|json)$/i.test(u.pathname)){
+  e.respondWith((async()=>{
+   const current=await getReleaseProof().catch(()=>null);
+   const retained=current?.marker.headers.get("x-aryanzz-previous-build");
+   const proof=assetVersion===BUILD_ID?current:assetVersion===retained?await getReleaseProof(retained).catch(()=>null):null;
+   const exact=await proof?.cache.match(e.request);
+   if(exact)return exact;
+   return fetch(e.request).catch(()=>Response.error());
+  })());
+  return;
+ }
  e.respondWith(fetch(e.request).then(r=>{
   if(r.ok&&r.headers.get("cache-control")!=="no-store"){const cp=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,cp)))}
   return r;

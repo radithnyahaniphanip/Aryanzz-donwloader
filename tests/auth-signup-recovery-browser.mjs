@@ -96,8 +96,8 @@ try {
   for (const legacy of [false, true]) {
     await page.evaluate(legacy => { if(legacy) document.body.dataset.theme = "light"; else delete document.body.dataset.theme; }, legacy);
     await page.evaluate(() => { document.body.dataset.view = "owner"; });
-    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgba(0, 0, 0, 0)");
-    assert.equal(await paint("#aryRegName", "backgroundColor"), "rgb(56, 52, 59)");
+    assert.equal(await paint("#aryAuthTabs", "backgroundColor"), "rgba(23, 20, 27, 0.533)");
+    assert.equal(await paint("#aryRegName", "backgroundColor"), "rgba(25, 22, 30, 0.53)");
     assert.equal(await paint(".ary-account-danger-zone", "backgroundColor"), "rgb(76, 69, 78)");
     assert.equal(await paint(".ary-account-danger-zone p", "color"), "rgb(255, 200, 206)");
     assert.equal(await paint(".ary-owner2-admin .field", "backgroundColor"), "rgb(61, 57, 65)");

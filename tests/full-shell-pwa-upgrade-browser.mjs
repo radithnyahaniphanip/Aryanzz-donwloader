@@ -73,6 +73,7 @@ try{
   const cache=await caches.open('aryanzz-build-'+old);
   await cache.put('/__aryanzz-local-release-verified-'+old,new Response(null,{headers:{'x-aryanzz-verified-build':old}}));
   await cache.put('/vendor/pdf-lib-1.17.1/pdf-lib.min.js',new Response('old corrupt asset, must not be copied blindly'));
+  await cache.put('/ary-neutral-surfaces.css?v='+old,new Response('/* verified previous fixture CSS */',{headers:{'content-type':'text/css'}}));
   const partial=await caches.open('aryanzz-build-2.0.8698');await partial.put('/partial.txt',new Response('partial'));
   await caches.open('another-app-cache');
   localStorage.setItem('aryanzz:tools-motion-style:v1','legends');
@@ -93,6 +94,13 @@ try{
   return {build:proof?.headers.get('x-aryanzz-verified-build'),previous:proof?.headers.get('x-aryanzz-previous-build'),names:await caches.keys(),style:localStorage.getItem('aryanzz:tools-motion-style:v1'),history:localStorage.getItem('aryanzz.history.v2'),account:localStorage.getItem('fixture-account'),record};
  },{v:buildId,old:oldBuild,files:manifest.files});
  assert.equal(result.build,buildId);assert.equal(result.previous,oldBuild);assert.ok(result.names.includes('another-app-cache'));assert.ok(result.names.includes('aryanzz-build-'+oldBuild));assert.ok(!result.names.includes('aryanzz-build-2.0.8698'));assert.equal(result.style,'legends');assert.equal(result.history,'[{"name":"keep"}]');assert.equal(result.account,'preserve');assert.equal(result.record,'keep');
+ // Even online, the new worker must serve retained old-version bytes to
+ // a still-open previous document; the live asset endpoint has the NEW bytes.
+ const priorRead=await page.evaluate(async old=>await (await fetch('/ary-neutral-surfaces.css?v='+old)).text(),oldBuild);
+ assert.equal(priorRead,'/* verified previous fixture CSS */');
+ const unknownVersion='2.0.9999';
+ await page.evaluate(async v=>{await fetch('/ary-neutral-surfaces.css?v='+v);},unknownVersion);
+ assert.equal(await page.evaluate(async ({v,unknown})=>!!await (await caches.open('aryanzz-build-'+v)).match('/ary-neutral-surfaces.css?v='+unknown),{v:buildId,unknown:unknownVersion}),false,'Cross-version network bytes must not mutate a verified cache');
  assert.ok(assetRequests.get('/vendor/pdf-lib-1.17.1/pdf-lib.min.js')>0);assert.ok(assetRequests.get('/vendor/qrcodejs-1.0.0/qrcode.min.js')>0);assert.ok(assetRequests.get('/motion-studio')>0);assert.ok(assetRequests.get('/stage1-tools-panel')>0);
  console.log(`PASS mobile /tools auto-repairs old ${oldBuild} controller, verifies all ${manifest.files.length} assets, retains prior cache/account marker/history/effects/IndexedDB and removes only stale partial build`);
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
@@ -101,7 +109,7 @@ try{
  for(const slug of ['download-video','download-mp3','download-gambar']){
    await page.goto(origin+'/'+slug,{waitUntil:'domcontentloaded'});
    assert.ok(await page.locator('h1').isVisible(),slug);
-   assert.ok((await page.locator('link[href*="arya-glass-bento.css"]').getAttribute('href')).endsWith('?v='+buildId),slug+' offline asset uses updated build');
+   assert.equal(await page.locator('style[data-ary-release-theme="arya-glass-bento.css"]').count(),1,slug+' offline document embeds its verified theme');
    assert.match(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(85, 70, 80\)/);
  }
  console.log('PASS all 3 public guide pages on upgraded legacy Android cache offline');
