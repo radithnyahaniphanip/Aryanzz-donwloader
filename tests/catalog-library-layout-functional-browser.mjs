@@ -90,6 +90,10 @@ try{
      if(path==='youtube-app.html'){assert.match(await q.locator('main').innerText(),/tahap perbaikan/);assert.match(await paint('main','backgroundImage'),/rgb\(85, 70, 80\)/);}
      assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4),path);
    }
+   await q.goto(base+'/tools/100-tools-lab',{waitUntil:'domcontentloaded'});await waitReady(q);await active(q,'toolbox100');
+   await q.locator('#t100Groups button').nth(1).click();
+   assert.equal(await paint('#t100Groups button.active','backgroundColor'),'rgb(233, 190, 160)');
+   assert.equal(await paint('#t100Groups button:not(.active)','backgroundColor'),'rgb(76, 65, 75)');
    await q.context().close();
    console.log('PASS '+width+' actual About/Help, Guide search/filter/progress/focus, notification and 8 canonical standalone pages including Music maintenance');
  }

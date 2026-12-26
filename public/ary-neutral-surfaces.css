@@ -635,3 +635,11 @@ html body:not([data-ary-theme="custom"]) .ary-crop .ary-crop-card{background:lin
 html body:not([data-ary-theme="custom"]) .ary-crop .ary-crop-card :is(button,input,select){background:#594951!important;border-color:#a18a94!important;color:#fff4e8!important;accent-color:#e9bea0}
 html body:not([data-ary-theme="custom"]) .ary-crop .ary-crop-card :is(button,input):focus-visible{outline:2px solid #e9bea0!important}
 html body:not([data-ary-theme="custom"]) #aryNotifications#aryNotifications :is(button,[tabindex]):focus-visible{outline:2px solid #e9bea0!important;outline-offset:2px!important}
+
+/* The Lab category and its own instructional view (not the global guide). */
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-groups button,.t100-guide-tag,.t100-guide-examples>div){background:#4c414b!important;color:#f1e4da!important;border-color:#a18a94!important;box-shadow:none!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-groups button.active,.t100-guide-try){background:#e9bea0!important;color:#382a24!important;border-color:#ffe1be!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-guide-top,.t100-guide-card){background:linear-gradient(145deg,#51434c,#38343b)!important;border-color:#a18a94!important;color:#faf4ed!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-guide-top p,.t100-guide-count,.t100-guide-card h4,.t100-guide-desc,.t100-guide-steps,.t100-guide-examples b,.t100-guide-examples pre){color:#f1e4da!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-guide-open,#t100CloseGuide,.t100-guide-try,.t100-groups button):focus-visible{outline:2px solid #e9bea0!important}
+html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #v1LightTools#v1LightTools #v1ltStickerShadow{background-color:#4c414b!important;border-color:#a18a94!important;accent-color:#e9bea0}
