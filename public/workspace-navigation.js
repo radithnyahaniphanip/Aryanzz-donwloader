@@ -201,6 +201,26 @@ window.ARYANZZWorkspaceNavigation=Object.freeze({
 
 // Small, delegated click feedback. It also covers platform tiles created after
 // the 200-item catalogue loads, without enabling continuous site-wide motion.
+// Temporary catalog-only maintenance notice. Never touches accounts, usage or payments.
+function showShiroDevelopmentNotice(){
+ let dialog=document.getElementById("shiroDevelopmentNotice");
+ if(!dialog){
+  const style=document.createElement("style");
+  style.textContent="#shiroDevelopmentNotice{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-width:100%;max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:28px 24px;border:1px solid rgba(255,255,255,.15);border-radius:22px;background:#1e2028;color:#f7f7fa;box-shadow:0 24px 80px #0009;text-align:center;font:inherit}#shiroDevelopmentNotice::backdrop{background:rgba(9,11,18,.75);backdrop-filter:blur(5px)}#shiroDevelopmentNotice h2{font-size:1.35rem;line-height:1.25;margin:15px 0 10px;color:#fff}#shiroDevelopmentNotice p{font-size:.94rem;line-height:1.65;color:#d5d7e0;margin:0 0 22px}#shiroDevelopmentNotice .notice-icon{display:inline-grid;place-items:center;width:50px;height:50px;border-radius:16px;background:#31343e;color:#fff;font-size:25px}#shiroDevelopmentNotice button{width:100%;border:0;border-radius:13px;background:#f0f1f5;color:#181a21;font:inherit;font-weight:700;padding:13px 16px;cursor:pointer}#shiroDevelopmentNotice button:focus-visible{outline:2px solid #fff;outline-offset:3px}";
+  document.head.appendChild(style);
+  dialog=document.createElement("dialog");
+  dialog.id="shiroDevelopmentNotice";
+  dialog.setAttribute("aria-labelledby","shiroDevelopmentTitle");
+  dialog.setAttribute("aria-describedby","shiroDevelopmentPayment");
+  const icon=document.createElement("span");icon.className="notice-icon";icon.setAttribute("aria-hidden","true");icon.textContent="✦";
+  const title=document.createElement("h2");title.id="shiroDevelopmentTitle";title.textContent="Lagi dalam tahap pengembangan";
+  const message=document.createElement("p");message.id="shiroDevelopmentPayment";message.textContent="Pembayaran yang sudah dikonfirmasi lunas tetap tercatat dalam sistem. Data pembayaran dan hak membership Anda tidak dikurangi atau dihapus karena penutupan sementara ini.";
+  const close=document.createElement("button");close.type="button";close.textContent="Mengerti";close.addEventListener("click",()=>dialog.close());
+  dialog.append(icon,title,message,close);
+  document.body.appendChild(dialog);
+ }
+ if(!dialog.open)dialog.showModal();
+}
 function pulseInteractiveControl(target){
  if(!target||target.matches(":disabled")||target.getAttribute("aria-disabled")==="true")return;
  if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
@@ -241,10 +261,8 @@ document.addEventListener("click",event=>{
  if(card){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();const record=routeBySlug.get(card.dataset.toolRoute);
-  // The public Shiro catalog tile opens the canonical standalone Shiro.
-  // Keep /tools/shiro-aryanzz as the legacy account/history route; no transfer
-  // of identity, tokens, credits, or payment data across origins.
-  if(record?.panelId==="aiStudio"){location.assign("https://shiro-aryanzz.aryanz.workers.dev/");return;}
+  // Shiro is temporarily unavailable from this catalog; its original site and payment routes remain untouched.
+  if(card.dataset.panel==="aiStudio"){showShiroDevelopmentNotice();return;}
   if(record?.panelId==="toolbox100"){location.assign("https://aryanzz-tools.aryanz.workers.dev/");return;}
   if(record&&["qrTools","securityTools","fileHash","pdfTools"].includes(record.panelId)){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
   if(record?.panelId==="v1LightTools"&&record.toolId){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
