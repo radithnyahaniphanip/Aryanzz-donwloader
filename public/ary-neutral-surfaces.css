@@ -643,3 +643,9 @@ html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbo
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-guide-top p,.t100-guide-count,.t100-guide-card h4,.t100-guide-desc,.t100-guide-steps,.t100-guide-examples b,.t100-guide-examples pre){color:#f1e4da!important}
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #toolbox100#toolbox100 :is(.t100-guide-open,#t100CloseGuide,.t100-guide-try,.t100-groups button):focus-visible{outline:2px solid #e9bea0!important}
 html body:not([data-ary-theme="custom"]) #toolsArea#toolsArea #v1LightTools#v1LightTools #v1ltStickerShadow{background-color:#4c414b!important;border-color:#a18a94!important;accent-color:#e9bea0}
+
+
+/* Home download-guide card labels and real keyboard interaction. */
+html body:not([data-ary-theme="custom"]) #home#home :is(.ary-seo-guides-head h2,.ary-seo-guide-card b,.ary-android-home h2){color:#faf4ed!important;-webkit-text-fill-color:#faf4ed!important}
+html body:not([data-ary-theme="custom"]) #home#home .ary-seo-guide-card:focus-visible{outline:3px solid #e9bea0!important;outline-offset:3px!important}
+html body:not([data-ary-theme="custom"]) #home#home .ary-seo-guide-card:hover{border-color:#e9bea0!important;box-shadow:0 9px 24px rgba(45,32,40,.28)!important}

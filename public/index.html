@@ -2217,7 +2217,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
     </div>
     <div class="ary-auth-tabs" id="aryAuthTabs" role="tablist" aria-label="Pilih akses akun">
      <button type="button" data-auth-mode="login" class="active" role="tab" aria-selected="true" aria-controls="aryLoginForm">Masuk</button>
-     <button type="button" data-auth-mode="register" role="tab" aria-selected="false" aria-controls="aryRegisterForm">Buat akun</button>
+     <button type="button" data-auth-mode="register" role="tab" aria-selected="false" aria-controls="aryRegisterForm">Daftar</button>
     </div>
     <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
      <div class="ary-auth-form-heading"><b>Buat akun baru</b><small>Semua pengguna dapat mendaftar. Akun baru disimpan ke database server.</small></div>
@@ -2249,10 +2249,10 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
       <div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div>
      </label>
      <div id="aryLoginCaptchaPanel" class="ary-auth-captcha-panel" hidden>
-      <div class="ary-auth-captcha-label">Verifikasi keamanan sebelum masuk</div>
+      <div class="ary-auth-captcha-label">Verifikasi keamanan untuk masuk akun lama</div>
       <div id="aryLoginCaptcha" class="ary-auth-captcha" aria-live="polite"></div>
       <p id="aryLoginCaptchaStatus" class="ary-auth-step-note" role="status">Memeriksa kesiapan CAPTCHA…</p>
-      <button id="aryLoginCaptchaRetry" class="ary-auth-link" type="button">Muat ulang CAPTCHA</button>
+      <button id="aryLoginCaptchaRetry" class="ary-auth-link" type="button">Muat ulang CAPTCHA</button><p class="ary-auth-step-note">Baru pertama kali? Pilih Daftar di atas. Verifikasi ini khusus proses masuk.</p>
       <a id="aryLoginCaptchaHelp" class="ary-auth-link ary-auth-captcha-help" href="https://browser-compat.turnstile.workers.dev/" target="_blank" rel="noopener noreferrer" hidden>Cek koneksi & kompatibilitas Cloudflare</a>
      </div>
      <button class="ary-auth-submit" type="submit" id="aryLoginSubmit">Masuk ke ARYANZZ</button>

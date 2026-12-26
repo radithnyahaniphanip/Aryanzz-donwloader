@@ -431,3 +431,8 @@ html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-aside .g-sculpture
 html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-aside-copy{display:none!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-main{padding:18px!important;overflow:visible!important}
 html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-intro h1{font-size:28px!important}}
+
+/* Signup remains reachable even if the login verification provider is slow. */
+html body #aryAuthGate#aryAuthGate.ary-auth-compact #aryAuthTabs{position:relative!important;z-index:2!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact .ary-auth-captcha-panel{overflow:visible!important;min-width:0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-compact #aryLoginCaptchaStatus{overflow-wrap:anywhere;line-height:1.4}

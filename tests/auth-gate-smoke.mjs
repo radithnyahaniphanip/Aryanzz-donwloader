@@ -11,7 +11,7 @@ assert.ok(client.includes("async function login")&&client.includes("config.ready
 assert.ok(client.includes("async function register")&&client.includes('post("/api/auth/guest/claim"'),"Manual signup must activate a locked guest ID with password, not use email/SMS OTP");
 assert.ok(client.includes("const ownerMode = false;")&&!client.includes("if(!ownerMode){setUser(null);return;}"),"The retired administrator-only gate must not block public account access");
 assert.ok(client.includes("function openAccount")&&client.includes("function closeAccount")&&client.includes("window.ARYANZZAccount"),"The public login dialog must open and close on demand");
-assert.ok(client.includes('gate.hidden = !!user || (!ownerMode && !window.ARYANZZAccountOpen)'),"Guests must remain in public mode until they explicitly open the account dialog");
+assert.ok(client.includes('gate.hidden = registered || (!ownerMode && !window.ARYANZZAccountOpen)'),"Guests must remain in public mode until they explicitly open the account dialog");
 assert.ok(client.includes("setupLoginChallenge()")&&client.includes("turnstileToken:loginCaptchaToken"),"Login must integrate Turnstile token; signup remains a separate flow");
 assert.ok(client.includes("window.aryanzzAuthReady"),"Guest identity bootstrap must wait for account restoration");
 assert.ok(client.includes("const saved=localSession()")&&client.includes("localStorage.removeItem(SESSION_KEY)")&&client.includes("Login lokal dinonaktifkan")&&!client.includes("if(localUser){setUser(localUser,true);return;}"),"Legacy local accounts must remain available for explicit migration, but browser-stored local sessions must never be auto-restored");

@@ -38,7 +38,13 @@ if (!wrangler.includes('ARYANZZ_BUILD_VERSION = "' + version + '"\n')) throw new
 writeFileSync(wranglerPath, wrangler);
 writeFileSync(resolve(root, "src/build-version.js"), 'export const BUILD_VERSION = "' + version + '";\nexport const BUILD_COMMIT = "' + commit + '";\n');
 
-for (const entry of ["index.html", "creator-studio.html"]) {
+// All public HTML using the same cached assets must use the same build query.
+// These independently served landing pages previously kept the literal placeholder.
+for (const entry of [
+  "index.html", "creator-studio.html", "panduan.html", "download-video.html",
+  "download-mp3.html", "download-gambar.html", "youtube-app.html",
+  "aryanzz-music-privacy.html", "aryanzz-tube-privacy.html", "mp4-ke-mp3.html"
+]) {
   const htmlPath = resolve(root, "public", entry);
   let html = readFileSync(htmlPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);
   // Every local JS/CSS asset gets the same release query, preventing old browser
