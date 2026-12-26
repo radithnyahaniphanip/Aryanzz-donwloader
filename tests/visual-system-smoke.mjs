@@ -38,3 +38,11 @@ assert.equal(headerArt.size,toolThemes.length,"Each header must have a different
 assert.ok(identityCss.includes('#toolsArea[data-view="tool"][data-ary-tool-theme]:not([data-ary-tool-theme="shiro"]):not([data-ary-tool-theme="motion"])'),"Preserve existing Shiro and Creator Studio treatment");
 assert.ok(identityCss.includes('animation:var(--workspace-reveal,aryStageReveal)')&&identityCss.includes('@media(prefers-reduced-motion:reduce)')&&identityCss.includes('width:min(92px,32vw)'),"Motion and mobile sizing are scoped to dedicated tools");
 console.log("Dedicated tool identities: 18 distinct header designs, scoped entry motion, responsive artwork.");
+
+const sageBlock=identityCss.slice(identityCss.indexOf("/* Sage-era tool shells"));
+const sageColors=[...sageBlock.matchAll(/--ary-identity-surface:(#[a-f0-9]{6});--ary-identity-accent:/g)].map(m=>m[1]);
+assert.equal(sageColors.length,39,"All 39 tool presentations receive an eye-comfortable color; personal/held surfaces use their own modules.");
+assert.equal(new Set(sageColors).size,39);
+assert.ok(sageColors.every(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).every(n=>n>=40)),"No near-black tool shell.");
+assert.ok(sageBlock.includes("--ary-design-bg-a:var(--ary-identity-surface)!important")&&sageBlock.includes("#toolsArea#toolsArea"),"Override the prior navy gradient at the actual tool root.");
+console.log("Sage tool workspace color and scope regression passed.");
