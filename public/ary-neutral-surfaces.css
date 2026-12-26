@@ -34,3 +34,7 @@ html body #home#home .v736-platform-search-wrap :is(input,span){border:0!importa
 html body #home#home>.v89-welcome .v89-welcome-mark::before,html body #home#home>.v89-welcome .v89-welcome-mark::after{content:none!important;display:none!important;border:0!important;background:none!important;box-shadow:none!important}
 html body #home#home>.v89-welcome .v89-welcome-mark img{filter:none!important}
 html body #home#home .v674-top button{border-color:var(--ary-chrome-border)!important;box-shadow:none!important}
+/* A warning's panel follows the classic chrome; the live message keeps its meaning. */
+html body #shiroDevelopmentNotice#shiroDevelopmentNotice button{
+ background:#244c7a!important;color:#f6faff!important;
+}
