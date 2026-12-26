@@ -376,3 +376,18 @@ body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-libr
 body[data-view="library"] #toolsArea #history.ary-library-panel.active :is(button,a,input,select,summary):focus-visible{outline:3px solid #6d8872!important;outline-offset:3px!important}
 @media(max-width:520px){body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-item{grid-template-columns:44px minmax(0,1fr)!important;gap:8px!important}body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-item-actions{grid-column:2!important;justify-content:flex-end!important}body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-item-icon{width:44px!important;height:44px!important}body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}body[data-view="library"] #toolsArea #history.ary-library-panel.active #aryLibraryClearSearch{grid-column:1/-1!important}body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-stats>div{padding:8px!important}}
 @media(prefers-reduced-motion:reduce){body[data-view="library"] #toolsArea #history.ary-library-panel.active *{animation:none!important;transition:none!important}}
+
+/* Keep the first saved item above mobile dock while preserving touch targets. */
+@media(max-width:520px){
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-hero{padding:14px!important;margin-bottom:9px!important;border-radius:20px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-hero h2{font-size:28px!important;margin:3px 0!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-mark{width:48px!important;height:48px!important;flex-basis:48px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-stats{margin-bottom:9px!important;gap:6px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-stats>div{min-height:60px!important;padding:8px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-switch{margin-bottom:9px!important;padding:3px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-toolbar{padding:9px!important;gap:7px!important;margin-bottom:10px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-search{min-height:44px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-filter-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(52px,auto)!important;gap:5px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active #aryLibraryClearSearch{grid-column:auto!important;padding-inline:8px!important}
+body[data-view="library"] #toolsArea #history.ary-library-panel.active .ary-library-item{padding:9px!important;gap:7px!important}
+}
