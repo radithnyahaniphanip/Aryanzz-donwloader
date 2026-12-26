@@ -112,3 +112,24 @@ for(const [step,title] of Object.entries({aryLoginForm:"Selamat datang kembali",
 }
 assert.ok(!/oauth\/google|signInWithGoogle|accounts\.google\.com/.test(copyFn),"Do not imply Google sign-in is enabled without real OAuth configuration");
 console.log("ARYANZZ Account Studio: six form introductions, native auth flow and premium style checks passed.");
+
+/* Sage & Ivory account design: validate palette contrast and the UI rules
+   against exactly the same password policy enforced by the existing form. */
+const neutralCss=fs.readFileSync(new URL("../public/ary-neutral-surfaces.css",import.meta.url),"utf8");
+assert.match(neutralCss,/--ary-comfort-canvas:#d8ded2/);
+assert.match(neutralCss,/--ary-comfort-ivory:#f2efe5/);
+assert.match(profileCss,/ary-profile-jump-nav/);
+assert.match(client,/installProfileJumpLinks\(profile,header\)/);
+assert.match(client,/event\.key==="Escape"/);
+assert.match(client,/installPasswordGuidance/);
+const policies=[client.slice(client.indexOf("  function validPassword("),client.indexOf("  function passwordStrength(")),client.slice(client.indexOf("  function passwordRuleResults("),client.indexOf("  function installPasswordGuidance("))].join("\n");
+for(const input of ["Abcd1234!xyz","abcdefgh1234!","ABCDEFG1234!","Abcd!efghijk","Abcd1234xyz0","!A1a","A1a!"+ "x".repeat(126),"A1a!x"+ "x".repeat(120)]){
+ const actual=runInNewContext(policies+";({policy:validPassword("+JSON.stringify(input)+"),visible:passwordRuleResults("+JSON.stringify(input)+").every(Boolean)})",{});
+ assert.equal(actual.visible,actual.policy,"Checklist must agree with real password validation");
+}
+function luminance(hex){const rgb=hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;}
+for(const [fg,bg] of [["#f7f4eb","#45574f"],["#e0e6d9","#53645a"],["#253a31","#c6d6bd"],["#2d3b33","#f2efe5"],["#45574f","#f2efe5"],["#fffdf5","#526b57"],["#405b48","#f2efe5"],["#94363f","#f2efe5"],["#316440","#f2efe5"]]){
+ const a=luminance(fg),b=luminance(bg);
+ assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,fg+" on "+bg+" must meet AA text contrast");
+}
+console.log("ARYANZZ Sage & Ivory: 8 password-policy equivalence checks and 9 AA design pairs passed.");
