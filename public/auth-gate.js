@@ -197,6 +197,7 @@
     const accountButton=$("aryAccountOpen"),accountStatus=$("aryAccountStatus");
     if(accountButton){accountButton.textContent=user?.role==="guest"?"Masuk / Daftar":user?"Akun aktif":"Masuk / Daftar";accountButton.disabled=!!user&&user.role!=="guest";}
     if(accountStatus)accountStatus.textContent=user?.role==="guest"?"Pengunjung · ID perangkat aktif":user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Sesi akun belum aktif";
+    const shortcut=$("aryProfileAccountShortcut");if(shortcut){const registered=!!user&&user.role!=="guest";shortcut.textContent=registered?"Kelola akun":"Masuk / Daftar";shortcut.setAttribute("aria-label",registered?"Lihat pengaturan akun":"Buka akses akun");}
     if (desc) desc.textContent = localOnly ? "ID akun lokal pada browser ini." : "ID akun ARYANZZ.";
     const accountEmail = $("profileAccountEmail"), accountNote = $("profileAccountNote");
     if (accountEmail) accountEmail.textContent = user ? (storedEmail(user) || "Email belum tercatat pada akun ini") : "Belum terhubung";
@@ -216,6 +217,71 @@
     if ($("profileSummary")) $("profileSummary").textContent = String(user?.fullName || "Anggota ARYANZZ");
     window.dispatchEvent(new CustomEvent("aryanzz:auth-change",{detail:{userId:String(user?.id||""),authenticated:!!user,localOnly:!!localOnly}}));
   }
+
+  // Only presentational changes. Reuse the existing forms, state, endpoints,
+  // identity and payment-linked account; never create a separate social session.
+  function updatePremiumAuthCopy(id){
+    const copy={
+      aryLoginForm:["MASUK","Selamat datang kembali","Gunakan ID ARYANZZ atau email akun lama dan password-mu."],
+      aryRegisterForm:["DAFTAR","Mulai dengan akun baru","Isi nama dan buat password. ID ARYANZZ akan disiapkan otomatis."],
+      aryResetStartForm:["PEMULIHAN","Pulihkan akses","Periksa ID atau email akun sebelum membuat password baru."],
+      aryLegacyVerifyForm:["VERIFIKASI","Pindahkan akun lama","Verifikasi kode email agar ID dan data lama tetap dipertahankan."],
+      aryRegisterVerifyForm:["VERIFIKASI","Verifikasi akun","Masukkan kode yang dikirim untuk menyelesaikan pendaftaran."],
+      aryResetVerifyForm:["PEMULIHAN","Buat password baru","Simpan password baru untuk akun yang telah diverifikasi."]
+    }[id];
+    if(!copy)return;
+    const intro=$("aryAuthIntro");
+    if(intro?.querySelector("span"))intro.querySelector("span").textContent=copy[0];
+    if($("aryAuthTitle"))$("aryAuthTitle").textContent=copy[1];
+    if(intro?.querySelector("p"))intro.querySelector("p").textContent=copy[2];
+  }
+  function installPremiumAccountDesign(){
+    const setText=(selector,label)=>{const el=gate?.querySelector(selector);if(el)el.textContent=label;};
+    gate.classList.add("ary-auth-premium");
+    setText(".ary-auth-brand small","ACCOUNT STUDIO");
+    setText(".ary-auth-aside-kicker","RUANG AKUN PRIBADI");
+    setText(".ary-auth-aside-copy h2","Satu akun. Semua karya.");
+    setText(".ary-auth-aside-copy>p","Masuk untuk mengelola akun, profil, dan membership ARYANZZ.");
+    const benefits=gate.querySelectorAll(".ary-auth-benefit");
+    const details=[
+      ["01","Identitas akun","ID ARYANZZ tersimpan di server."],
+      ["02","Akses lintas perangkat","Masuk menggunakan ID dan password."],
+      ["03","Membership","Hak akun mengikuti identitas yang sama."]
+    ];
+    benefits.forEach((item,index)=>{
+      const copy=details[index];if(!copy)return;
+      ["span","b","small"].forEach((selector,i)=>{const el=item.querySelector(selector);if(el)el.textContent=copy[i];});
+    });
+    const foot=gate.querySelector(".ary-auth-aside-foot");
+    if(foot){const dot=document.createElement("span");dot.setAttribute("aria-hidden","true");foot.replaceChildren(dot,document.createTextNode("Sesi dan identitas akun"));}
+    setText(".ary-auth-main-foot","Akses akun dilindungi pemeriksaan keamanan.");
+    const profile=$("profile");
+    if(!profile)return;
+    profile.classList.add("ary-profile-premium");
+    const header=profile.querySelector(".ary-profile2-header"),copy=header?.querySelector("div"),heading=copy?.querySelector("h1");
+    if(copy&&heading&&!copy.querySelector(".ary-profile-studio-note")){
+      const kicker=document.createElement("span");kicker.className="ary-profile-studio-kicker";kicker.textContent="RUANG PRIBADI";
+      const description=document.createElement("p");description.className="ary-profile-studio-note";description.textContent="Identitas, aktivitas dan pengaturan akun.";
+      copy.insertBefore(kicker,heading);copy.append(description);
+    }
+    if(header&&!$("aryProfileAccountShortcut")){
+      const shortcut=document.createElement("button");shortcut.id="aryProfileAccountShortcut";shortcut.type="button";
+      shortcut.className="ary-profile-studio-account";shortcut.textContent="Masuk / Daftar";shortcut.setAttribute("aria-label","Buka akses akun");
+      shortcut.addEventListener("click",()=>{
+        const main=$("aryAccountOpen");
+        if(main&&!main.disabled){main.click();return;}
+        const row=profile.querySelector(".ary-profile-signin-row");
+        const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        row?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"center"});
+        $("accountLogout")?.focus({preventScroll:true});
+      });
+      header.append(shortcut);
+    }
+    const personal=profile.querySelector(".ary-profile2-details .ary-profile2-card-heading>div>span");
+    if(personal)personal.textContent="EDIT PROFIL";
+    const device=profile.querySelector(".ary-profile2-device-heading>div>span");
+    if(device)device.textContent="PRIVASI & KEAMANAN";
+  }
   function showStep(id) {
     // One and only one active form: hidden HTML alone was overridden by
     // legacy layout rules on mobile. Explicit display/inert prevents a
@@ -234,7 +300,7 @@
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
     const localHint = $("aryAuthModeHint");
     if(localHint) localHint.hidden = id !== "aryRegisterForm";
-    $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi OTP.";
+    updatePremiumAuthCopy(id);
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
@@ -654,6 +720,7 @@
   window.ARYANZZAccount=Object.freeze({open:openAccount,close:closeAccount,getUser:()=>window.aryanzzAuthUser||null});
   async function init() {
     if (!gate) return;
+    installPremiumAccountDesign();
     gate.hidden = true;gate.setAttribute("aria-hidden","true");gate.style.removeProperty("display");
     [["aryRegPassword","aryRegEye"],["aryRegPasswordConfirm","aryRegConfirmEye"],["aryLoginPassword","aryLoginEye"],["aryResetPassword","aryResetEye"],["aryResetPasswordConfirm","aryResetConfirmEye"],["aryLegacyResetPassword","aryLegacyResetEye"],["aryLegacyResetPasswordConfirm","aryLegacyResetConfirmEye"]].forEach(pair => togglePassword(pair[0], pair[1]));
     initStrength("aryRegPassword","aryStrengthBar","aryStrengthLabel"); initStrength("aryResetPassword","aryResetStrengthBar","aryResetStrengthLabel");
@@ -705,10 +772,7 @@
     setUser(null);
     if(authWasOpened)showStep(selectedAuthStep);
     else mode("login");
-    if(!authWasOpened&&$("aryAuthTitle"))$("aryAuthTitle").textContent="Masuk atau daftar ARYANZZ";
-    if($("aryAuthIntro"))$("aryAuthIntro").querySelector("p")?.replaceChildren(document.createTextNode(
-      "Daftar dengan nama dan password. ID ARYANZZ dibuat otomatis dan tersimpan di server; gunakan ID dan password untuk masuk dari perangkat lain."
-    ));
+    updatePremiumAuthCopy(authWasOpened?selectedAuthStep:"aryLoginForm");
     if(config.ready){
       try{
         const current=await get("/api/auth/me");
