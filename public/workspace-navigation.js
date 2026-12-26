@@ -261,7 +261,8 @@ document.addEventListener("click",event=>{
  if(card){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();const record=routeBySlug.get(card.dataset.toolRoute);
-  // Shiro is temporarily unavailable from this catalog; its original site and payment routes remain untouched.\n  if(card.dataset.panel==="aiStudio"){showShiroDevelopmentNotice();return;}
+  // Shiro is temporarily unavailable from this catalog; its original site and payment routes remain untouched.
+  if(card.dataset.panel==="aiStudio"){showShiroDevelopmentNotice();return;}
   if(record?.panelId==="toolbox100"){location.assign("https://aryanzz-tools.aryanz.workers.dev/");return;}
   if(record&&["qrTools","securityTools","fileHash","pdfTools"].includes(record.panelId)){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
   if(record?.panelId==="v1LightTools"&&record.toolId){const url="https://aryanzz-tools.aryanz.workers.dev/tools/"+record.slug;location.assign(window.ARYANZZSemanticScenes?.destination(url,card.querySelector(".ary-tool-cover"),event)||url);return;}
