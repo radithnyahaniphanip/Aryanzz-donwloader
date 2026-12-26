@@ -638,7 +638,7 @@ body #membership.ary-membership-panel #membershipPlans.ary-membership-plan-grid{
 #membership .ary-qris-loading{color:var(--member-muted)!important}
 #membership .ary-qris-loading span{color:var(--member-green)!important}
 #membership .ary-qris-image-error{color:var(--member-error)!important}
-#membership #membershipReceipt{background:#e4ebdc!important;border-color:#afc2a8!important}
+#membership #membershipReceipt{background:#e4ebdc!important;border-color:#afc2a8!important;white-space:normal!important;overflow-wrap:anywhere}
 #membership .ary-membership-status{max-width:100%;padding:11px 14px;border-radius:12px;background:var(--member-white)!important;color:var(--member-green)!important;font-size:12px!important;line-height:1.5}
 #membership .ary-membership-status[data-kind="warning"],#membership .ary-membership-status[data-kind="pending"]{background:var(--member-warn-bg)!important;color:var(--member-warn)!important}
 #membership .ary-membership-status[data-kind="error"]{background:var(--member-error-bg)!important;color:var(--member-error)!important}
