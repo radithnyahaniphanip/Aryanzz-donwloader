@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080d18">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#38343b">
 <meta name="description" content="Download audio MP3 dari tautan publik yang didukung ARYANZZ. Tempel link, periksa pilihan audio yang tersedia, lalu simpan di HP atau komputer."><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"><meta name="author" content="ARYANZZ">
 <link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/download-mp3"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta property="og:type" content="website"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="ARYANZZ Downloader"><meta property="og:url" content="https://aryanzz-donwloader.aryanz.workers.dev/download-mp3"><meta property="og:title" content="Download MP3 Online dari Link | ARYANZZ"><meta property="og:description" content="Download audio MP3 dari tautan publik yang didukung ARYANZZ. Tempel link, periksa pilihan audio yang tersedia, lalu simpan di HP atau komputer."><meta property="og:image" content="https://aryanzz-donwloader.aryanz.workers.dev/og-cover.svg"><meta property="og:image:alt" content="Download MP3 Online dari Link | ARYANZZ">
@@ -65,6 +65,16 @@ details{padding:15px 0;border-top:1px solid #263b57}details:first-of-type{border
 summary{cursor:pointer;font-weight:800;color:#f1f6ff}details p{margin:10px 0 0}
 footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line);color:#91a2bc;font-size:13px}footer a{margin-right:14px}
 @media(max-width:600px){.shell{width:min(100% - 24px,920px);padding-top:16px}.top{margin-bottom:20px}.hero{padding-top:12px}.lead{font-size:16px}.content-section,.faq{padding:17px}.home-link{font-size:12px;padding:7px 11px}}
+
+/* Glass public informational page, independent from app shell. */
+:root{--bg:#38343b;--panel:#453b44;--line:#a18a94;--text:#faf4ed;--muted:#e4d6cf;--blue:#e9bea0;--cyan:#e9bea0;background:#38343b!important;color:#faf4ed!important}
+html body{background:radial-gradient(850px 440px at 85% -5%,#76505d 0%,transparent 65%),#38343b!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc,main){border-color:#a18a94!important;color:#faf4ed!important}
+html body :is(.card,.content-section,.faq,.toc){background:linear-gradient(145deg,#554650,#403b42)!important}
+html body :is(p,li,small,.lead,.breadcrumb){color:#e4d6cf!important}
+html body :is(.brand,.kicker,a,code){color:#f7d4bd!important}
+html body :is(a.cta,.music-icon){background:linear-gradient(145deg,#a66880,#6d4b56)!important;color:#fff4e8!important;border-color:#c99ba3!important}
+html body :is(a,summary):focus-visible{outline:3px solid #e9bea0!important;outline-offset:3px!important}
 </style>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
 </head>

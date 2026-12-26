@@ -13,3 +13,11 @@ video{display:block;max-height:14rem;width:100%;margin-bottom:1rem;border-radius
 #audioStudioProgressTrack{height:.5rem;border-radius:.5rem;background:#101827;overflow:hidden}
 #audioStudioProgressBar{width:0;height:100%;background:#8dbeff}
 #audioStudioResult a{display:inline-block;font-weight:700;padding:.5rem 0}
+/* Independent conversion page keeps its actual native media preview unpainted. */
+:root{background:#38343b;color:#faf4ed}
+section{background:linear-gradient(145deg,#554650,#403b42);border-color:#a18a94}
+p,.kicker,a{color:#f1e4da}
+input,select,button{background:#403b42;color:#faf4ed;border-color:#a18a94}
+#audioStudioConvert{background:#e9bea0;color:#382a24}
+#audioStudioProgressTrack{background:#352d35}
+#audioStudioProgressBar{background:#e9bea0}
