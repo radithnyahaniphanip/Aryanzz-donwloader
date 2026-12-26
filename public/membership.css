@@ -684,3 +684,15 @@ body #membership.ary-membership-panel #membershipPlans.ary-membership-plan-grid{
  #membership #membershipPlans>.ary-membership-plan{transition:none!important;animation:none!important;transform:none!important}
  #membership :is(button,a){transition:none!important;transform:none!important;animation:none!important}
 }
+
+/* Dedicated route chrome has several older repeated-ID reset selectors. Keep
+   this membership palette authoritative even when those sheets load later. */
+html body #toolsArea#toolsArea #membership#membership.ary-membership-panel{
+ background-color:var(--member-canvas)!important;background-image:none!important;
+ color:var(--member-ink)!important;border:0!important;
+}
+html body #toolsArea#toolsArea #membership#membership.ary-membership-panel .ary-membership-hero{
+ background-color:var(--member-slate)!important;
+ background-image:radial-gradient(ellipse 80% 170% at 100% 0%,#738f7466,transparent 65%)!important;
+ color:var(--member-on-dark)!important;border:0!important;
+}
