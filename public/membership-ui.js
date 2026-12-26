@@ -499,7 +499,29 @@
     compare();
   }
 
-  function renderPlans() {
+  // Original tier emblems; decorative only. Prices and benefit data remain catalog-driven.
+  const planCoverShapes = Object.freeze({
+    starter:'<path d="M248 109 Q198 103 203 55 Q252 48 268 16 Q290 77 248 109Z" fill="currentColor" fill-opacity=".26" stroke="currentColor" stroke-width="2"/><path d="M222 111 Q246 77 266 33 M240 87 L222 68 M249 66 L274 58" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M241 105 Q263 103 280 86" fill="none" stroke="currentColor" stroke-width="2"/>',
+    pro:'<path d="M240 16 L290 56 L240 112 L190 56Z" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="2.5"/><path d="M190 56 H290 M240 16 L219 56 L240 112 L261 56Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M210 41 L240 16 L269 41" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    ultra:'<circle cx="240" cy="63" r="32" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="2.4"/><ellipse cx="240" cy="63" rx="66" ry="21" transform="rotate(-27 240 63)" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="240" cy="63" rx="61" ry="17" transform="rotate(32 240 63)" fill="none" stroke="currentColor" stroke-opacity=".55"/><path d="M240 40 L245 58 L263 63 L245 68 L240 86 L235 68 L217 63 L235 58Z" fill="currentColor"/><circle cx="189" cy="90" r="4.5" fill="currentColor"/>',
+    max:'<path d="M186 42 L215 65 L240 23 L265 65 L294 42 L281 98 H199Z" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M200 108 H280 M215 65 L228 98 M265 65 L252 98" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M240 51 L246 67 L240 83 L234 67Z" fill="currentColor"/><circle cx="186" cy="42" r="4" fill="currentColor"/><circle cx="294" cy="42" r="4" fill="currentColor"/>'
+  });
+  const periodCoverShapes=Object.freeze({
+    weekly:'<path d="M0 104 L160 6 M10 126 L170 28 M42 126 L186 38" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><path d="M18 111 H28 M34 111 H44 M50 111 H60 M66 111 H76 M82 111 H92 M98 111 H108 M114 111 H124" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    monthly:'<path d="M-45 125 Q82 -68 199 124 M-30 125 Q84 -43 183 125 M-15 125 Q84 -18 167 125" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/><path d="M18 111 H46 M54 111 H82 M90 111 H118 M126 111 H154" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    yearly:'<circle cx="63" cy="66" r="49" fill="none" stroke="currentColor" stroke-opacity=".34"/><circle cx="63" cy="66" r="60" fill="none" stroke="currentColor" stroke-opacity=".2"/><path d="M63 12 V120 M9 66 H117 M25 28 L101 104 M101 28 L25 104" stroke="currentColor" stroke-opacity=".32"/><circle cx="63" cy="66" r="35" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 6"/>'
+  });
+  function makePlanCover(planId,period,motion) {
+    const cover=make("div","ary-membership-cover");
+    cover.setAttribute("aria-hidden","true");
+    cover.dataset.coverMotion=motion||"none";
+    const artwork=planCoverShapes[planId]||planCoverShapes.starter;
+    const contour=periodCoverShapes[period]||periodCoverShapes.weekly;
+    cover.innerHTML='<svg viewBox="0 0 320 128" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true"><g class="ary-cover-contours">'+contour+'</g><g class="ary-cover-emblem">'+artwork+'</g><path d="M305 15 V25 M300 20 H310 M178 99 V109 M173 104 H183" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    return cover;
+  }
+
+  function renderPlans(motion, selectedPlanId) {
     const grid = byId("membershipPlans");
     grid.replaceChildren();
     const plans = state.catalog && Array.isArray(state.catalog.plans) ? state.catalog.plans : [];
@@ -507,6 +529,8 @@
       const price = priceForPeriod(plan, state.period);
       const card = make("article", "ary-membership-plan" + (plan.id === "pro" ? " is-popular" : ""));
       card.dataset.planId=plan.id;
+      card.dataset.billingPeriod=state.period;
+      card.append(makePlanCover(plan.id,state.period,motion==='select'&&selectedPlanId!==plan.id?'none':motion));
       const top = make("div", "ary-membership-plan-top");
       const identity=make("div","ary-membership-plan-identity");
       const mark=make("span","ary-membership-plan-mark");mark.setAttribute("aria-hidden","true");
@@ -610,7 +634,7 @@
     state.cart = { planId: plan.id, period: state.period, offerVersion:state.catalog?.offerVersion||"" };
     persistCart();
     renderCart();
-    renderPlans();
+    renderPlans("select",plan.id);
     byId("membershipCart").hidden = false;
     byId("membershipCartToggle").setAttribute("aria-expanded", "true");
     setMessage(replaced
@@ -1465,7 +1489,7 @@ ${isTrakteer
         money(price) + " untuk " + periodDuration(period,plan.id) + ".";
       if(state.paymentConfig?.provider==="Trakteer"&&!byId("membershipCheckout").hidden)void refreshTrakteerQuote();
     }
-    renderPlans();
+    renderPlans("period");
     byId("membershipPlans").scrollLeft = 0;
     window.requestAnimationFrame(syncPlanNavigation);
   }
