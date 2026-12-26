@@ -40,9 +40,17 @@ try{for(const width of [320,360,390,768,1024,1440]){
  function duration(plan,period){return period==='weekly'?plan.weeklyDurationDays:period==='yearly'?plan.yearlyDurationDays:plan.durationDays}
  const comparison=p.locator('#membershipComparison');await comparison.waitFor({state:'visible'});await comparison.locator('summary').click();
  await p.locator('#membershipCompareA').selectOption('max');await p.locator('#membershipCompareB').selectOption('pro');
+ const coverIdentities=new Set();
  for(const [period,tab] of [['weekly','membershipWeekly'],['monthly','membershipMonthly'],['yearly','membershipYearly']]){
   await p.locator('#'+tab).click();assert.equal(await plans.count(),4);
   for(let i=0;i<4;i++){const body=await plans.nth(i).innerText();assert.ok(!/KREDIT PAKET|AKSES SHIRO|kredit Shiro/i.test(body));assert.match(body,/ALAT & MANFAAT/);assert.ok(body.includes(catalog.plans[i].periodBenefits[period][0]));assert.ok(await plans.nth(i).evaluate(e=>e.scrollWidth<=e.clientWidth+2));assert.equal(await plans.nth(i).locator('.ary-membership-plan-price').innerText(),money(catalog.plans[i][period+'Price']));assert.equal(await plans.nth(i).locator('.ary-membership-plan-period').innerText(),'per paket · '+duration(catalog.plans[i],period)+' hari');}
+  for(let i=0;i<4;i++){
+   const cover=plans.nth(i).locator('.ary-membership-cover');
+   const art=await cover.evaluate(el=>({markup:el.innerHTML,bg:getComputedStyle(el).backgroundImage,w:el.clientWidth,h:el.clientHeight,motion:getComputedStyle(el.querySelector('.ary-cover-emblem')).animationName,infinite:getComputedStyle(el.querySelector('.ary-cover-emblem')).animationIterationCount,aria:el.getAttribute('aria-hidden')}));
+   assert.ok(art.w>=100&&art.h>=100,'cover visible and legible at '+width+' '+period);assert.equal(art.aria,'true');
+   assert.equal(art.motion,width===768?'none':'ary-membership-cover-reveal');assert.notEqual(art.infinite,'infinite');
+   coverIdentities.add(art.markup+'|'+art.bg);
+  }
   const cards=comparison.locator('.ary-membership-compare-card');assert.equal(await cards.count(),2);
   for(const [i,id] of ['max','pro'].entries()){const plan=catalog.plans.find(x=>x.id===id);const c=cards.nth(i);assert.equal(await c.getAttribute('data-plan-id'),id);assert.equal(await c.locator('.ary-membership-compare-price').innerText(),money(plan[period+'Price']));assert.equal(await c.locator('.ary-membership-compare-duration').innerText(),'Akses '+duration(plan,period)+' hari');assert.deepEqual(await c.locator('li').allTextContents(),plan.periodBenefits[period]);}
   assert.ok(await p.locator('#membershipPlans').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'pricing grid must not horizontally scroll');
@@ -50,8 +58,11 @@ try{for(const width of [320,360,390,768,1024,1440]){
   if(width===768)assert.equal(await plans.nth(1).evaluate(e=>getComputedStyle(e).animationName),'none');
   if([390,1440].includes(width)&&period==='weekly')await p.screenshot({path:'/tmp/member-tool-offer-'+width+'.png',fullPage:true});
  }
+ assert.equal(coverIdentities.size,12,'all 12 unique edition covers');
  await p.locator('#membershipWeekly').click();await plans.first().getByRole('button',{name:/Tambah ke keranjang/}).click();assert.equal(await p.locator('#membershipCartCount').innerText(),'1');assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('aryanzz_membership_cart_v1')).offerVersion),MEMBERSHIP_OFFER_VERSION);
  assert.equal(await plans.first().getAttribute('data-cart-selected'),'true');
+ assert.equal(await plans.first().locator('.ary-cover-emblem').evaluate(e=>getComputedStyle(e).animationName),width===768?'none':'ary-membership-cover-select');
+ assert.equal(await plans.nth(1).locator('.ary-cover-emblem').evaluate(e=>getComputedStyle(e).animationName),'none');
  assert.equal(await plans.first().locator('.ary-membership-select').getAttribute('aria-pressed'),'true');
  assert.equal(await p.locator('#membershipCartTotal').innerText(),money(catalog.plans[0].weeklyPrice));
  await p.locator('#membershipCartCheckout').click();await p.locator('#membershipCheckout').waitFor({state:'visible'});
@@ -73,5 +84,5 @@ try{for(const width of [320,360,390,768,1024,1440]){
  if(width===390)await p.screenshot({path:'/tmp/member-checkout-390.png',fullPage:true});
  // Actual tool rank access after fixture verified membership. No real invoice.
  for(const [tier,n] of [['starter',1],['pro',2],['ultra',3],['max',4]]){membership={tier,planName:tier,status:'active',billingPeriod:'weekly',expiresAt:Date.now()+86400000};await p.evaluate(()=>window.ARYANZZMembership.refresh());for(const [j,required] of ['starter','pro','ultra','max'].entries())assert.equal(await p.evaluate(t=>window.ARYANZZMembership.canAccess(t),required),j<n);}
- assert.equal(checkoutRequests,0);assert.deepEqual(errors,[]);console.log('PASS',width,'12 exact period cards, comparison, responsive glass palette, safe checkout methods, actual tier gates; zero order requests');await ctx.close();
+ assert.equal(checkoutRequests,0);assert.deepEqual(errors,[]);console.log('PASS',width,'12 distinct cover designs, one-shot motion, exact period cards, comparison, responsive glass palette, safe checkout methods, actual tier gates; zero order requests');await ctx.close();
 }}finally{await browser.close();await new Promise(r=>server.close(r))}

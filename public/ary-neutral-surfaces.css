@@ -325,3 +325,79 @@ html body #shiroDevelopmentNotice#shiroDevelopmentNotice button{background:#604e
 }
 @keyframes aryGlassCopy{0%{transform:scale(.93);filter:brightness(.98)}60%{transform:scale(1.045);filter:brightness(1.25)}100%{transform:none;filter:none}}
 @keyframes aryGlassProgressDone{0%{filter:brightness(.95)}50%{filter:brightness(1.32)}100%{filter:none}}
+
+/* V6 refinement: actual Home inputs, status panels, buttons and neutral icons.
+   Theme picker custom settings and third-party marks remain unaffected. */
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(.label,#linkModePanel .label,#titleModePanel .label){color:#f5e5da!important;-webkit-text-fill-color:#f5e5da!important}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds,
+html body:not([data-ary-theme="custom"]) #home#home #aryanzzNetworkMode{
+ background:linear-gradient(145deg,#51434c,#403b42)!important;border:1px solid #a18a94!important;color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds :is(strong,.ary-link-kinds-help),
+html body:not([data-ary-theme="custom"]) #home#home #aryanzzNetworkMode :is(strong,small){color:#f1e4da!important;-webkit-text-fill-color:#f1e4da!important}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds .ary-link-kinds-mark{
+ background:#64505a!important;color:#ffe3c9!important;border:1px solid #b58d96!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds[data-state="success"]{border-color:#8eb9a6!important}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds[data-state="success"] .ary-link-kinds-mark{background:#376353!important;color:#eafff2!important;border-color:#8eb9a6!important}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds[data-state="unknown"]{border-color:#d3ae7e!important}
+html body:not([data-ary-theme="custom"]) #home#home #linkMediaKinds[data-state="unknown"] .ary-link-kinds-mark{background:#70502d!important;color:#fff0d1!important;border-color:#d3ae7e!important}
+html body:not([data-ary-theme="custom"]) #home#home #aryanzzNetworkMode button[data-network-mode]{
+ background:#5c4c56!important;border:1px solid #ad929b!important;color:#faf4ed!important;-webkit-text-fill-color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #aryanzzNetworkMode button[data-network-mode][aria-pressed="true"]{
+ background:#e9bea0!important;border-color:#f4d2b4!important;color:#382a24!important;-webkit-text-fill-color:#382a24!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #platformPicker.v736-platforms>.v736-platform:is(.active,[aria-pressed="true"]){
+ background:#e9bea0!important;border:1px solid #ffe1be!important;color:#382a24!important;box-shadow:inset 0 1px #fff7,0 0 0 1px #db9f8d66!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #platformPicker.v736-platforms>.v736-platform:focus-visible{
+ outline:2px solid #ffe1be!important;outline-offset:2px!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #platformPicker [data-platform="all"]>.v736-logo{
+ background:linear-gradient(145deg,#b06c80,#704854)!important;color:#fff8ee!important;border:1px solid #f1c9a9!important;box-shadow:inset 0 1px #fff5!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .home-shortcuts .shortcut :is(.shortcut-icon,.shortcut-arrow){
+ color:#ffe2c5!important;-webkit-text-fill-color:#ffe2c5!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .home-shortcuts .shortcut .shortcut-icon{
+ background:linear-gradient(145deg,#a66880,#6d4b56)!important;border:1px solid #ce9ba8!important;box-shadow:inset 0 1px #fff3!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #downloadResult .ary-link-kind-result:not(.warning){background:#50424d!important;color:#faf4ed!important;border-color:#a18a94!important}
+html body:not([data-ary-theme="custom"]) #home#home :is(.v674-download-mark,.ary-field-clear){background:#66515b!important;color:#ffe2c5!important}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(input.field,textarea.field):-webkit-autofill{
+ -webkit-box-shadow:0 0 0 1000px #3d3941 inset!important;-webkit-text-fill-color:#faf4ed!important;caret-color:#faf4ed!important;
+}
+
+/* Consistent Glass across all three Home workflows, including asynchronous
+   results. Native media/player canvases and third-party visual marks are not
+   recolored; status warning/success keep distinct semantic contrast. */
+html body:not([data-ary-theme="custom"]) #home#home .v674-download :is(#linkModePanel,#titleModePanel,#playlistModePanel){
+ background:linear-gradient(145deg,#51434c,#403b42)!important;border:1px solid #a18a94!important;color:#faf4ed!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v674-mode-switch button:not(.active){background:#4d424c!important;color:#f1e4da!important;-webkit-text-fill-color:#f1e4da!important}
+html body:not([data-ary-theme="custom"]) #home#home .v674-download .v674-mode-switch button:is(.active,[aria-selected="true"]){background:#e9bea0!important;color:#382a24!important;border-color:#ffe1be!important}
+html body:not([data-ary-theme="custom"]) #home#home :is(#url,#titleSearch,#playlistQuery):focus-visible{outline:2px solid #e9bea0!important;outline-offset:2px!important;box-shadow:none!important;border-color:#d4ab98!important}
+html body:not([data-ary-theme="custom"]) #home#home #playlistModePanel :is(label,h3){color:#f5e5da!important;-webkit-text-fill-color:#f5e5da!important}
+html body:not([data-ary-theme="custom"]) #home#home :is(#titleSearchResults,#playlistModePanel,#downloadResult) :is(.v674-search-result,.v674-search-loading,.v674-search-empty,.ary-playlist-result,.ary-playlist-item,.ary-playlist-official-embed,.ary-playlist-fallback,.ary-audio-native-card,.youtube-result,.ary-audio-v2){
+ background:linear-gradient(145deg,#584852,#403b42)!important;color:#faf4ed!important;border:1px solid #a18a94!important;box-shadow:none!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home :is(#titleSearchResults,#playlistModePanel,#downloadResult) :is(.v674-title-help,.v737-media-result p,.ary-playlist-body small,.youtube-title,.youtube-note,.youtube-quality-hint,.download-progress-meta,.ary-download-progress-label):not(.warning){color:#f1e4da!important;-webkit-text-fill-color:#f1e4da!important}
+html body:not([data-ary-theme="custom"]) #home#home :is(#playlistModePanel,#downloadResult) :is(.tag,.youtube-quality-hint,.youtube-note,.download-progress-meta):not(.warning):not(.error){
+ background:#4e424b!important;color:#f5e5da!important;border-color:#a18a94!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #downloadResult .progress-track{
+ background:#352d35!important;border-color:#a18a94!important;box-shadow:inset 0 1px 3px #251f26aa!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #downloadResult .progress-track:not(.is-failed):not([aria-valuenow="100"]) .progress-fill{
+ background:linear-gradient(90deg,#bd8796,#e9bea0,#f3d7b0)!important;box-shadow:0 0 12px #e9bea055!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home #downloadResult .progress-track:not(.is-failed)[aria-valuenow="100"] .progress-fill{
+ background:linear-gradient(90deg,#43836c,#9fd6bc)!important;box-shadow:0 0 12px #9fd6bc55!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home :is(#playlistModePanel,#downloadResult,#titleSearchResults) :is(.warning,[data-kind="warning"]){
+ background:#513b28!important;color:#fff0d1!important;-webkit-text-fill-color:#fff0d1!important;border-color:#d3ae7e!important;
+}
+html body:not([data-ary-theme="custom"]) #home#home :is(#playlistModePanel,#downloadResult,#titleSearchResults) :is(.error,[data-kind="error"]){
+ background:#603d47!important;color:#ffe4e5!important;-webkit-text-fill-color:#ffe4e5!important;border-color:#e6a1a9!important;
+}

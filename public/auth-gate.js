@@ -303,8 +303,8 @@
   }
   function updatePremiumAuthCopy(id){
     const copy={
-      aryLoginForm:["MASUK","Selamat datang kembali","Gunakan nama pengguna atau email dan password. Akun lama juga tetap dapat masuk."],
-      aryRegisterForm:["DAFTAR","Mulai dengan akun baru","Pilih nama pengguna dan password pribadi."],
+      aryLoginForm:["MASUK","Masuk","Gunakan nama pengguna atau email dan password. Akun lama juga tetap dapat masuk."],
+      aryRegisterForm:["DAFTAR","Buat akun","Pilih nama pengguna dan password pribadi."],
       aryResetStartForm:["PEMULIHAN","Pulihkan akses","Periksa nama pengguna atau email untuk memulihkan akun."],
       aryLegacyVerifyForm:["VERIFIKASI","Pindahkan akun lama","Verifikasi kode email agar ID dan data lama tetap dipertahankan."],
       aryRegisterVerifyForm:["VERIFIKASI","Verifikasi akun","Masukkan kode yang dikirim untuk menyelesaikan pendaftaran."],
@@ -320,16 +320,69 @@ function glassAccountScene(kind){
  const sign='✦';
  return `<svg class="g-sculpture" viewBox="0 0 500 280" aria-hidden="true"><defs><linearGradient id="${kind}-g-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0c6"/><stop offset=".33" stop-color="#b18f9c"/><stop offset=".68" stop-color="#795766"/><stop offset="1" stop-color="#cb967a"/></linearGradient><linearGradient id="${kind}-g-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5dfd8" stop-opacity=".62"/><stop offset=".55" stop-color="#c48caa" stop-opacity=".16"/><stop offset="1" stop-color="#e9bea0" stop-opacity=".5"/></linearGradient><radialGradient id="${kind}-g-glow"><stop stop-color="#e9bea0" stop-opacity=".65"/><stop offset="1" stop-color="#e9bea0" stop-opacity="0"/></radialGradient><filter id="${kind}-g-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter></defs><ellipse cx="260" cy="240" rx="142" ry="20" fill="#25212b" opacity=".6" filter="url(#${kind}-g-shadow)"/><ellipse class="g-ring" cx="250" cy="140" rx="194" ry="101" transform="rotate(-17 250 140)" stroke="#e4c5b379" stroke-width="1" fill="none"/><ellipse cx="250" cy="140" rx="170" ry="75" transform="rotate(22 250 140)" stroke="#f0d0cd47" stroke-width="1" fill="none"/><circle cx="252" cy="141" r="124" fill="url(#${kind}-g-glow)" opacity=".52"/><g class="g-core"><path d="M250 30 352 86v108l-102 56-102-56V86z" fill="url(#${kind}-g-metal)" fill-opacity=".7" stroke="#f5d9c9" stroke-opacity=".66" stroke-width="1.7"/><path d="M250 43 340 93v94l-90 50-90-50V93z" fill="url(#${kind}-g-glass)" stroke="#fff4"/><path d="M250 30v111l102 53M148 86l102 55 102-55M250 141l-102 53" fill="none" stroke="#fff7" stroke-width="1.2"/><rect x="198" y="87" width="108" height="108" rx="35" fill="#49404c" fill-opacity=".72" stroke="#f5d4bd9e" stroke-width="2" transform="rotate(-7 252 141)"/><text x="251" y="166" fill="#f5d3b8" font-size="75" text-anchor="middle" font-weight="800" font-family="system-ui">${sign}</text></g><circle cx="104" cy="127" r="4" fill="#ffefd3"/><circle cx="381" cy="102" r="4" fill="#fff1df" opacity=".84"/></svg>`
 }
+  let compactMembershipEpoch=0;
+  function paintCompactProfile(user){
+    const shell=$("aryCompactProfile");if(!shell)return;
+    const member=!!user&&!user.guest&&user.role!=="guest";
+    shell.dataset.mode=member?"member":"guest";
+    $("aryCompactName").textContent=member?String(user.fullName||"Pengguna ARYANZZ"):"Selamat datang";
+    $("aryCompactHandle").textContent=member?(user.username?"@"+user.username:storedEmail(user)||"Akun ARYANZZ"):"Masuk untuk menyambungkan akun dan membership.";
+    $("aryAccountOpen").textContent="Masuk / Daftar";
+    const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
+    $("aryAccountOpen").hidden=member;
+    $("aryAccountOpen").disabled=false;
+    $("aryCompactMembership").hidden=!member;
+    $("aryCompactSecurity").hidden=!member;
+    $("aryCompactMembershipStatus").textContent="Memeriksa membership…";
+    const epoch=++compactMembershipEpoch;
+    if(member)void refreshCompactMembership(epoch,user.id);
+  }
+  async function refreshCompactMembership(epoch,userId){
+    try{
+      const data=await get("/api/membership/me");
+      if(epoch!==compactMembershipEpoch||window.aryanzzAuthUser?.id!==userId)return;
+      const m=data.membership;
+      $("aryCompactMembershipStatus").textContent=m?.status==="active"?(m.planName||m.tier||"Aktif")+" · Aktif":m?.status==="expired"?"Paket berakhir":m?.status==="free"||m?.tier==="free"?"Free":"Status belum tersedia";
+    }catch{if(epoch===compactMembershipEpoch)$("aryCompactMembershipStatus").textContent="Status belum tersedia";}
+  }
+  function installCompactProfile(profile){
+    const cover=profile.querySelector(".ary-profile2-cover");
+    // Small CI fixtures omit the full profile markup; don't create duplicates.
+    if(!cover||!$("aryAccountOpen")||$("aryCompactProfile"))return;
+    profile.classList.add("ary-profile-compact");
+    const shell=document.createElement("section");shell.id="aryCompactProfile";shell.dataset.mode="guest";
+    shell.innerHTML='<header class="ary-compact-title"><h1>Profil</h1></header><div class="ary-compact-hero"><div class="ary-compact-art"></div><div class="ary-compact-identity"><h2 id="aryCompactName">Selamat datang</h2><p id="aryCompactHandle">Masuk untuk menyambungkan akun dan membership.</p><div id="aryCompactAccess"></div></div></div><div id="aryCompactMembership" class="ary-compact-membership" hidden><span class="ary-compact-gem" aria-hidden="true">✦</span><div><b>Membership</b><p id="aryCompactMembershipStatus" role="status">Memeriksa membership…</p></div><button type="button" id="aryCompactMembershipOpen" aria-label="Buka membership">Lihat paket ›</button></div><details id="aryCompactSecurity" class="ary-compact-security" hidden><summary>Keamanan & privasi</summary><div id="aryCompactSecurityBody"></div></details>';
+    // Only existing nodes move. All saved profile/device data remain untouched.
+    shell.querySelector(".ary-compact-art").append(cover);
+    shell.querySelector("#aryCompactAccess").append($("aryAccountOpen"));
+    const security=shell.querySelector("#aryCompactSecurityBody");
+    for(const node of [$("aryLoginNameSetup"),profile.querySelector(".ary-account-danger-zone"),$("accountLogout")])if(node)security.append(node);
+    // The deletion dialog needs to sit outside the disclosure, but keep it in
+    // the compact subtree so the original modal handlers continue to work.
+    if($("aryAccountDeleteDialog"))shell.append($("aryAccountDeleteDialog"));
+    profile.prepend(shell);
+    for(const node of [...profile.children])if(node!==shell){node.classList.add("ary-compact-retired");node.inert=true;}
+    const authButton=$("aryAccountOpen");authButton.textContent="Masuk / Daftar";
+    $("aryCompactMembershipOpen")?.addEventListener("click",()=>{
+      const nav=document.querySelector('[data-nav="membership"],[data-target="membership"],[data-tool="membership"],[href="/tools/membership"]');
+      if(nav)nav.click();else location.href="/tools/membership";
+    });
+    window.addEventListener("aryanzz:membership-updated",()=>{
+      const user=window.aryanzzAuthUser;if(user&&!user.guest&&user.role!=="guest")void refreshCompactMembership(++compactMembershipEpoch,user.id);
+    });
+    window.addEventListener("aryanzz:auth-change",()=>paintCompactProfile(window.aryanzzAuthUser||null));
+    paintCompactProfile(window.aryanzzAuthUser||null);
+  }
   function installPremiumAccountDesign(){
     const setText=(selector,label)=>{const el=gate?.querySelector(selector);if(el)el.textContent=label;};
-    gate.classList.add("ary-auth-premium");
+    gate.classList.add("ary-auth-premium","ary-auth-compact");
     const aside=gate.querySelector(".ary-auth-aside");if(aside&&!aside.querySelector(".g-sculpture"))aside.insertAdjacentHTML("beforeend",glassAccountScene("auth"));
     const logo=gate.querySelector(".ary-auth-logo");if(logo)logo.textContent="A";
     installPremiumKeyboard();installCapsLockNotice();
     [["aryRegPassword","aryRegPasswordConfirm"],["aryResetPassword","aryResetPasswordConfirm"],["aryLegacyResetPassword","aryLegacyResetPasswordConfirm"]].forEach(pair=>installPasswordGuidance(...pair));
     setText(".ary-auth-brand small","RUANG AKUN");
     setText(".ary-auth-aside-kicker","RUANG AKUN PRIBADI");
-    setText(".ary-auth-aside-copy h2","Akunmu, ruangmu.");
+    setText(".ary-auth-aside-copy h2","Satu ruang, seluruh aksesmu.");
     setText(".ary-auth-aside-copy>p","Masuk untuk mengelola akun, profil, dan membership ARYANZZ.");
     const benefits=gate.querySelectorAll(".ary-auth-benefit");
     const details=[
@@ -355,31 +408,8 @@ function glassAccountScene(kind){
       event.preventDefault();const form=event.currentTarget,button=form.querySelector("button"),result=$("aryLoginNameResult");
       button.disabled=true;try{const data=await post("/api/auth/username",{username:$("aryLoginNameNew").value,password:$("aryLoginNamePassword").value});$("aryLoginNamePassword").value="";setUser(data.user,false);result.textContent="Nama pengguna tersimpan.";}catch(error){result.textContent=error.message;}finally{button.disabled=false;}
     });
-    const header=profile.querySelector(".ary-profile2-header"),copy=header?.querySelector("div"),heading=copy?.querySelector("h1");
-    if(copy&&heading&&!copy.querySelector(".ary-profile-studio-note")){
-      heading.textContent="Profil";
-      const kicker=document.createElement("span");kicker.className="ary-profile-studio-kicker";kicker.textContent="PROFIL ARYANZZ";
-      const description=document.createElement("p");description.className="ary-profile-studio-note";description.textContent="Kelola profil dan perangkat.";
-      copy.insertBefore(kicker,heading);copy.append(description);
-    }
-    if(header&&!$("aryProfileAccountShortcut")){
-      const shortcut=document.createElement("button");shortcut.id="aryProfileAccountShortcut";shortcut.type="button";
-      shortcut.className="ary-profile-studio-account";shortcut.textContent="Masuk / Daftar";shortcut.setAttribute("aria-label","Buka akses akun");
-      shortcut.addEventListener("click",()=>{
-        const main=$("aryAccountOpen");
-        if(main&&!main.disabled){main.click();return;}
-        const row=profile.querySelector(".ary-profile-signin-row");
-        const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        row?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"center"});
-        $("accountLogout")?.focus({preventScroll:true});
-      });
-      header.append(shortcut);
-    }
-    installProfileJumpLinks(profile,header);
-    const personal=profile.querySelector(".ary-profile2-details .ary-profile2-card-heading>div>span");
-    if(personal)personal.textContent="EDIT PROFIL";
-    const device=profile.querySelector(".ary-profile2-device-heading>div>span");
-    if(device)device.textContent="PRIVASI & KEAMANAN";
+    installCompactProfile(profile);
+
   }
   function showStep(id) {
     // One and only one active form: hidden HTML alone was overridden by

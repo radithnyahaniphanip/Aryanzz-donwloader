@@ -101,11 +101,11 @@ assert.match(authCss,/prefers-reduced-motion:reduce/);
 assert.match(authCss,/font-size:16px!important/,"Mobile text fields must avoid zoom");
 assert.match(profileCss,/ary-profile-premium/);
 assert.match(client,/installPremiumAccountDesign\(\);/);
-assert.match(client,/if\(main&&!main\.disabled\)\{main\.click\(\);return;\}/,"Profile shortcut must open the real account flow");
-const copyFn=client.slice(client.indexOf("  function updatePremiumAuthCopy("),client.indexOf("  function installPremiumAccountDesign("));
+assert.match(client,/querySelector\("#aryCompactAccess"\).append\(\$\("aryAccountOpen"\)\)/,"Compact profile retains real account button");
+const copyFn=client.slice(client.indexOf("  function updatePremiumAuthCopy("),client.indexOf("  let compactMembershipEpoch="));
 const copyNodes={span:{textContent:""},title:{textContent:""},p:{textContent:""}};
 const copyContext={$:id=>id==="aryAuthTitle"?copyNodes.title:id==="aryAuthIntro"?{querySelector:key=>copyNodes[key]}:null};
-for(const [step,title] of Object.entries({aryLoginForm:"Selamat datang kembali",aryRegisterForm:"Mulai dengan akun baru",aryResetStartForm:"Pulihkan akses",aryLegacyVerifyForm:"Pindahkan akun lama",aryRegisterVerifyForm:"Verifikasi akun",aryResetVerifyForm:"Buat password baru"})){
+for(const [step,title] of Object.entries({aryLoginForm:"Masuk",aryRegisterForm:"Buat akun",aryResetStartForm:"Pulihkan akses",aryLegacyVerifyForm:"Pindahkan akun lama",aryRegisterVerifyForm:"Verifikasi akun",aryResetVerifyForm:"Buat password baru"})){
   runInNewContext(copyFn+";updatePremiumAuthCopy("+JSON.stringify(step)+");",copyContext);
   assert.equal(copyNodes.title.textContent,title);
   assert.ok(copyNodes.p.textContent.length>10);
@@ -119,7 +119,7 @@ const neutralCss=fs.readFileSync(new URL("../public/ary-neutral-surfaces.css",im
 assert.match(neutralCss,/--ary-chrome-border/);
 assert.match(profileCss,/--pp-bg:#38343b;--pp-card:#454048/);
 assert.match(profileCss,/ary-profile-jump-nav/);
-assert.match(client,/installProfileJumpLinks\(profile,header\)/);
+assert.match(client,/installCompactProfile\(profile\)/);
 assert.match(client,/event\.key==="Escape"/);
 assert.match(client,/installPasswordGuidance/);
 const policies=[client.slice(client.indexOf("  function validPassword("),client.indexOf("  function passwordStrength(")),client.slice(client.indexOf("  function passwordRuleResults("),client.indexOf("  function installPasswordGuidance("))].join("\n");
