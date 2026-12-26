@@ -2,7 +2,7 @@ import assert from "node:assert/strict";import fs from "node:fs";import vm from 
 const source=fs.readFileSync(new URL("../public/workspace-navigation.js",import.meta.url),"utf8");
 const html=fs.readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
 const cardClick=source.slice(source.indexOf('const card=origin?.closest("#toolGrid .tool[data-panel]")'),source.indexOf('const navButton=origin?.closest("[data-nav]")'));
-assert.match(cardClick,/if\(card\.dataset\.panel==="aiStudio"\)\{showShiroDevelopmentNotice\(\);return;\}/);
+assert.match(cardClick,/\n\s*if\(card\.dataset\.panel==="aiStudio"\)\{showShiroDevelopmentNotice\(\);return;\}/);
 assert.ok(!cardClick.includes("shiro-aryanzz.aryanz.workers.dev"));
 assert.ok(cardClick.indexOf('card.dataset.panel==="aiStudio"')<cardClick.indexOf('const url="/tools/"'));
 assert.match(source,/aiStudio:"shiro-aryanzz"/);assert.match(html,/id="aiStudio"/);
