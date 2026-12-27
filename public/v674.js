@@ -504,19 +504,33 @@ async function downloadSearchResultMp4(item,platform,button,status){
  const requestNumber=searchRequestId;
  const original=button.textContent;
  button.disabled=true;button.textContent="Memeriksa MP4…";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="tag";cancel.textContent="Batalkan pemeriksaan";
+ cancel.addEventListener("click",()=>{ctl.abort();status.textContent="Pemeriksaan dibatalkan.";button.disabled=false;button.textContent=original;cancel.remove();},{once:true});
+ button.after(cancel);
  try{
   let media=null,lastError="";
   for(const fast of [true,false]){
    if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
    status.textContent=fast?"Memeriksa tautan MP4 asli…":"Sumber utama tidak memberi MP4; mencoba penyedia alternatif…";
-   const response=await fetch("/api/platform/info",{
+   let response;
+   try{response=await fetch("/api/platform/info",{
     method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
     body:JSON.stringify({url:post.href,expectedPlatform:source,fast}),
-    signal:mediaAbortSignal([ctl.signal],fast?19000:28000),
+    signal:mediaAbortSignal([ctl.signal],fast?40000:85000),
     cache:"no-store"
-   });
+   });}catch(error){
+    if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
+    lastError=error?.name==="TimeoutError"?"Pemeriksaan sumber melewati batas waktu.":String(error?.message||error);
+    if(fast)continue;throw new Error(lastError);
+   }
    const data=await response.json().catch(()=>({error:"Respons provider bukan JSON."}));
-   if(!response.ok){lastError=String(data.error||"Provider HTTP "+response.status);if([400,401,403,429].includes(response.status))break;continue;}
+   const accessRestricted=["CREATOR_DOWNLOAD_DISABLED","YOUTUBE_SERVER_VERIFICATION_REQUIRED","LOGIN_REQUIRED","PRIVATE_VIDEO","SECURITY_VERIFICATION_REQUIRED"].includes(String(data.code||data.errorCode||"").toUpperCase())||
+     ["login_required","source_unavailable_or_restricted","security_verification_required","private"].includes(String(data.errorType||"").toLowerCase())||
+     /sign in to confirm.{0,40}not a bot|verifikasi keamanan|security verification required/i.test(String(data.error||""));
+   if(accessRestricted){status.textContent="Sumber membatasi akses atau unduhan. Tidak ada file yang diteruskan.";return;}
+   if(!response.ok){lastError=String(data.error||"Provider HTTP "+response.status);if([400,401,403,429].includes(response.status)){
+    status.textContent=lastError.slice(0,190);return;
+   }continue;}
    media=(Array.isArray(data.formats)?data.formats:[])
     .filter(format=>format?.mode==="video"&&!format.videoOnly&&String(format.ext||"").toLowerCase()==="mp4")
     .sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0))
@@ -541,7 +555,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
    throw new Error("Tautan sumber file MP4 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(link.href);probe.searchParams.set("probe","1");
   const validation=await fetch(probe.href,{
-    signal:mediaAbortSignal([ctl.signal],18000),
+    signal:mediaAbortSignal([ctl.signal],22000),
     headers:{accept:"application/json"},cache:"no-store"
   });
   const proof=await validation.json().catch(()=>({}));
@@ -553,17 +567,18 @@ async function downloadSearchResultMp4(item,platform,button,status){
   saveTitleFile(status,link.href,(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4","⬇ Simpan MP4");
  }catch(error){
   if(!ctl.signal.aborted&&requestNumber===searchRequestId){
-   status.textContent="MP4 langsung belum tersedia. Membuka pemeriksa lengkap agar ARYANZZ dapat mencoba format lain yang benar-benar tersedia…";
-   if(!inspectSearchResultInDownloader(item,source,"video"))
-    status.textContent="MP4 belum bisa diunduh: "+String(error.message||error).slice(0,190);
+   status.textContent="MP4 belum bisa disimpan: "+String(error.message||error).slice(0,190)+". Pemeriksaan lengkap tersedia untuk memilih format lain.";
+   const retry=document.createElement("button");retry.type="button";retry.className="tag";retry.textContent="Periksa tautan lengkap";
+   retry.addEventListener("click",()=>{if(!inspectSearchResultInDownloader(item,source,"video"))status.textContent="Pemeriksa tautan belum siap. Periksa ulang hasil ini.";},{once:true});status.append(retry);
   }
  }finally{
-  mp4SearchControllers.delete(ctl);
+  mp4SearchControllers.delete(ctl);cancel.remove();
   if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}
  }
 }
 async function saveVerifiedSearchMp3(item,button,feedback){
  const previous=button.textContent;
+ const ctl=new AbortController();mp4SearchControllers.add(ctl);const requestNumber=searchRequestId;
  button.disabled=true;button.textContent="Memvalidasi MP3…";
  try{
   const original=new URL(item.url);
@@ -580,14 +595,16 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   const probe=new URL(file.href);
   probe.searchParams.set("probe","1");
   const result=await fetch(probe.href,{cache:"no-store",
-   headers:{accept:"application/json"},signal:mediaAbortSignal([],15000)});
+   headers:{accept:"application/json"},signal:mediaAbortSignal([ctl.signal],22000)});
   const check=await result.json().catch(()=>({}));
   if(!result.ok||check.valid!==true||String(check.extension||"").toLowerCase()!=="mp3"||
    !String(check.mimeType||"").toLowerCase().startsWith("audio/mpeg"))
    throw Error(check.error||"File MP3 belum terverifikasi dan mungkin sudah kedaluwarsa.");
+  if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
   feedback.textContent="File MP3 asli terverifikasi. Jika unduhan belum muncul, tekan Simpan.";
   saveTitleFile(feedback,file.href,(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3","⬇ Simpan MP3");
  }catch(error){
+  if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
   feedback.textContent="Tautan MP3 lama tidak valid: "+String(error?.message||error).slice(0,120);
   // Retry only the exact original provider, never a similarly titled remix.
   if(window.ARYANZZAudioMP3?.canDownload?.(item.url)){
@@ -596,7 +613,7 @@ async function saveVerifiedSearchMp3(item,button,feedback){
     url:item.url,title:item.title,platform:SEARCH_PLATFORM_ALIASES[item.platform]||item.platform
    },button,feedback,192);
   }
- }finally{button.disabled=false;button.textContent=previous;}
+ }finally{mp4SearchControllers.delete(ctl);if(requestNumber===searchRequestId){button.disabled=false;button.textContent=previous;}}
 }
 function render(items,target,q,unavailableCount=0,imageItems=[],append=false){
 if(!append)results.replaceChildren();
@@ -968,7 +985,7 @@ if(/^https?:\/\/\S+$/i.test(q)){
  return;
 }
 curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;
-const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
+const requestId=++searchRequestId;searchController?.abort();for(const ctl of mp4SearchControllers)ctl.abort();mp4SearchControllers.clear();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
 const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000):["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
