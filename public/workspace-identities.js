@@ -52,7 +52,7 @@ const categoryTheme={creative:"creative",personal:"personal",utility:"utility",m
 const themeLabel={
  atlas:"GUIDE STUDIO",avatar:"AVATAR LAB",shiro:"AI WORKSPACE",community:"COMMUNITY",
  privacy:"PRIVACY CENTER",speed:"NETWORK LAB",checker:"WEB CHECK",bypass:"LINK ROUTER",
- camera:"CAMERA LAB",members:"COMMUNITY DATA",membership:"MEMBERSHIP",
+ camera:"CAMERA LAB",members:"COMMUNITY DATA",membership:"PAKET",
  media:"MEDIA LIBRARY",queue:"TRANSFER QUEUE",video:"VIDEO WORKSHOP",motion:"CREATOR STUDIO",music:"MUSIC INTELLIGENCE",
  audio:"AUDIO WORKSHOP",library:"PERSONAL LIBRARY",chatmock:"CHAT DESIGN",
  lab:"UTILITY LAB",emote:"STICKER WORKSHOP",photo:"IMAGE WORKSHOP",document:"DOCUMENT DESK",

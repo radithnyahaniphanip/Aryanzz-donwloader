@@ -1,0 +1,45 @@
+name: Age eligibility and package profile QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/age-gate.js'
+      - 'src/auth.js'
+      - 'src/index.js'
+      - 'public/auth-gate.js'
+      - 'public/auth-profile-v1.css'
+      - 'public/membership-ui.js'
+      - 'public/membership.css'
+      - 'public/index.html'
+      - 'public/sw.js'
+      - 'migrations/0021_age_eligibility.sql'
+      - 'tests/age-gate-*.mjs'
+      - 'tests/package-profile-glass-browser.mjs'
+      - '.github/workflows/age-package-browser-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-age-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - name: Install pinned browser harness
+        run: |
+          dir="$RUNNER_TEMP/aryanzz-age-package"
+          npm install --prefix "$dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          path="$(node --input-type=module -e "import c from '$dir/node_modules/@sparticuz/chromium/build/index.js'; process.stdout.write(await c.executablePath())")"
+          echo "PLAYWRIGHT_MODULE=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$path" >> "$GITHUB_ENV"
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "ARYANZZ_TAP_CHROME=$path" >> "$GITHUB_ENV"
+      - name: Test age validation, real auth fixtures and mobile package/profile
+        run: |
+          node tests/age-gate-regression.mjs
+          node tests/age-gate-auth-e2e.mjs
+          node tests/age-gate-mobile-browser.mjs
+          node tests/package-profile-glass-browser.mjs

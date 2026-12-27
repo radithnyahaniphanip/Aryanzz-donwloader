@@ -1,3 +1,4 @@
+import {newEligibleContext} from "./live-age-qa-session.mjs";
 /* One-shot synthetic UI QA against the public ARYANZZ website in mobile Chromium.
  * No real users, email OTP, purchases, credits, Owner privileges, or media calls.
  * Requires ARYANZZ_AUTH_BROWSER_QA=yes. Creates one QA member in D1.
@@ -12,7 +13,7 @@ const password="Test!Qa"+rand()+"Zz1";
 const newPassword="Reset!Qa"+rand()+"Zz1";
 const log=(stage,message)=>console.log("[AUTH_BROWSER_QA]",stage,message);
 const browser=await chromium.launch({headless:true});
-const context=await browser.newContext({
+const context=await newEligibleContext(browser,{
  viewport:{width:393,height:852},deviceScaleFactor:2,
  isMobile:true,hasTouch:true,locale:"id-ID",
  colorScheme:"dark",acceptDownloads:false,

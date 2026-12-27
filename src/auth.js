@@ -1,3 +1,4 @@
+import {accountAgeEligibility,accountAgeDenied} from "./age-gate.js";
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
 import { emailProviderConfig,sendAuthEmail } from "./auth-email-provider.js";
 import {deleteOwnAccount} from "./account-deletion.js";
@@ -408,6 +409,8 @@ async function guestBootstrap(request,env){
   if(adminAccount&&!activeSession)return reply({ok:false,code:"ADMIN_SESSION_REQUIRED",error:"Sesi administrator tidak aktif. Buka /?owner=1 untuk masuk kembali ke panel admin."},401);
   if(user.role!=="guest"&&!activeSession)
     return reply({ok:false,code:"ACCOUNT_LOGIN_REQUIRED",error:"Sesi akun berakhir atau sudah logout. Silakan masuk kembali dengan ID/email dan password."},401);
+  const ageEligibility=await accountAgeEligibility(request,env,user);
+  if(!ageEligibility.ok)return accountAgeDenied();
   let sessionToken=currentToken;
   if(!activeSession){
     sessionToken=randomHex(32);
@@ -423,7 +426,7 @@ async function guestBootstrap(request,env){
   // Browser JS must not replace it after this response.
   headers.append("set-cookie",DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000");
   if(!activeSession)headers.append("set-cookie",COOKIE+"="+sessionToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+Math.floor(SESSION_TTL/1000));
-  return reply({ok:true,guest,publicAccess:true,user:publicUserData,restoredAt:restored},200,headers);
+  return reply({ok:true,guest,publicAccess:true,user:{...publicUserData,age:ageEligibility.age},restoredAt:restored},200,headers);
 }
 
 /* ID-first signup. Promote only the currently authenticated guest tied to the
@@ -500,12 +503,14 @@ async function claimGuestAccount(request, env) {
 }
 
 async function createSession(row, env, extra = {}, request = null) {
+  const ageEligibility=await accountAgeEligibility(request,env,row);
+  if(!ageEligibility.ok)return accountAgeDenied();
   if(request)await rememberDeviceLock(row.id,request,env);
   const token = randomHex(32), now = Date.now();
   await env.AUTH_DB.prepare("INSERT INTO auth_sessions (token_hash,user_id,created_at,expires_at) VALUES (?1,?2,?3,?4)")
     .bind(await digest(token), row.id, now, now + SESSION_TTL).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE expires_at<=?1").bind(now).run();
-  return reply({ ok: true, user: publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}), ...extra }, 200, {
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),age:ageEligibility.age}, ...extra }, 200, {
     "set-cookie": COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + Math.floor(SESSION_TTL / 1000)
   });
 }
@@ -519,8 +524,10 @@ async function me(request, env) {
     await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?1").bind(await digest(token)).run();
     return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
   }
+  const ageEligibility=await accountAgeEligibility(request,env,row);
+  if(!ageEligibility.ok)return accountAgeDenied();
   const googleConnected=SOCIAL_PROVIDERS.some(p=>socialReady(env,p))&&!!(await env.AUTH_DB.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(row.id).first().catch(()=>null));
-  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),googleConnected} });
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),googleConnected,age:ageEligibility.age} });
 }
 async function createLoginName(request,env){
  const origin=request.headers.get("origin");
@@ -789,6 +796,7 @@ async function login(request, env) {
   if (!equal(await passwordDigest(password, user.password_salt, iterations), String(user.password_hash || ""))) {
     return reply({ ok: false, code: "INVALID_CREDENTIALS", error: "Identitas login atau password tidak cocok." }, 401);
   }
+  if(!(await accountAgeEligibility(request,env,user)).ok)return accountAgeDenied();
   const primary = await primaryDeviceOwner(deviceHash, env);
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
   if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)) return primaryAccountNotice();
@@ -1125,10 +1133,12 @@ async function socialCallback(request,env){
    user=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 AND u.id=?2 AND u.role='member'").bind(google.subject,guest.id).first();
    if(!user)return socialRedirect("unavailable");
  }
+ if(!(await accountAgeEligibility(request,env,user)).ok)return socialRedirect("age");
  if(await userBan(user.id,env)||(primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))return socialRedirect("device");
  if(!(await claimPrimaryDevice(user.id,deviceHash,env))||!(await bindVerifiedLoginDevice(user.id,request,env)))return socialRedirect("device");
  await rememberTrustedDevice(user.id,deviceHash,env);
  const session=await createSession(user,env,{},request);
+ if(!session.ok)return socialRedirect("age");
  return socialRedirect("success",session);
 }
 

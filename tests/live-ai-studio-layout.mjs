@@ -1,9 +1,10 @@
+import {newEligibleContext} from "./live-age-qa-session.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||"playwright");
 const origin=process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev";
 const expected=process.env.EXPECTED_BUILD_VERSION||"";
 async function check(browser,label,width,height,mobile){
- const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
+ const ctx=await newEligibleContext(browser,{viewport:{width,height},deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
  const page=await ctx.newPage();
  try{
   await page.goto(origin+"/",{waitUntil:"domcontentloaded",timeout:90000});

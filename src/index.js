@@ -3,6 +3,7 @@ import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
+import {ageGate,ageGateEnabled,ageNavigationExpiry} from "./age-gate.js";
 import { handleAIStudio } from "./ai-studio.js";
 import { AI_CHAT_BODY_LIMIT, AI_VISION_BODY_LIMIT } from "./ai-upload-validation.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
@@ -6507,6 +6508,8 @@ const workerHandler = {async fetch(request,env){
     }
   }
   if(moderationResponse)return moderationResponse;
+  const ageResponse=await ageGate(request,env);
+  if(ageResponse)return ageResponse;
   // The legacy /api/tube routes remain as stable aliases while the app product is ARYANZZ Music.
   const tubePublic=String(env.ARYANZZ_TUBE_PUBLIC_RELEASE||"").toLowerCase()==="true";
   const tubeMinVersion=Number(env.ARYANZZ_TUBE_MIN_PUBLIC_VERSION)||1103;
@@ -7055,6 +7058,10 @@ const workerHandler = {async fetch(request,env){
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
     headers.set("pragma","no-cache");
     headers.set("expires","0");
+    if(url.pathname==="/sw.js"&&ageGateEnabled(env)&&assetResponse.ok){
+      headers.delete("content-length");headers.delete("etag");
+      return new Response((await assetResponse.text()).replace("const AGE_GATE_REQUIRED=false;","const AGE_GATE_REQUIRED=true;"),{status:assetResponse.status,statusText:assetResponse.statusText,headers});
+    }
     return new Response(assetResponse.body,{status:assetResponse.status,statusText:assetResponse.statusText,headers});
   }
   return assetResponse;
@@ -7164,7 +7171,11 @@ async function securityFetch(request,env){
     }
   }
   try{
-    const response=await workerHandler.fetch(request,env);
+    let response=await workerHandler.fetch(request,env);
+    if(ageGateEnabled(env)&&response.ok&&(response.headers.get("content-type")||"").includes("text/html")){
+      const expires=await ageNavigationExpiry(request,env);
+      if(expires){const h=new Headers(response.headers);h.set("x-aryanzz-age-expires",String(expires));response=new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});}
+    }
     return securityHeaders(response,requestId,url.pathname);
   }catch(error){
     const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");

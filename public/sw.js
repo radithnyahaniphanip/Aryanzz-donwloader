@@ -1,3 +1,23 @@
+// SW policy is enabled only by the serving Worker. The local proof is an
+// offline usability hint, not age verification or an authentication token.
+const AGE_GATE_REQUIRED=false;
+const AGE_PROOF_CACHE="aryanzz-age-eligibility-v1",AGE_PROOF_PATH="/__aryanzz-age-proof";
+async function saveAgeProof(expiry){
+ try{const cache=await caches.open(AGE_PROOF_CACHE);const key=new URL(AGE_PROOF_PATH,self.location.origin).href;
+ if(Number(expiry)>Date.now())await cache.put(key,new Response(String(expiry)));else await cache.delete(key);}catch{}
+}
+async function hasAgeProof(){
+ try{const cache=await caches.open(AGE_PROOF_CACHE);const response=await cache.match(new URL(AGE_PROOF_PATH,self.location.origin).href);return !!response&&Number(await response.text())>Date.now();}catch{return false;}
+}
+async function refreshAgeProof(){
+ if(!AGE_GATE_REQUIRED)return true;
+ try{
+  const response=await fetch(new URL("/api/age/status",self.location.origin),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(4000)});
+  if(response.ok){const data=await response.json();await saveAgeProof(data.expiresAt);return data.eligible===true&&Number(data.expiresAt)>Date.now();}
+  if(response.status===403||response.status===428){await saveAgeProof(0);return false;}
+ }catch{}
+ return hasAgeProof();
+}
 const CACHE="aryanzz-build-__ARYANZZ_VERSION__";
 const BUILD_ID="__ARYANZZ_VERSION__";
 const RELEASE_CHANNEL="V2";
@@ -74,6 +94,7 @@ function serveOfflineBlob(request,entry){
 async function offlineAwareFile(request,onlineHandler){
  const key=offlineMediaKey(request.url);
  const offline=await offlineSetting()||!self.navigator.onLine;
+ if(AGE_GATE_REQUIRED&&offline&&!(self.navigator.onLine?await refreshAgeProof():await hasAgeProof()))return new Response(JSON.stringify({error:"Konfirmasi usia saat terhubung ke internet."}),{status:428,headers:{"content-type":"application/json","cache-control":"no-store"}});
  if(offline){
   const entry=await offlineMediaEntry(key);
   if(entry)return serveOfflineBlob(request,entry);
@@ -84,7 +105,8 @@ async function offlineAwareFile(request,onlineHandler){
   response=await onlineHandler(request);
   if(response.ok||response.status<500)return response;
  }catch{}
- const entry=await offlineMediaEntry(key);
+ const eligible=!AGE_GATE_REQUIRED||await hasAgeProof();
+ const entry=eligible?await offlineMediaEntry(key):null;
  if(entry)return serveOfflineBlob(request,entry);
  return response||new Response(JSON.stringify({error:"Koneksi stream terputus dan belum ada salinan offline."}),{status:502,headers:{"content-type":"application/json","cache-control":"no-store"}});
 }
@@ -330,12 +352,14 @@ self.addEventListener("activate",e=>e.waitUntil((async()=>{
  if(incumbent&&names.includes(keep)){
   await Promise.all(names.filter(k=>BUILD_CACHE.test(k)&&k!==CACHE&&k!==keep).map(k=>caches.delete(k)));
  }
+ if(AGE_GATE_REQUIRED)await refreshAgeProof();
  await self.clients.claim();
 })()));
 self.addEventListener("fetch",e=>{
- if(e.request.method!=="GET")return;
  const u=new URL(e.request.url);
  if(u.origin!==location.origin)return;
+ if(AGE_GATE_REQUIRED&&e.request.method==="POST"&&["/age-check","/api/age/declare"].includes(u.pathname)){e.respondWith((async()=>{await saveAgeProof(0);return fetch(e.request);})());return;}
+ if(e.request.method!=="GET")return;
  if(u.pathname==="/api/youtube/hybrid/browser-file"){e.respondWith(offlineAwareFile(e.request,browserMediaDownload));return;}
  if(u.pathname==="/api/social-file"){e.respondWith(offlineAwareFile(e.request,request=>fetch(request)));return;}
  if(u.pathname.startsWith("/api/"))return;
@@ -359,9 +383,10 @@ self.addEventListener("fetch",e=>{
     const timeout=setTimeout(()=>controller.abort(),fallbackAfterMs);
     try{
      const live=await fetch(new Request(e.request,{cache:"no-store",signal:controller.signal}));
+     if(AGE_GATE_REQUIRED){if(live.headers.has("x-aryanzz-age-expires"))await saveAgeProof(Number(live.headers.get("x-aryanzz-age-expires")));else if(live.status===403||live.status===428)await saveAgeProof(0);}
      return live;
     }catch(error){
-     if(installed){
+     if(installed&&(!AGE_GATE_REQUIRED||await hasAgeProof())){
       const response=new Response(installed.body,{status:200,headers:installed.headers});
       response.headers.set("x-aryanzz-offline-fallback","1");
       return response;
