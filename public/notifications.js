@@ -1,6 +1,8 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),bell=$("aryNotifBell"),panel=$("aryNotifications"),list=$("aryNotifList"),badge=$("aryNotifBadge"),unreadCount=$("aryNotifUnreadCount"),syncStatus=$("aryNotifSyncStatus");
 if(!bell||!panel||!list||!badge)return;
+const automatic=document.documentElement.dataset.aryUpdateMode==="automatic";
+const quietType=type=>["update","fix","feature","maintenance"].includes(type);
 const NOTIFICATION_TTL_MS=30*24*60*60*1000;
 const KEY="aryanzz-notifications-v2",ENABLED_KEY="aryanzz.privacy.notifications.v1",SEEN_KEY="aryanzz.notifications.release-seen.v1";
 const enabled=()=>{try{return localStorage.getItem(ENABLED_KEY)!=="0"}catch{return true}};
@@ -64,6 +66,7 @@ function tidyReleaseItem(item){
 }
 items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
  .map(x=>tidyReleaseItem(localizeAutomaticNote(x)))
+ .filter(x=>!automatic||!quietType(x.type))
  .filter(x=>Number(x.createdAt)>Date.now()-NOTIFICATION_TTL_MS&&Number(x.createdAt)<=Date.now()+5000)
  .slice(0,80);
 let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
@@ -226,7 +229,7 @@ function render(){
  updateBadge();
 }
 function add(type,title,body,extra={}){
- if(!enabled())return;
+ if(!enabled()||(automatic&&quietType(type)))return;
  const details=Array.isArray(extra.details)?extra.details.filter(x=>typeof x==="string").slice(0,12).map(x=>shorten(x,400)):[];
  const id=String(extra.id||type+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7));
  if(items.some(x=>x.id===id))return;
@@ -243,7 +246,7 @@ function add(type,title,body,extra={}){
 }
 let releaseLoading=null,lastReleaseCheck=0;
 async function loadReleaseNotes(){
- if(!enabled())return;
+ if(automatic||!enabled())return;
  if(releaseLoading)return releaseLoading;
  if(Date.now()-lastReleaseCheck<90000)return;
  lastReleaseCheck=Date.now();
@@ -342,7 +345,7 @@ window.addEventListener("aryanzz:privacy-notifications",()=>{
  if(!enabled())close();render();if(enabled())void loadReleaseNotes();
 });
 window.addEventListener("storage",e=>{
- if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v.map(x=>tidyReleaseItem(localizeAutomaticNote(x))):[];render()}
+ if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v.map(x=>tidyReleaseItem(localizeAutomaticNote(x))).filter(x=>!automatic||!quietType(x.type)):[];render()}
  if(e.key===ENABLED_KEY){if(!enabled())close();render()}
  if(e.key===SEEN_KEY){const v=getJSON(SEEN_KEY,[]);seenRelease=Array.isArray(v)?v:[]}
 });
