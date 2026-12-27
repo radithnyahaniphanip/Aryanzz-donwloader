@@ -9,7 +9,9 @@ import {verifyExactMp3Output} from "../public/exact-mp3-output.mjs";
 
 // This starts only a disposable local test app. The provider-shaped URL is a
 // UI fixture, never fetched. Browser FFmpeg responses are pinned local npm assets.
-const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT);
+const engine=process.env.ARYANZZ_BROWSER_ENGINE||"chromium";
+const playwright=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT||"playwright");
+const browserType=playwright[engine];assert.ok(browserType);
 const assets=resolve(dirname(fileURLToPath(import.meta.url)),"../public");
 const ffmpegFixtures=process.env.ARYANZZ_TEST_FFMPEG_PACKAGES;
 assert.ok(ffmpegFixtures,"Pin local @ffmpeg/ffmpeg and @ffmpeg/core 0.12.10 fixtures");
@@ -61,12 +63,12 @@ const server=createServer((req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
-const browser=await chromium.launch({executablePath:process.env.ARYANZZ_TAP_CHROME||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const browser=await browserType.launch({headless:true,...(engine==="chromium"?{executablePath:process.env.ARYANZZ_CHROMIUM_PATH||process.env.ARYANZZ_TAP_CHROME||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
 try{
  for(const corrupt of [false,true]){
   let release;
   scenario={corrupt,receives:0,unblock:new Promise(resolve=>release=resolve)};
-  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:"block"});
+  const context=await browser.newContext({viewport:{width:393,height:852},...(engine==="firefox"?{hasTouch:false}:{isMobile:true,hasTouch:true}),acceptDownloads:true,serviceWorkers:"block"});
   try{
    await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
@@ -86,14 +88,14 @@ try{
    page.on("request",r=>{const u=new URL(r.url());if(u.origin===origin)requests.push(u.pathname+u.search);});
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
-   if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").click();
    await page.locator("#url").fill(post);
-   await page.locator("#analyze").tap();
+   await page.locator("#analyze").click();
    const result=page.locator("#downloadResult");
    await result.locator("#aryMode").selectOption("audio",{timeout:12000});
    await result.locator("#aryAudioFormat").selectOption("mp3");
    await result.locator("#aryAudioBitrate").selectOption("320");
-   await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).tap();
+   await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).click();
    const progress=result.locator(".download-progress-meta");
    await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:12000});
    const received=Number((await progress.textContent()).match(/Total (\d+)%/)?.[1]);
@@ -116,7 +118,7 @@ try{
     assert.equal(catalog.streams[0].codec_name,"mp3");assert.equal(catalog.streams[0].bit_rate,"320000");
     assert.equal(catalog.streams[0].sample_rate,"44100");assert.equal(catalog.streams[0].channels,2);
     execFileSync("ffmpeg",["-v","error","-xerror","-err_detect","explode","-i",file,"-f","null","-"]);
-    assert.match(await progress.textContent(),/320 kbps terverifikasi.*Chrome/);
+    assert.match(await progress.textContent(),/320 kbps terverifikasi.*browser/);
     assert.equal(downloads.length,1);
     console.log("PASS real Android Chromium + WASM: actual 320 kbps Chrome file, "+bytes.length+" bytes, "+proof.frames+" frames, full native FFmpeg decode.");
    }else{
