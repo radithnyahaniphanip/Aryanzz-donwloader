@@ -52,10 +52,10 @@ try{for(const width of [320,390,768,1440]){
  for(const period of ['Monthly','Weekly','Yearly']){
   await p.locator('#membership'+period).click();
   const columns=await p.locator('#membershipPlans .ary-membership-plan ul').evaluateAll(lists=>lists.map(e=>({cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,overflow:e.scrollWidth>e.clientWidth+1,children:e.children.length})));
-  assert.equal(columns.length,catalog.plans.length);assert.ok(columns.every(c=>c.cols===2&&!c.overflow&&c.children>=2),JSON.stringify(columns));
+  assert.equal(columns.length,catalog.plans.length);assert.ok(columns.every(c=>c.cols===(width<=520?1:2)&&!c.overflow&&c.children>=2),JSON.stringify(columns));
   const boxes=await p.locator('#membershipPlans>.ary-membership-plan').evaluateAll(cards=>cards.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,overflow:el.scrollWidth>el.clientWidth+2}}));
   assert.ok(boxes.every(c=>c.w>0&&!c.overflow),JSON.stringify(boxes));
-  if(width<=520){assert.ok(boxes.every((c,i)=>i===0||c.y>boxes[i-1].y),JSON.stringify(boxes));}else if(width<=900){assert.equal(Math.round(boxes[0].y),Math.round(boxes[1].y));assert.equal(Math.round(boxes[2].y),Math.round(boxes[3].y));assert.ok(boxes[1].x>boxes[0].x&&boxes[2].y>boxes[0].y,JSON.stringify(boxes));}
+  if(width<=900){assert.equal(Math.round(boxes[0].y),Math.round(boxes[1].y));assert.equal(Math.round(boxes[2].y),Math.round(boxes[3].y));assert.ok(boxes[1].x>boxes[0].x&&boxes[2].y>boxes[0].y,JSON.stringify(boxes));}
  }
  console.log('PASS width',width,'profile free/paid/mismatched identity, two-column plans x3');
  await ctx.close();
