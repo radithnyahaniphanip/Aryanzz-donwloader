@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.webp':'image/webp'};
+const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.webp':'image/webp','.svg':'image/svg+xml'};
 execFileSync(process.execPath,['scripts/build-standalone-tools.mjs'],{stdio:'inherit'});
 const standaloneOrigin='https://aryanzz-tools.aryanz.workers.dev',standaloneRoot=fileURLToPath(new URL('../dist-aryanzz-tools/',import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
