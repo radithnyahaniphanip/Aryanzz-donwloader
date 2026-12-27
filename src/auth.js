@@ -1104,25 +1104,63 @@ async function socialStart(request,env){
  for(const cookie of socialCookies(flow,SOCIAL_TTL/1000))headers.append("set-cookie",cookie);
  return reply({ok:true,url:url.href},200,headers);
 }
-async function socialProviderUser(code,verifier,provider,env){
+// Log only bounded, non-identifying categories; never print OAuth codes,
+// access tokens, request URLs, provider payloads, or exception text.
+function socialExceptionCategory(error){
+ const message=String(error?.message||"").toLowerCase();
+ if(/subrequest/.test(message))return "subrequest_limit";
+ if(/redirect/.test(message))return "unexpected_redirect";
+ if(error?.name==="TimeoutError"||error?.name==="AbortError"||/timed? ?out/.test(message))return "timeout";
+ if(/d1|sqlite|database/.test(message))return "database";
+ if(error?.name==="TypeError"||/network|fetch|connection/.test(message))return "transport";
+ if(error?.name==="SyntaxError")return "response_format";
+ return "unexpected";
+}
+async function socialProviderFetch(path,init,stage){
+ for(let attempt=0;attempt<2;attempt++){
+   try{
+     const response=await fetch(SOCIAL_SUPABASE+path,{...init,signal:AbortSignal.timeout(9000),redirect:"manual",cache:"no-store"});
+     // A redirect would send a one-time credential somewhere unexpected.
+     if(response.status>=300&&response.status<400){
+       console.warn("[ARYANZZ_AUTH] social_provider_failure",stage,"unexpected_redirect");
+       return null;
+     }
+     if([502,503,504].includes(response.status)&&attempt===0){await response.body?.cancel().catch(()=>{});continue;}
+     return response;
+   }catch(error){
+     const category=socialExceptionCategory(error);
+     console.warn("[ARYANZZ_AUTH] social_provider_failure",stage,category);
+     // A bounded retry of the same PKCE code may recover a pre-response
+     // network failure; a consumed/invalid code is never accepted or retried.
+     if(attempt===0&&["transport","timeout"].includes(category))continue;
+     return null;
+   }
+ }
+ return null;
+}
+async function socialProviderUser(code,verifier,provider,env,setStage=()=>{}){
  const headers={apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,"content-type":"application/json",accept:"application/json"};
- const t=await fetch(SOCIAL_SUPABASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),signal:AbortSignal.timeout(12000),redirect:"error"});
+ setStage("token_exchange");
+ const t=await socialProviderFetch("/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier})},"token_exchange");
+ if(!t)return {failure:"unavailable"};
  const data=t.ok?await t.json():null;
  if(!data?.access_token)return {failure:t.status===400||t.status===401?"exchange":"unavailable"};
- const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token},signal:AbortSignal.timeout(12000),redirect:"error"});
- if(!r.ok)return {failure:"unavailable"};
- const u=await r.json(),email=emailOf(u.email);
- const google=Array.isArray(u.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
+ setStage("provider_identity");
+ const r=await socialProviderFetch("/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token}},"provider_identity");
+ if(!r?.ok)return {failure:"unavailable"};
+ const u=await r.json(),email=emailOf(u?.email);
+ const google=Array.isArray(u?.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
  if(!google||!u.email_confirmed_at||!validEmail(email)||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(u.id||""))return {failure:"unverified"};
  return {subject:u.id,email,name:String(google.identity_data?.full_name||google.identity_data?.name||email.split("@")[0]).trim().replace(/\s+/g," ").slice(0,80)||"Pengguna ARYANZZ"};
 }
-async function socialCallback(request,env){
+async function socialCallback(request,env,setStage=()=>{}){
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p))||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
  const url=new URL(request.url),flow=socialFlowCookie(request),code=url.searchParams.get("code")||"";
  if(url.searchParams.has("error"))return socialRedirect(url.searchParams.get("error")==="access_denied"?"cancelled":"provider");
  if(!/^[a-f0-9]{64}$/.test(flow))return socialStateFailure("session","missing_or_conflicting_flow_cookie");
  if(!code||code.length>512)return socialRedirect("exchange");
  const db=env.AUTH_DB,hash=await digest(flow),now=Date.now(),deviceHash=await effectiveDeviceHash(request,"",env);
+ setStage("state_lookup");
  await socialSchema(db);
  const attempt=await db.prepare("SELECT * FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).first();
  if(!attempt)return socialStateFailure("expired","flow_missing_or_expired");
@@ -1139,10 +1177,12 @@ async function socialCallback(request,env){
  // changes, which may include the foreign-key cascade removing its provider
  // row. A valid deletion can therefore report two changes. RETURNING proves
  // ownership of the deleted parent itself; a replay returns no row.
+ setStage("state_consume");
  const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2 RETURNING flow_hash").bind(hash,now).first();
  if(consumed?.flow_hash!==hash)return socialStateFailure("expired","flow_consumed");
- const google=await socialProviderUser(code,attempt.verifier,provider,env);
+ const google=await socialProviderUser(code,attempt.verifier,provider,env,setStage);
  if(google.failure)return socialRedirect(google.failure);
+ setStage("account_identity");
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
  if(attempt.link_id){
@@ -1188,6 +1228,7 @@ async function socialCallback(request,env){
  if(await userBan(user.id,env)||(primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))return socialRedirect("device");
  if(!(await claimPrimaryDevice(user.id,deviceHash,env))||!(await bindVerifiedLoginDevice(user.id,request,env)))return socialRedirect("device");
  await rememberTrustedDevice(user.id,deviceHash,env);
+ setStage("member_session");
  const session=await createSession(user,env,{},request);
  if(!session.ok)return socialRedirect("age");
  return socialRedirect("success",session);
@@ -1247,7 +1288,11 @@ export async function handleAuthRequest(request, env) {
   try {
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);
     if(path==="/api/auth/social/start"&&request.method==="POST")return socialStart(request,env);
-    if(path==="/api/auth/social/callback"&&request.method==="GET"){try{return await socialCallback(request,env);}catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",error instanceof Error?error.name:"unknown");return socialRedirect("unavailable");}}
+    if(path==="/api/auth/social/callback"&&request.method==="GET"){
+      let stage="callback_validation";
+      try{return await socialCallback(request,env,value=>{stage=value;});}
+      catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",stage,socialExceptionCategory(error));return socialRedirect("unavailable");}
+    }
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
     if(["/api/auth/register/start","/api/auth/register/verify",
         "/api/auth/phone/register/start","/api/auth/phone/register/verify"].includes(path))
