@@ -2509,6 +2509,15 @@ function socialNetworkPlan(selected=0){
     return checked.filter(Boolean);
   }
 
+  function mediaAccessRestricted(info){
+    const code=String(info?.code||info?.errorCode||"").toUpperCase();
+    const kind=String(info?.errorType||"").toLowerCase();
+    const message=String(info?.error||info?.providerMessage||"");
+    return [401,403,429].includes(Number(info?.httpStatus))||
+      ["CREATOR_DOWNLOAD_DISABLED","YOUTUBE_SERVER_VERIFICATION_REQUIRED","LOGIN_REQUIRED","PRIVATE_VIDEO","SECURITY_VERIFICATION_REQUIRED"].includes(code)||
+      ["login_required","source_unavailable_or_restricted","security_verification_required","private"].includes(kind)||
+      /sign in to confirm.{0,40}not a bot|verifikasi keamanan|security verification required/i.test(message);
+  }
   async function checkLink(url, button, options={}) {
     if(activeDownloadController){return;} // Keep the current transfer card and cancellation control.
     const fast=options.deep!==true;
@@ -2713,7 +2722,7 @@ function socialNetworkPlan(selected=0){
       // Restore the stable two-source MP4 path: when the community YouTube
       // hybrid only returns metadata, check the older public extraction route.
       // Do not substitute HTML/embed-only responses for a playable MP4 file.
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&!mediaAccessRestricted(info)&&
          !(Array.isArray(info?.formats)&&info.formats.some(item=>
            item?.mode==="video"&&(item.downloadUrl||item.url)))){
         intro.textContent="Mencoba sumber lain…";
@@ -2730,12 +2739,12 @@ function socialNetworkPlan(selected=0){
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
           }
         }catch(error){
-          info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
+          info={...info,publicFallbackError:String(error?.message||error).slice(0,120),...(mediaAccessRestricted(error)?{error:String(error.message||error),code:error.code,errorType:error.errorType,httpStatus:error.httpStatus}: {})};
         }
       }
       const hasHybridAudio=Array.isArray(info?.formats)&&info.formats.some(item=>item?.mode==="audio"&&(item.url||item.downloadUrl));
       const needsServerMuxFallback=youtubeRestoredMp4Formats(info).some(item=>youtubeRequiresLocalMux(item)&&!youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4));
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&!mediaAccessRestricted(info)&&info.providerName!=="Self-hosted yt-dlp"&&
          (!youtubeRestoredMp4Formats(info).length||(!hasHybridAudio&&info.serverMp3Available!==true)||needsServerMuxFallback)){
         intro.textContent="Memeriksa format lain…";
         try{
@@ -2770,7 +2779,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl)
       );
-      const stopExtraction=[401,403,429].includes(info?.httpStatus)||info?.code==="CREATOR_DOWNLOAD_DISABLED"||["login_required","source_unavailable_or_restricted"].includes(info?.errorType);
+      const stopExtraction=mediaAccessRestricted(info);
       const shouldEscalateFast=!stopExtraction&&fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent="Memeriksa kembali…";
@@ -2793,7 +2802,7 @@ function socialNetworkPlan(selected=0){
       const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&!mediaAccessRestricted(info)){
         intro.textContent="Memeriksa file TikTok…";
         let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[],analysisSignal);
         if(runId!==analysisRunId)return;
