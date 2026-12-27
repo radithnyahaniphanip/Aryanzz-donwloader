@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {handleAuthRequest} from "../src/auth.js";
+import worker from "../src/index.js";
 let handler=handleAuthRequest;
 import {readFileSync} from "node:fs";
 const db=new DatabaseSync(":memory:");
@@ -69,7 +70,7 @@ async function start(jar=cookieJar,intent="login",password="",provider="google")
  if(provider==="azure")assert.equal(url.searchParams.get("scopes"),"email");
  if(provider==="discord")assert.equal(url.searchParams.get("scopes"),"identify email");
  challenge=url.searchParams.get("code_challenge");
- assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.ok(jar.has("aryanzz_social_flow"));
+ assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.ok(jar.has("aryanzz_social_flow"));assert.equal(jar.get("__Host-aryanzz_social_flow"),jar.get("aryanzz_social_flow"));
  return res;
 }
 const config=await send("config");assert.deepEqual(config.body.socialProviders,{google:true,github:true,facebook:false,discord:true,azure:true});
@@ -77,8 +78,9 @@ const guest=await send("guest/bootstrap");assert.equal(guest.body.user.role,"gue
 const id=guest.body.user.id;await start();
 const captured=new Map(cookieJar);
 const forged=new Map(cookieJar);forged.set("aryanzz_device_lock","f".repeat(64));
-assert.match((await send("social/callback?code=test-code","GET",undefined,forged)).headers.get("location"),/social=expired$/);
+assert.match((await send("social/callback?code=test-code","GET",undefined,forged)).headers.get("location"),/social=session$/);
 assert.equal(network,0);
+cookieJar.delete("__Host-aryanzz_social_flow"); // An in-flight pre-update legacy cookie still works.
 const first=await send("social/callback?code=test-code");assert.match(first.headers.get("location"),/social=success$/);
 const me=await send("me");assert.equal(me.body.user.id,id);assert.equal(me.body.user.email,profile.email);assert.equal(me.body.user.googleConnected,true);
 assert.match((await send("social/callback?code=test-code","GET",undefined,captured)).headers.get("location"),/social=expired$/);
@@ -148,7 +150,7 @@ async function checkFailure(query,result){
  assert.equal((await send("me","GET",undefined,failures)).body.user.id,fg.body.user.id);
  assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,failureCount);
 }
-await checkFailure("?code=test-code","expired");
+await checkFailure("?code=test-code","session");
 await start(failures);await checkFailure("?error=access_denied","cancelled");
 await start(failures);await checkFailure("?error=server_error","provider");
 await start(failures);await checkFailure("","exchange");
@@ -156,6 +158,71 @@ await start(failures);tokenStatus=400;await checkFailure("?code=test-code","exch
 await start(failures);tokenStatus=503;await checkFailure("?code=test-code","unavailable");
 tokenStatus=200;
 console.log("PASS 6 failure routes return to Profile; guest session remains unchanged; no identity provisioned.");
+// Real exported Worker entry point, age gate enabled just as production.
+// Provider calls remain fixture-only; no live user or identity is created.
+const liveEnv={...env,ARYANZZ_PUBLIC_ORIGIN:origin,ASSETS:{fetch:async()=>new Response("<html>fixture</html>",{headers:{"content-type":"text/html"}})}};
+let requestNumber=0;
+async function entry(path,method="GET",body,jar){
+ const headers={"cf-connecting-ip":"192.0.2."+(++requestNumber),cookie:[...jar].map(([k,v])=>k+"="+v).join("; ")};
+ if(method==="POST")headers.origin=origin;
+ if(body!==undefined)headers["content-type"]="application/json";
+ // Cross-site top-level GET callback omits Origin as a real browser does.
+ if(path.startsWith("/api/auth/social/callback")){headers["sec-fetch-mode"]="navigate";headers["sec-fetch-site"]="cross-site";headers["sec-fetch-dest"]="document";}
+ const response=await worker.fetch(new Request(origin+path,{method,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})}),liveEnv);
+ for(const raw of response.headers.getSetCookie()){const [name,value]=raw.split(";")[0].split("=");if(value)jar.set(name,value);else jar.delete(name);}
+ return {status:response.status,headers:response.headers,body:response.status===303?null:(response.headers.get("content-type")||"").includes("text/html")?await response.text():await response.json()};
+}
+const mobile=new Map();
+assert.equal((await entry("/api/age/declare","POST",{age:21},mobile)).status,200);
+assert.equal((await entry("/api/auth/config","GET",undefined,mobile)).status,200);
+const mobileGuest=await entry("/api/auth/guest/bootstrap","GET",undefined,mobile);
+assert.equal(mobileGuest.body.user.role,"guest");assert.equal(mobileGuest.body.user.age,21);
+const started=await entry("/api/auth/social/start","POST",{provider:"google",intent:"login"},mobile);
+assert.equal(started.status,200);
+challenge=new URL(started.body.url).searchParams.get("code_challenge");
+assert.match(started.headers.getSetCookie().find(c=>c.startsWith("__Host-aryanzz_social_flow=")),/Path=\/; HttpOnly; Secure; SameSite=Lax/);
+assert.equal(mobile.get("__Host-aryanzz_social_flow"),mobile.get("aryanzz_social_flow"));
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000021",email:"mobile-rotation@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"mobile-rotation@example.test",email_verified:true,full_name:"Mobile QA"}}]};
+const untouched=new Map(mobile),callsBefore=network,callback="/api/auth/social/callback?code=test-code";
+const isolated=new Map(mobile);isolated.delete("aryanzz_social_flow");isolated.delete("__Host-aryanzz_social_flow");
+const noFlow=await entry(callback,"GET",undefined,isolated);assert.equal(noFlow.status,303);assert.match(noFlow.headers.get("location"),/social=session$/);
+const noAge=new Map(mobile);noAge.delete("__Host-aryanzz_eligibility");
+const ageReturn=await entry(callback,"GET",undefined,noAge);
+assert.equal(ageReturn.status,303);assert.equal(ageReturn.headers.get("location"),origin+"/tools/my-profile?social=age");
+assert.equal(noAge.has("__Host-aryanzz_social_flow"),false);assert.equal(noAge.has("aryanzz_social_flow"),false);
+const ageDocument=await entry("/tools/my-profile?social=age","GET",undefined,noAge);assert.equal(ageDocument.status,428);assert.match(ageDocument.headers.get("content-type"),/text\/html/);
+assert(!ageDocument.body.includes("test-code"),"OAuth code must not appear in eligibility form.");
+const underAge=new Map();assert.equal((await entry("/api/age/declare","POST",{age:16},underAge)).status,403);
+const minorReturn=await entry(callback,"GET",undefined,underAge);assert.equal(minorReturn.status,303);assert.equal(minorReturn.headers.get("location"),origin+"/tools/my-profile?social=age");
+const blockedDoc=await entry("/tools/my-profile?social=age","GET",undefined,underAge);assert.equal(blockedDoc.status,403);assert.match(blockedDoc.headers.get("content-type"),/text\/html/);
+const conflict=new Map(mobile);conflict.set("aryanzz_social_flow","b".repeat(64));
+assert.match((await entry(callback,"GET",undefined,conflict)).headers.get("location"),/social=session$/);
+const noLock=new Map(mobile);noLock.delete("aryanzz_device_lock");
+assert.match((await entry(callback,"GET",undefined,noLock)).headers.get("location"),/social=session$/);
+const noSession=new Map(mobile);noSession.delete("aryanzz_session");
+assert.match((await entry(callback,"GET",undefined,noSession)).headers.get("location"),/social=session$/);
+const foreign=new Map();assert.equal((await entry("/api/age/declare","POST",{age:22},foreign)).status,200);
+const otherGuest=await entry("/api/auth/guest/bootstrap","GET",undefined,foreign);
+assert.notEqual(otherGuest.body.user.id,mobileGuest.body.user.id);
+const stolen=new Map(mobile);stolen.set("aryanzz_session",foreign.get("aryanzz_session"));
+assert.match((await entry(callback,"GET",undefined,stolen)).headers.get("location"),/social=session$/);
+assert.equal(network,callsBefore,"No provider exchange before cookie/session and age validation.");
+// A legitimate new session, issued for the same bound guest while external
+// login is open, must not be mistaken for a stolen account.
+const priorToken=mobile.get("aryanzz_session");mobile.delete("aryanzz_session");
+const renewed=await entry("/api/auth/guest/bootstrap","GET",undefined,mobile);
+assert.equal(renewed.body.user.id,mobileGuest.body.user.id);assert.notEqual(mobile.get("aryanzz_session"),priorToken);
+// Android-style hand-off with only the host-scoped state cookie preserved.
+mobile.delete("aryanzz_social_flow");
+const returned=await entry(callback,"GET",undefined,mobile);
+assert.equal(returned.status,303);assert.match(returned.headers.get("location"),/social=success$/);
+assert.equal(mobile.has("__Host-aryanzz_social_flow"),false);
+const logged=await entry("/api/auth/me","GET",undefined,mobile);
+assert.equal(logged.body.user.id,mobileGuest.body.user.id);assert.equal(logged.body.user.role,"member");assert.equal(logged.body.user.age,21);
+assert.match((await entry(callback,"GET",undefined,untouched)).headers.get("location"),/social=expired$/);
+assert.equal(network,callsBefore+2);
+assert.equal((await entry("/api/auth/me","GET",undefined,foreign)).body.user.role,"guest");
+console.log("PASS actual exported Worker with age gate: Chrome cross-site GET, rotated same-guest session, host cookie only; rejects missing state/device/age/session, conflicting state, foreign account and replay.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");

@@ -933,9 +933,18 @@ function glassAccountScene(kind){
     premiumAccountOpener=null;
   }
   window.ARYANZZAccount=Object.freeze({open:openAccount,close:closeAccount,getUser:()=>window.aryanzzAuthUser||null});
+  let socialStartPending=false,socialStartControls=[];
+  function resetSocialStart(){socialStartPending=false;for(const [node,disabled] of socialStartControls)node.disabled=disabled;socialStartControls=[];}
+  // Android Back can restore the pre-OAuth page out of the back/forward
+  // cache. Re-enable its controls rather than leaving a permanently busy login.
+  window.addEventListener("pageshow",event=>{if(event.persisted)resetSocialStart();});
   async function beginGoogle(button,intent="login",password=""){
     const provider=button.dataset.socialProvider||button.dataset.socialLink||"google";
-    if(!config?.socialProviders?.[provider])return;
+    if(socialStartPending||!config?.socialProviders?.[provider])return;
+    socialStartPending=true;
+    socialStartControls=[...document.querySelectorAll("[data-social-provider],[data-social-link]")].map(node=>[node,node.disabled]);
+    if(!socialStartControls.some(([node])=>node===button))socialStartControls.push([button,button.disabled]);
+    for(const [node] of socialStartControls)node.disabled=true;
     button.disabled=true;
     try{
       const current=window.aryanzzAuthUser;
@@ -955,7 +964,7 @@ function glassAccountScene(kind){
       const target=new URL(result.url);
       if(target.origin!=="https://pvyronpfhuirngqvmuhy.supabase.co"||target.pathname!=="/auth/v1/authorize")throw new Error("Tautan masuk tidak valid.");
       location.assign(target.href);
-    }catch(e){if(intent==="link")$("aryGoogleLinkStatus").textContent=e.message;else say(e.message,true);button.disabled=false;}
+    }catch(e){if(intent==="link")$("aryGoogleLinkStatus").textContent=e.message;else say(e.message,true);resetSocialStart();}
   }
   const socialResultMessages=Object.freeze({
     cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",
@@ -964,7 +973,8 @@ function glassAccountScene(kind){
     device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",
     unavailable:"Metode masuk belum tersedia. Coba lagi nanti.",provider:"Penyedia akun menolak proses masuk. Silakan coba lagi.",
     exchange:"Kode masuk tidak berhasil diproses. Mulai masuk dari profil kembali.",
-    session:"Sesi akun belum berhasil dipulihkan. Coba masuk kembali melalui profil.",
+    session:"Browser tidak membawa sesi awal yang cocok. Buka ARYANZZ di tab Chrome yang sama, lalu mulai masuk kembali dari Profil. Jangan pindah aplikasi atau mode Samaran.",
+    age:"Konfirmasi usia diperlukan untuk melanjutkan masuk. Kembali ke halaman pemeriksaan usia, lalu mulai proses masuk kembali.",
     success:"Berhasil masuk ke akun.",connected:"Akun sosial berhasil terhubung."
   });
   function pendingSocialResult(){

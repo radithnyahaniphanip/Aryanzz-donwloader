@@ -999,7 +999,7 @@ async function verifyReset(request, env) {
   return reply({ ok: true, message: "Reset password berhasil. Silakan masuk menggunakan password baru." });
 }
 
-const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_TTL=600000;
+const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_HOST_COOKIE="__Host-aryanzz_social_flow", SOCIAL_TTL=600000;
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
 const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure"];
@@ -1026,11 +1026,42 @@ async function socialStatuses(env){
  }catch{return fallback();}
  return out;
 }
-function socialCookie(value,age){return SOCIAL_COOKIE+"="+value+"; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age="+age;}
-function socialFlowCookie(request){return (request.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(SOCIAL_COOKIE+"="))?.slice(SOCIAL_COOKIE.length+1)||"";}
+function socialCookies(value,age){
+ // Same nonce, two scopes during migration. The host-prefixed cookie is
+ // immune to cookie fixation by sibling origins, and root scoped for
+ // Android browser hand-offs. Both require Secure, HttpOnly, SameSite=Lax.
+ return [SOCIAL_HOST_COOKIE+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+age,
+ SOCIAL_COOKIE+"="+value+"; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age="+age];
+}
+function socialFlowCookie(request){
+ const cookies=(request.headers.get("cookie")||"").split(";").map(s=>s.trim());
+ const host=cookies.find(s=>s.startsWith(SOCIAL_HOST_COOKIE+"="))?.slice(SOCIAL_HOST_COOKIE.length+1)||"";
+ const legacy=cookies.find(s=>s.startsWith(SOCIAL_COOKIE+"="))?.slice(SOCIAL_COOKIE.length+1)||"";
+ // Never accept conflicting cookies. A legacy-only in-flight callback is
+ // supported, as is a browser returning only the stronger host cookie.
+ return host&&legacy&&host!==legacy?"":host||legacy;
+}
+function socialStateFailure(result,reason){
+ // Categorical diagnostics only: no credentials, device IDs, email or code.
+ console.warn("[ARYANZZ_AUTH] social_callback_state",reason);
+ return socialRedirect(result);
+}
+async function matchingSocialSession(request,env,attempt,now){
+ const token=tokenFrom(request),currentHash=await digest(token);
+ if(currentHash===attempt.session_hash)return true;
+ // Refresh in a neighbouring tab may have issued a new guest cookie.
+ // This is not a new identity: require BOTH independently live D1
+ // sessions for the SAME guest, and the SAME bound HttpOnly device lock.
+ // Absolutely no substitution for password-confirmed linking, registered
+ // sessions, missing tokens, revoked sessions or a different device.
+ if(attempt.link_id||!/^[a-f0-9]{64}$/i.test(token))return false;
+ const same=await env.AUTH_DB.prepare("SELECT u.id FROM auth_sessions old JOIN auth_sessions current ON current.user_id=old.user_id JOIN auth_users u ON u.id=old.user_id JOIN auth_device_lock_accounts d ON d.user_id=u.id WHERE old.token_hash=?1 AND current.token_hash=?2 AND old.expires_at>?3 AND current.expires_at>?3 AND d.lock_hash=?4 AND u.role='guest' LIMIT 1")
+ .bind(attempt.session_hash,currentHash,now,attempt.device_hash).first();
+ return !!same;
+}
 function socialRedirect(result,session=null){
  const headers=new Headers({"location":SOCIAL_ORIGIN+"/tools/my-profile?social="+result,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex,nofollow"});
- headers.append("set-cookie",socialCookie("",0));
+ for(const cookie of socialCookies("",0))headers.append("set-cookie",cookie);
  if(session){for(const cookie of session.headers.getSetCookie?.()||[session.headers.get("set-cookie")])if(cookie)headers.append("set-cookie",cookie);}
  return new Response(null,{status:303,headers});
 }
@@ -1063,7 +1094,9 @@ async function socialStart(request,env){
  await env.AUTH_DB.batch([env.AUTH_DB.prepare("INSERT INTO auth_social_flows(flow_hash,verifier,device_hash,session_hash,link_id,expires_at) VALUES(?1,?2,?3,?4,?5,?6)").bind(hash,verifier,deviceHash,await digest(token),linkId,now+SOCIAL_TTL),env.AUTH_DB.prepare("INSERT INTO auth_social_flow_providers(flow_hash,provider) VALUES(?1,?2)").bind(hash,provider)]);
  const url=new URL(SOCIAL_SUPABASE+"/auth/v1/authorize");
  url.search=new URLSearchParams({provider,redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",...(provider==="google"?{prompt:"select_account"}:provider==="azure"?{scopes:"email"}:provider==="discord"?{scopes:"identify email"}:{})}).toString();
- return reply({ok:true,url:url.href},200,{"set-cookie":socialCookie(flow,SOCIAL_TTL/1000),"referrer-policy":"no-referrer"});
+ const headers=new Headers({"referrer-policy":"no-referrer"});
+ for(const cookie of socialCookies(flow,SOCIAL_TTL/1000))headers.append("set-cookie",cookie);
+ return reply({ok:true,url:url.href},200,headers);
 }
 async function socialProviderUser(code,verifier,provider,env){
  const headers={apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,"content-type":"application/json",accept:"application/json"};
@@ -1081,17 +1114,20 @@ async function socialCallback(request,env){
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p))||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
  const url=new URL(request.url),flow=socialFlowCookie(request),code=url.searchParams.get("code")||"";
  if(url.searchParams.has("error"))return socialRedirect(url.searchParams.get("error")==="access_denied"?"cancelled":"provider");
- if(!/^[a-f0-9]{64}$/.test(flow))return socialRedirect("expired");
+ if(!/^[a-f0-9]{64}$/.test(flow))return socialStateFailure("session","missing_or_conflicting_flow_cookie");
  if(!code||code.length>512)return socialRedirect("exchange");
  const db=env.AUTH_DB,hash=await digest(flow),now=Date.now(),deviceHash=await effectiveDeviceHash(request,"",env);
  await socialSchema(db);
  const attempt=await db.prepare("SELECT * FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).first();
- if(!attempt||attempt.device_hash!==deviceHash||attempt.session_hash!==await digest(tokenFrom(request))||await isDeviceBanned(deviceHash,env))return socialRedirect("expired");
+ if(!attempt)return socialStateFailure("expired","flow_missing_or_expired");
+ if(!deviceHash||attempt.device_hash!==deviceHash)return socialStateFailure("session","device_cookie_mismatch");
+ if(await isDeviceBanned(deviceHash,env))return socialRedirect("device");
+ if(!(await matchingSocialSession(request,env,attempt,now)))return socialStateFailure("session","active_session_mismatch");
  const flowProvider=await db.prepare("SELECT provider FROM auth_social_flow_providers WHERE flow_hash=?1").bind(hash).first();
  const provider=flowProvider?.provider||"";
  if(!socialReady(env,provider))return socialRedirect("unavailable");
  const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).run();
- if(Number(consumed?.meta?.changes||0)!==1)return socialRedirect("expired");
+ if(Number(consumed?.meta?.changes||0)!==1)return socialStateFailure("expired","flow_consumed");
  const google=await socialProviderUser(code,attempt.verifier,provider,env);
  if(google.failure)return socialRedirect(google.failure);
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
@@ -1100,6 +1136,7 @@ async function socialCallback(request,env){
    if(mapped&&mapped.id!==attempt.link_id)return socialRedirect("linked");
    const member=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 AND u.id=?3 AND u.role='member' LIMIT 1").bind(await digest(tokenFrom(request)),now,attempt.link_id).first();
    if(!member||await userBan(member.id,env))return socialRedirect("expired");
+   if(!(await accountAgeEligibility(request,env,member)).ok)return socialRedirect("age");
    if(!mapped){
      // No email-based account merge. A password-confirmed existing member may link
      // a Google account only if that email is not already owned by another local account.
@@ -1113,7 +1150,8 @@ async function socialCallback(request,env){
  if(!user){
    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return socialRedirect("unavailable");
    const guest=await guestForRegistration(request,env);
-   if(!guest)return socialRedirect("session");
+   if(!guest)return socialStateFailure("session","guest_session_missing");
+   if(!(await accountAgeEligibility(request,env,guest)).ok)return socialRedirect("age");
    if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return socialRedirect("device");
    const exists=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
    if(exists)return socialRedirect("existing");

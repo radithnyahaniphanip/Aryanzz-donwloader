@@ -128,6 +128,16 @@ export async function ageGate(request,env){
   if(path==="/api/age/status"&&request.method==="GET")return json({ok:eligible,eligible,expiresAt:eligible?declaration.expiry*1000:null,code:blocked?"AGE_INELIGIBLE":eligible?"AGE_ELIGIBLE":"AGE_REQUIRED"},eligible?200:blocked?403:428);
   if(path==="/age-check")return eligible?new Response(null,{status:303,headers:{location:"/","cache-control":"no-store"}}):gatePage(blocked?"blocked":"form","/",blocked?403:428);
   if(eligible)return null;
+  // Browser-to-browser handoff can drop age proof. Never process the OAuth
+  // code in that case, and never place it into a page or a hidden return
+  // field. Redirect to the normal age-gated Profile document instead; its
+  // existing 428/403 HTML response explains the eligibility requirement.
+  if(path==="/api/auth/social/callback"&&request.method==="GET"){
+   const headers=new Headers({location:url.origin+"/tools/my-profile?social=age","cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex, nofollow"});
+   headers.append("set-cookie","__Host-aryanzz_social_flow=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+   headers.append("set-cookie","aryanzz_social_flow=; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+   return new Response(null,{status:303,headers});
+  }
   return doc?gatePage(blocked?"blocked":"form",safeReturn(url.pathname+url.search,url.origin),blocked?403:428):blocked?denied():json({ok:false,code:"AGE_REQUIRED",error:"Konfirmasi usia sebelum menggunakan ARYANZZ.",url:"/age-check"},428);
  }catch(error){
   console.error("[ARYANZZ_AGE] unavailable",error?.name||"error");
