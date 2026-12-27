@@ -237,7 +237,7 @@ html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel .ary-privacy-m
 @media(max-width:360px){#privacy#privacy .ary-privacy-heading-identity{gap:8px}#privacy#privacy .ary-privacy-heading .ary-privacy-icon{flex-basis:42px;width:42px;height:42px}}
 @media(prefers-reduced-motion:reduce){#privacy#privacy *,#privacy#privacy *:before{animation:none!important;transition:none!important}}
 html[data-ary-ui="glass"] body #aryNotifications#aryNotifications.ary-notifications-panel{
- background:linear-gradient(155deg,rgba(82,68,80,.98),rgba(54,47,59,.98))!important;
+ background-color:#38343b!important;background-image:linear-gradient(155deg,rgba(82,68,80,.98),rgba(54,47,59,.98))!important;
  border-color:#e6bda85c!important;color:#fff3ea!important;
 }
 html[data-ary-ui="glass"] body #aryNotifications#aryNotifications :is(.ary-notif-item,.ary-notif-overview>div,.ary-notif-build){
