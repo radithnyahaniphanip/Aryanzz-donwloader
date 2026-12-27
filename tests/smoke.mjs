@@ -1511,6 +1511,18 @@ try{
   const invalidImagePost=await worker.fetch(new Request("https://aryanzz.example/api/image/extract?url="+encodeURIComponent("http://127.0.0.1/private.png")),{}); 
   assert.equal(invalidImagePost.status,400);
   console.log("✔ V81.0 Image Studio extractor rejects non-HTTPS/private image sources");
+  const originalStaticImageFetch=globalThis.fetch;
+  try{
+    globalThis.fetch=async()=>{throw Error("Static image URL must not be treated as an HTML post");};
+    const imageUrl="https://live.staticflickr.com/1731/42700002412_c4e96ba054_b.jpg";
+    const direct=await worker.fetch(new Request("https://aryanzz.example/api/image/extract?url="+encodeURIComponent(imageUrl)),{});
+    assert.equal(direct.status,200);const metadata=await direct.json();
+    assert.equal(metadata.platform,"Direct image");assert.equal(metadata.images[0].url,imageUrl);
+    assert.equal(new URL(metadata.images[0].previewUrl).pathname,"/api/image/file");
+    assert.equal(new URL(metadata.images[0].downloadUrl).searchParams.get("url"),imageUrl);
+  }finally{globalThis.fetch=originalStaticImageFetch;}
+  console.log("✔ Official static Flickr JPG enters verified direct image pipeline, not post HTML");
+
 
   const invalidImageSearch=await worker.fetch(new Request("https://aryanzz.example/api/image/search",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({platform:"unknown",query:"test image"})}),{});
   assert.equal(invalidImageSearch.status,400);
