@@ -43,6 +43,40 @@ try{
  await main.bringToFront();await main.locator('nav [data-nav="allTools"]').click({force:true});
  await main.locator("#aryEffectMenu").waitFor({state:"visible"});
  assert.equal(await main.locator("#aryEffectMenu").getAttribute("href"),"/effects-animation","Alat entry preserved");
+ // This entry used to sit outside the searchable catalog and was therefore
+ // omitted from the Kreatif count and could coexist with a false empty state.
+ for(const width of [320,360,390,768]){
+  await main.setViewportSize({width,height:844});
+  const tile=main.locator("#toolGrid #aryEffectMenu"),search=main.locator("#toolSearch");
+  assert.equal(await tile.count(),1,"exactly one catalog entry");
+  await main.locator('[data-tool-filter="all"]').click();
+  await search.fill("");
+  await tile.waitFor({state:"visible"});
+  assert.equal(await tile.evaluate(el=>el.parentElement.firstElementChild===el),true,"prominent first tile");
+  const size=await tile.evaluate(el=>{const r=el.getBoundingClientRect(),g=el.parentElement.getBoundingClientRect();return {w:r.width,l:r.left,right:r.right,gridW:g.width,gridL:g.left,gridR:g.right}});
+  assert.ok(size.w>0&&size.l>=size.gridL-1&&size.right<=size.gridR+1&&size.w>=size.gridW-2,JSON.stringify(size));
+  await search.fill("efek");await tile.waitFor({state:"visible"});
+  await main.locator('[data-tool-filter="creative"]').click();
+  await tile.waitFor({state:"visible"});
+  assert.equal(await main.locator("#toolEmpty").isVisible(),false);
+  await search.fill("animasi tombol");await tile.waitFor({state:"visible"});
+  await search.fill("effect animation");await tile.waitFor({state:"visible"});
+  await search.fill("tidakadaefekxyz");await tile.waitFor({state:"hidden"});
+  await main.locator("#toolEmpty").waitFor({state:"visible"});
+  await search.fill("");await main.locator('[data-tool-filter="file"]').click();await tile.waitFor({state:"hidden"});
+  await main.locator('[data-tool-filter="creative"]').click();await tile.waitFor({state:"visible"});
+ }
+ await main.setViewportSize({width:390,height:844});
+ await main.locator('[data-tool-filter="all"]').click();
+ const catalog=await context.newPage();await catalog.goto(origin+"/tools");
+ await catalog.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+ await catalog.reload();await catalog.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+ await catalog.locator("#toolGrid #aryEffectMenu").click();
+ await catalog.waitForURL(origin+"/effects-animation");
+ await catalog.locator("#effectsGrid .effect-card").first().waitFor();
+ assert.equal(await catalog.locator("#effectsGrid .effect-card").count(),100);
+ await catalog.close();
+ console.log("PASS Efek & Animasi catalog discovery at 320/360/390/768: prominent single tile, keyword/category/empty state, reload and native link");
  await main.locator('nav [data-nav="home"]').click({force:true});
  await main.locator("#home").waitFor({state:"visible"});
  assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0,"no animation before selection");
