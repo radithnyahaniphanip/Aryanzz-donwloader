@@ -10,6 +10,7 @@ const publicDir=resolve('public');
 const clip=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1280x720:r=3','-f','lavfi','-i','sine=frequency=440','-t','2','-c:v','libx264','-c:a','aac','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']);
 const short='https://vt.tiktok.com/ZFIXTURE12/',canonical='https://www.tiktok.com/@licensefixture/video/1234567890123456789';
 const types={'.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
 let scenario='slow',info=0,probes=0,aborted=0;
 const send=(res,body)=>{if(!res.destroyed)res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(body));};
 const server=createServer((req,res)=>{
@@ -28,6 +29,8 @@ const server=createServer((req,res)=>{
   }
   res.writeHead(200,{'content-type':'video/mp4','content-length':clip.length,'x-aryanzz-media-validation':'signature-ok','content-disposition':'attachment; filename=fixture.mp4'});res.end(clip);return;
  }
+ if(u.pathname==='/api/image/search')return send(res,{ok:true,results:[{platform:'pinterest',images:[{platform:'pinterest',sourceUrl:'https://www.pinterest.com/pin/123456789/',title:'Synthetic original image',width:1,height:1,filename:'fixture.png',previewUrl:'/api/image/file?fixture=1',downloadUrl:'/api/image/file?fixture=1&download=1'}]}]});
+ if(u.pathname==='/api/image/file'){res.writeHead(200,{'content-type':'image/png','content-length':png.length,...(u.searchParams.has('download')?{'content-disposition':'attachment; filename=fixture.png'}:{})}).end(png);return;}
  if(u.pathname.startsWith('/api/'))return send(res,{ok:true,results:[]});
  const file=resolve(publicDir,u.pathname==='/'?'index.html':'.'+u.pathname);
  if(!file.startsWith(publicDir+sep)){res.writeHead(404).end();return;}
@@ -72,5 +75,18 @@ try{
   assert.equal(probes,0);assert.equal(info,1);assert.ok(aborted>=1);
   assert.equal(await result.getByRole('button',{name:'⬇ Unduh MP4',exact:true}).count(),0);
   console.log('PASS explicit cancellation aborts the pending inspection and unlocks retry without late output');
+  await page.locator('#downloadTitleMode').click();
+  await page.evaluate(()=>window.aryanzzAutoSelectPlatform('all'));
+  await page.locator('#titleSearchType').selectOption('image');
+  await page.locator('#titleSearch').fill('Synthetic original image');
+  await page.locator('#titleSearchBtn').click();
+  const imageCard=page.locator('.aryanzz-inline-image-card');
+  await imageCard.waitFor();
+  assert.equal(await imageCard.locator('img').evaluate(img=>img.complete&&img.naturalWidth===1),true);
+  const imageDownload=page.waitForEvent('download',{timeout:10000});
+  await imageCard.getByRole('link',{name:'↓ Unduh gambar'}).click();
+  const savedImage=await imageDownload;assert.equal(await savedImage.failure(),null);
+  assert.equal(hash(readFileSync(await savedImage.path())),hash(png));
+  console.log('PASS title image search renders original fixture and downloads the exact PNG bytes');
  }finally{await ctx.close();}
 }finally{await browser.close();await new Promise(r=>server.close(r));}
