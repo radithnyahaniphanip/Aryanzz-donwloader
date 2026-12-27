@@ -1071,6 +1071,13 @@ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary
  }
 }
 
+/* Cold script failure can leave the long "Memeriksa…" status visible.
+   Wrap the hero group, never break the Paket title into two words. */
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero{flex-wrap:wrap!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero h2{flex-shrink:0!important;white-space:nowrap!important;overflow-wrap:normal!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero-actions{max-width:100%!important;min-width:0!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-orders p{color:var(--member-muted)!important}
+
 
 /* Critical fallback when deferred legacy module assets are delayed or fail. */
 html body #toolsArea#toolsArea #profile#profile.ary-profile-v2 > :not(#aryCompactProfile):not(#aryProfileFirstPaint){display:none!important}

@@ -66,7 +66,7 @@ try{
    const url=route.request().url();
    if(!url.startsWith(origin)&&!url.startsWith("blob:"))return route.abort();
    if(url.includes("/auth-gate.js"))await authDelay;
-   if(url.includes("/auth-profile-v1.css")||url.includes("/ary-neutral-surfaces.css"))return route.abort();
+   if(url.includes("/auth-profile-v1.css")||url.includes("/auth-gate.css")||url.includes("/ary-neutral-surfaces.css"))return route.abort();
    return route.continue();
   });
   const p=await profileCtx.newPage();
@@ -77,6 +77,17 @@ try{
   releaseAuth();
   await p.locator("#aryCompactProfile").waitFor({state:"attached"});
   assert.equal(await p.locator("#aryProfileFirstPaint").isVisible(),false);
+  await p.waitForFunction(()=>document.querySelector("#aryCompactProfile")?.dataset.mode==="member");
+  const compact=await p.locator("#aryCompactProfile").evaluate(el=>{
+    const avatar=el.querySelector("#aryCompactAvatar"),art=el.querySelector(".ary-compact-art"),action=el.querySelector("#aryCompactMembershipOpen"),logout=el.querySelector("#accountLogout"), rows=el.querySelector(".ary-compact-account-rows");
+    const rect=avatar.getBoundingClientRect();
+    return {cover:getComputedStyle(art).display,avatarW:rect.width,avatarH:rect.height,avatarRound:getComputedStyle(avatar).borderRadius,action:getComputedStyle(action).backgroundColor,logout:getComputedStyle(logout).backgroundColor,rowsPadding:parseFloat(getComputedStyle(rows).paddingLeft),overflow:el.scrollWidth>el.clientWidth+2};
+  });
+  assert.equal(compact.cover,"none","member cover stays hidden without deferred profile CSS");
+  assert.ok(compact.avatarW>=90&&compact.avatarH>=90&&compact.avatarRound==="50%","member avatar remains centered/round");
+  assert.equal(compact.action,"rgba(0, 0, 0, 0)","no native gray package button");
+  assert.equal(compact.logout,"rgb(101, 82, 91)","logout remains warm glass");
+  assert.ok(compact.rowsPadding>=15&&!compact.overflow,JSON.stringify(compact));
   await profileCtx.close();
 
   // 2. Catalog arrives while auth/guest and payment config remain pending.
@@ -125,7 +136,23 @@ try{
   await ctx.close();
   console.log("PASS",width,"cold profile retired markup hidden; package catalog before slow config; verified prices, 2x2 package cards; no CSS flash");
  }
- // 3. Cold temporary catalog outage: no invented prices; explicit retry.
+ // 3. Permanent membership loader failure keeps a readable and actionable
+ //    first paint while never inventing a price or implying a verified status.
+ for(const width of [320,390]){
+  const fail=await createContext(width);
+  await fail.route("**/*",r=>{
+   const url=r.request().url();if(!url.startsWith(origin)&&!url.startsWith("blob:"))return r.abort();
+   return url.includes("/membership-ui.js")||url.includes("/membership.css")?r.abort():r.continue();
+  });
+  const m=await fail.newPage();await m.goto(origin+"/tools/membership-aryanzz",{waitUntil:"domcontentloaded"});
+  await m.locator("#membershipCatalogState").waitFor({state:"visible"});
+  assert.ok(await m.locator("#membershipCatalogReload").isVisible());
+  assert.equal(await m.locator("#membershipPlans>.ary-membership-plan").count(),0);
+  const header=await m.locator("#membership .ary-membership-hero h2").evaluate(e=>({whiteSpace:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,scroll:e.scrollWidth,client:e.clientWidth,line:parseFloat(getComputedStyle(e).fontSize)}));
+  assert.equal(header.whiteSpace,"nowrap");assert.ok(header.h<header.line*1.5&&header.scroll<=header.client+2,JSON.stringify(header));
+  await fail.close();
+ }
+ // 4. Cold temporary catalog outage: no invented prices; explicit retry.
  catalogFails=true;const ctx=await createContext(390);
  await ctx.route("**/*",r=>r.request().url().startsWith(origin)||r.request().url().startsWith("blob:")?r.continue():r.abort());
  const p=await ctx.newPage();await p.goto(origin+"/tools/membership-aryanzz");

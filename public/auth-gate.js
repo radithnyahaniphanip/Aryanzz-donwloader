@@ -409,6 +409,29 @@ function glassAccountScene(kind){
       #aryProfileSocial button:focus-visible{outline:2px solid #e9bea0;outline-offset:2px}
       #aryProfileSocial button:disabled{opacity:.6}
       #aryCompactAccess #aryAccountOpen{background:transparent!important;border:0!important;box-shadow:none!important;color:#e9bea0!important;min-height:34px;font-size:12px;text-decoration:underline;padding:4px}
+      /* Compact profile must remain complete when deferred profile/theme CSS
+         is missing. These essentials match the regular warm glass layout. */
+      html body #toolsArea#toolsArea #profile#profile.ary-profile-compact{box-sizing:border-box!important;padding:14px!important;border:0!important;border-radius:20px!important;background:#38343b!important;min-width:0!important;max-width:100%!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile{display:grid!important;gap:14px!important;min-width:0!important;color:#faf4ed!important;font-size:14px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-title h1{font-size:clamp(25px,4vw,35px)!important;letter-spacing:-.045em!important;margin:0!important;color:#faf4ed!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile :is(.ary-compact-hero,.ary-compact-security,.ary-compact-account-rows){background:linear-gradient(140deg,#5c505a,#504751)!important;border:1px solid #9b83877a!important;border-radius:22px!important;box-shadow:inset 0 1px #ebd2c61f,0 10px 28px #52434b30!important;min-width:0!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-art{display:none!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-avatar:not([hidden]){width:91px!important;height:91px!important;margin:25px auto 0!important;border-radius:50%!important;display:grid!important;place-items:center!important;letter-spacing:-.04em!important;font-size:34px!important;font-weight:700!important;color:#fdf4eb!important;background:linear-gradient(140deg,#a48a96,#6e5766)!important;border:1px solid #d2b3b5b3!important;box-shadow:inset 0 1px #e8d4c8aa,0 8px 24px #382b3a40!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-identity{display:grid!important;gap:8px!important;padding:20px!important;min-width:0!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-identity{text-align:center!important;padding:14px 18px 19px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-identity h2{font-size:clamp(24px,4vw,36px)!important;line-height:1.15!important;letter-spacing:-.035em!important;color:#faf4ed!important;margin:0!important;overflow-wrap:anywhere!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-identity p{margin:0!important;color:#ded5d0!important;line-height:1.45!important;overflow-wrap:anywhere!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-account-rows{padding:3px 16px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-row{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:left!important;color:#faf4ed!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-row:not(:last-child){border-bottom:1px solid #cbb6b233!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-row b{color:#faf4ed!important;font-weight:650!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-row span{color:#f2e5dd!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile #aryCompactMembershipOpen{padding:12px 0!important;background:transparent!important;border:0!important;border-radius:0!important;color:#ffe0c6!important;font-weight:700!important;text-align:left!important;box-shadow:none!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-security{padding:15px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-security>summary{cursor:pointer;color:#ded5d0!important;font-weight:700!important;padding:5px!important;list-style-position:inside}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile #aryCompactSecurityBody{display:grid;gap:12px;margin-top:14px}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile #accountLogout{min-height:48px!important;border-radius:12px!important;background:#65525b!important;border:1px solid #9b83877a!important;color:#ffd3c9!important;box-shadow:none!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile [hidden]{display:none!important}
       /* Let account rows grow with their content, never overlap. */
       html body #profile#profile #aryCompactProfile .ary-compact-account-rows{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:minmax(54px,auto)!important;gap:0!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important}
       html body #profile#profile #aryCompactProfile .ary-compact-account-rows[hidden]{display:none!important}
