@@ -8,6 +8,7 @@ const root=fileURLToPath(new URL("../public/",import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
 const MIME={".js":"text/javascript",".css":"text/css",".html":"text/html",".json":"application/json",".svg":"image/svg+xml",".webp":"image/webp",".woff2":"font/woff2",".wav":"audio/wav"};
 const html=inlineReleaseTheme(await readFile(path.join(root,"index.html"),"utf8"),root);
+const embedded=["owner.css","workspace-library.css"].every(name=>html.includes('data-ary-release-theme="'+name+'"'));
 assert.match(html,/data-ary-release-theme="ary-neutral-surfaces.css"/);
 const guest={id:"ARY-LOCALQA0001",role:"guest",guest:true,fullName:"Fixture",age:24};
 const server=createServer(async(req,res)=>{try{
@@ -83,17 +84,19 @@ try{
    check(own.card.w>=240&&own.cardIcon.w<=60&&own.cardIcon.right<=own.card.right,width+" "+mode+" owner channel card collapsed");
    check(own.admin.display==="none"&&own.security.display==="none",width+" "+mode+" admin panel visible to guest");
    if(mode==="js-failure")check(own.fallback&&own.fallback.display!=="none",width+" owner failed script no truthful status");
-   if(mode!=="normal")check(failed.size===2,width+" "+mode+" both requested assets not actually blocked");
+   if(mode==="css-failure")check(embedded?failed.size===0:failed.size===2,width+" CSS route did not exercise exact expected assets");
+   if(mode==="js-failure")check(failed.size===2,width+" both JS requests not actually blocked");
    if(mode!=="normal"){
      block=false;
      await p.reload({waitUntil:"load"});await p.locator("#owner.active").waitFor();
      check(await p.locator("#ownerName").isVisible(),width+" "+mode+" owner did not recover");
-     await p.locator('[data-nav="history"]').count() ? p.locator('[data-nav="history"]').click() : p.locator('[data-nav="library"]').click();
+     await p.locator('[data-nav="history"]').click();
      await p.locator("#history.active").waitFor();
      check(await p.locator("#aryLibraryHistoryCount").textContent()==="1",width+" "+mode+" library did not recover without data loss");
    }
   }finally{await context.close();}
  }
+ assert.ok(embedded,"Production must embed both exact dedicated stylesheets");
  assert.deepEqual(errors,[],errors.join("\n"));
- console.log("PASS library/owner normal, dedicated CSS failure, JS failure and recovery at 320/360/390; no user data mutation");
+ console.log("PASS library/owner normal, unreachable dedicated CSS (embedded production), JS failure and recovery at 320/360/390; no user data mutation");
 }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
