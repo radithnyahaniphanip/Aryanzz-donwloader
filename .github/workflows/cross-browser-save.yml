@@ -8,6 +8,7 @@ on:
       - 'public/playlist-workspace.js'
       - 'tests/cross-browser-save-qa.mjs'
       - 'tests/home-device-browser.mjs'
+      - 'tests/slow-media-analysis-browser.mjs'
       - '.github/workflows/cross-browser-save.yml'
   workflow_dispatch:
 jobs:
@@ -30,3 +31,5 @@ jobs:
       - run: sudo apt-get install -y ffmpeg
       - run: node tests/cross-browser-save-qa.mjs
       - run: node tests/home-device-browser.mjs
+      - if: matrix.browser == 'chromium'
+        run: node tests/slow-media-analysis-browser.mjs
