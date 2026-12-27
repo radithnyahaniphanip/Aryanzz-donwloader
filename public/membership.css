@@ -767,15 +767,29 @@ html body #toolsArea#toolsArea #membership#membership .ary-membership-hero{
 html body #toolsArea#toolsArea #membership#membership .ary-membership-hero h2{margin:0!important;font-size:clamp(22px,5vw,33px)!important;color:#fff4ea!important}
 html body #toolsArea#toolsArea #membership#membership .ary-membership-hero-actions{width:auto!important;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 html body #toolsArea#toolsArea #membership#membership .ary-membership-current{max-width:130px;overflow-wrap:anywhere;color:#ffe2cc!important;background:#785e68!important}
-html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan ul{
- display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px 12px!important;align-content:start!important;margin:0 0 15px!important;padding:0!important
+html body #toolsArea#toolsArea #membership#membership :is(#membershipPlans>.ary-membership-plan,#membershipComparison .ary-membership-compare-card) ul{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;gap:9px 12px!important;align-content:start!important;margin:0 0 15px!important;padding:0!important;list-style:none!important;min-width:0!important
 }
-html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan li{
- min-width:0!important;min-height:0!important;font-size:clamp(12px,3vw,14px)!important;line-height:1.45!important;overflow-wrap:anywhere!important;padding-left:13px!important;color:#fff5ed!important
+html body #toolsArea#toolsArea #membership#membership :is(#membershipPlans>.ary-membership-plan,#membershipComparison .ary-membership-compare-card) li{
+ position:relative!important;list-style:none!important;min-width:0!important;min-height:0!important;font-size:clamp(12px,3vw,14px)!important;line-height:1.45!important;overflow-wrap:anywhere!important;padding-left:13px!important;color:#fff5ed!important
 }
-html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan li:before{
- content:"•"!important;font-size:17px!important;line-height:1.1!important;width:10px!important;height:auto!important;background:transparent!important;color:var(--cover-edge,#ecc9ac)!important
+html body #toolsArea#toolsArea #membership#membership :is(#membershipPlans>.ary-membership-plan,#membershipComparison .ary-membership-compare-card) li:before{
+ position:absolute!important;left:0!important;top:0!important;content:"•"!important;font-size:17px!important;line-height:1.1!important;width:10px!important;height:auto!important;background:transparent!important;color:var(--cover-edge,#ecc9ac)!important
 }
 html body #toolsArea#toolsArea #membership#membership :is(.ary-membership-cart,.ary-membership-checkout,.ary-membership-payment,.ary-membership-orders,#membershipReceipt,.ary-membership-comparison){
  background:linear-gradient(140deg,#5e505b,#534955)!important;border-color:#9b838777!important
+}
+
+/* Match comparison card glass and allow a full-width inner benefit grid on mobile.
+   At 320px the old nested 14px comparison gutters left too little text space. */
+html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-card{
+ background:linear-gradient(145deg,#66525d,#554b56)!important;border-color:#ac92917a!important;
+ color:#fff5ed!important;
+}
+html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-card :is(h4,.ary-membership-compare-price,.ary-membership-compare-duration){color:#fff1e6!important}
+html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-card ul{margin:12px 0 0!important}
+@media(max-width:700px){
+ html body #toolsArea#toolsArea #membership#membership #membershipComparison{padding:0 10px!important}
+ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-results{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-card{padding:12px 10px!important}
 }
