@@ -1248,3 +1248,8 @@ html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-profile2-
 .ary-social-google{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;width:100%;border:1px solid rgba(233,190,160,.28);border-radius:15px;background:rgba(255,250,244,.08);color:inherit;font:inherit;font-weight:650;cursor:pointer;transition:transform .18s,background .18s}
 .ary-social-google:hover{background:rgba(233,190,160,.15)}.ary-social-google:active{transform:scale(.985)}.ary-social-google:disabled{opacity:.55;cursor:wait}
 #aryGoogleLink{flex-basis:100%;margin-top:8px}#aryGoogleLink summary{cursor:pointer;color:inherit}#aryGoogleLinkForm{display:grid;gap:8px;margin-top:12px}#aryGoogleLinkForm input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid #8f7c72;color:inherit}
+.ary-social-options[hidden]{display:none!important}
+.ary-social-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ary-social-options [data-social-provider="google"],.ary-social-options[data-count="1"] button{grid-column:1/-1}
+.ary-social-options button{width:100%;padding:10px 8px;min-width:0;gap:9px;font-size:14px;white-space:nowrap}
+.ary-social-options svg{flex:0 0 20px}

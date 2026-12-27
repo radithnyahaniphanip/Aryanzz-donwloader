@@ -19,8 +19,8 @@ const d1 = { prepare(sql) {
     async run() { return { success: true, meta: { changes: db.prepare(query).run(...values()).changes } }; }
   };
 }};
-const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
-globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,"/auth/v1/settings");return Response.json({external:{google:true,github:true,facebook:false}});};
+const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
+globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,"/auth/v1/settings");return Response.json({external:{google:true,github:true,facebook:false,discord:true,azure:true}});};
 const pub = path => readFileSync(new URL("../public/"+path, import.meta.url));
 const html = pub("index.html").toString();
 const panel = html.slice(html.indexOf('<div id="aryAuthGate"'), html.indexOf('<script src="/auth-gate.js'));
@@ -86,6 +86,8 @@ try {
    const signup=page.locator("#aryRegisterForm [data-ary-google]");
    await signup.waitFor({state:"visible"});
    assert.equal(await page.locator("#aryRegisterForm [data-social-provider=github]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=facebook]").isVisible(),false);
+   assert.equal(await page.locator("#aryRegisterForm [data-social-provider=discord]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=azure]").isVisible(),true);
+   assert(await page.locator("#aryRegisterForm .ary-social-options").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.equal(await page.locator("#aryLoginForm [data-ary-google]").isVisible(),false);
    assert(await signup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await page.locator('[data-auth-mode="login"]').click();
