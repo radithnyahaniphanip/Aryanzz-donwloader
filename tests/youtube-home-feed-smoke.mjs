@@ -489,7 +489,7 @@ try {
   let budgetCalls=[];
   globalThis.fetch=async (url,options={})=>{
     const parsed=new URL(String(url));budgetCalls.push(parsed);
-    assert.equal(options.redirect,"error");
+    assert.equal(options.redirect,"manual");
     if(parsed.hostname==="youtube.googleapis.com"){
       assert.equal(parsed.pathname,"/youtube/v3/videos");
       assert.equal(parsed.searchParams.get("chart"),"mostPopular");
@@ -528,7 +528,7 @@ try {
   // A completely failing cold Home invocation cannot exceed its budget;
   // repeated requests for this page must not restart the whole provider chain.
   budgetCalls=[];deniedCache.clear();
-  globalThis.fetch=async (url,options={})=>{budgetCalls.push(new URL(String(url)));assert.equal(options.redirect,"error");return new Response("Unavailable",{status:503})};
+  globalThis.fetch=async (url,options={})=>{budgetCalls.push(new URL(String(url)));assert.equal(options.redirect,"manual");return new Response("Unavailable",{status:503})};
   const coldFailure=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
   assert.equal(coldFailure.status,502);
   assert.ok(budgetCalls.length>0&&budgetCalls.length<=36,"All external metadata calls share one immutable budget");
@@ -536,6 +536,18 @@ try {
   const coldCount=budgetCalls.length;
   assert.equal((await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"))).status,502);
   assert.equal(budgetCalls.length,coldCount,"Cooldown must suppress repeated fan-out");
+  budgetCalls=[];deniedCache.clear();
+  globalThis.fetch=async (url,options={})=>{
+    const parsed=new URL(String(url));budgetCalls.push(parsed);
+    assert.equal(options.redirect,"manual");
+    assert.notEqual(parsed.hostname,"untrusted.example");
+    return new Response(null,{status:302,headers:{location:"https://untrusted.example/"}});
+  };
+  const redirected=await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"),{YOUTUBE_API_KEY:"fixture-secret"});
+  assert.equal(redirected.status,502);
+  assert.ok(budgetCalls.length>0&&budgetCalls.length<=36);
+  assert.ok(!budgetCalls.some(url=>url.hostname==="untrusted.example"),"Never follow provider redirects");
+  globalThis.fetch=async (url,options={})=>{budgetCalls.push(new URL(String(url)));assert.equal(options.redirect,"manual");return new Response("Unavailable",{status:503})};
   // An opaque native continuation is never replaced by unrelated topic one.
   delete globalThis.caches;
   budgetCalls=[];
