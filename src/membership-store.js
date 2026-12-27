@@ -692,6 +692,26 @@ export class MembershipStore {
     const method = request.method;
 
     if(path==="/__shiro-payment-v1")return shiroMembershipPaymentInternal425(this.env,request);
+    // The Worker calls this private route directly via its bound Durable
+    // Object; the public dispatcher only forwards /api/membership/* and
+    // /api/tube/nobar/*, never this path. Return a boolean only. No account,
+    // invoice, migration, provider, or other payment data leaves the store.
+    if(path==="/__aryanzz-oauth-legacy-paid"&&method==="POST"){
+      const input=await request.json().catch(()=>null),userId=String(input?.userId||""),deviceHash=String(input?.deviceHash||"");
+      if(!/^ARY-[A-Z0-9]{10}$/.test(userId)||!/^[a-f0-9]{64}$/.test(deviceHash))return json({ok:false},400);
+      const keys=[userId,"device-"+deviceHash];
+      const pairs=await Promise.all(keys.map(async key=>[
+        await this.ctx.storage.get("membership:"+key),
+        await this.ctx.storage.get("orders:"+key)
+      ]));
+      const paid=pairs.some(([membership,orders])=>{
+        const tier=String(membership?.tier||"").toLowerCase();
+        const held=tier&&tier!=="free"&&["active","expired","revoked"].includes(String(membership?.status||"").toLowerCase());
+        const receipts=Array.isArray(orders)&&orders.some(order=>String(order?.status||"").toLowerCase()==="paid"||Number(order?.paidAt)>0);
+        return Boolean(held||receipts);
+      });
+      return json({ok:true,paid});
+    }
     if (path.startsWith("/api/tube/nobar/")) return this.watchPartyApi(request);
 
     if(path==="/api/membership/account/delete-self"&&method==="POST"){

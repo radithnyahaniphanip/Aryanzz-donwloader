@@ -66,7 +66,7 @@ assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server a
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
 
 assert.ok(!/if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\)/.test(client),"Public visits must never force legacy signup");
-assert.ok(client.includes("function installProfileSocial(")&&client.includes('["google","github","discord"]')&&client.includes('Pulihkan akun lama'),"Profile directly exposes only the three configured social choices, with legacy recovery preserved");
+assert.ok(client.includes("function installProfileSocial(")&&client.includes('["google","github","discord"]')&&client.includes('Pulihkan paket lama'),"Profile directly exposes only the three configured social choices, with legacy recovery preserved");
 console.log("PASS no automatic signup; optional profile social access and old-account recovery.");
 
 /* The premium presentation must not replace the existing account engine. */
