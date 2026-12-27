@@ -11,21 +11,32 @@ const entries=Object.freeze([
 const normalize=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const find=(query,kind)=>{const q=normalize(query);return q?entries.filter(e=>e.kind===kind&&[e.title,...e.aliases].some(a=>normalize(a)===q)):[]};
 const collection=query=>["suara alam usgs","usgs nature sounds","koleksi suara hewan usgs"].includes(normalize(query))?entries.filter(e=>e.kind==="audio"&&e.id.startsWith("usgs-")):[];
+let selectedOpen=null;
+const markSelection=row=>{if(row?.discovery&&/^https:\/\//i.test(row.url||""))selectedOpen=Object.freeze({url:row.url,title:row.title,kind:row.kind,source:row.source,credit:row.credit});};
+const selectedDirect=url=>selectedOpen?.url===url?selectedOpen:null;
+async function discover(query,kind,signal){
+ try{
+  const response=await fetch("/api/open-media/discover",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",cache:"no-store",signal,body:JSON.stringify({query,kind})});
+  if(!response.ok)return [];
+  const data=await response.json();
+  return data.ok&&Array.isArray(data.results)?data.results:[];
+ }catch{return []}
+}
 const make=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text||"";if(cls)el.className=cls;return el;};
-function mount(parent,before,rows,onOpen,{playlist=false}={}){
+function mount(parent,before,rows,onOpen,{playlist=false,heading="",discovery=false}={}){
  if(!parent||!rows?.length)return null;
- const section=make("section","","v674-image-results");section.setAttribute("aria-label",playlist?"Koleksi suara alam USGS":"Media asli dari sumber terbuka");
- section.append(make("h3",playlist?"Koleksi Aryanzz · Suara alam USGS":"File asli dari sumber terbuka"));
+ const section=make("section","","v674-image-results");section.setAttribute("aria-label",heading|| (playlist?"Koleksi suara alam USGS":"Media asli dari sumber terbuka"));
+ section.append(make("h3",heading||(playlist?"Koleksi Aryanzz · Suara alam USGS":discovery?"Hasil dari sumber terbuka · periksa file":"File asli dari sumber terbuka")));
  for(const row of rows){
   const card=make("article","","ary-playlist-item");
   const body=make("div","","ary-playlist-body");
   body.append(make("b",row.title),make("small",row.credit,"muted"));
   const action=make("button",row.kind==="image"?"Lihat & unduh JPG":"Putar & unduh "+row.format,"primary");
-  action.type="button";action.addEventListener("click",()=>onOpen(row));
+  action.type="button";action.addEventListener("click",()=>{markSelection(row);onOpen(row)});
   const credit=make("a","Sumber & atribusi","tag");credit.href=row.source;credit.rel="noopener noreferrer";credit.target="_blank";
   body.append(action,credit);card.append(body);section.append(card);
  }
  parent.insertBefore(section,before||null);return section;
 }
-window.ARYANZZVerifiedOpenMedia=Object.freeze({find,collection,mount});
+window.ARYANZZVerifiedOpenMedia=Object.freeze({find,collection,mount,discover,selectedDirect});
 })();

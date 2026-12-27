@@ -2213,7 +2213,11 @@ function socialNetworkPlan(selected=0){
         }
       }
       let sourcePlatform="Direct Media URL";try{sourcePlatform=platformName(new URL(url));}catch{}
-      if(sourcePlatform!=="Direct Media URL")throw new Error("Provider "+sourcePlatform+" belum memberikan tautan file media yang valid. ARYANZZ menghentikan unduhan agar halaman atau respons JSON tidak tersimpan sebagai MP4.");
+      const verifiedOpenSelection=window.ARYANZZVerifiedOpenMedia?.selectedDirect?.(url);
+      const approvedDirect=Boolean(verifiedOpenSelection&&info.directMedia===true&&info.formats?.some(f=>f.verified===true&&f.url===url));
+      if(!approvedDirect){
+        if(sourcePlatform!=="Direct Media URL")throw new Error("Provider "+sourcePlatform+" belum memberikan tautan file media yang valid. ARYANZZ menghentikan unduhan agar halaman atau respons JSON tidak tersimpan sebagai MP4.");
+      }
       const sourceExt=/^[a-z0-9]{2,8}$/i.test(info.extension||"")?info.extension.toLowerCase():"";
       const ext=sourceExt||(mode==="audio"?"mp3":"mp4");
       const requestedName=safeFilename(info.outputName||info.filename||info.title||("aryanzz-"+(mode==="audio"?"audio":"video-"+quality+"p")));
@@ -2580,10 +2584,11 @@ function socialNetworkPlan(selected=0){
         :knownSocialHost==="x.com"||knownSocialHost.endsWith(".x.com")||knownSocialHost==="twitter.com"||knownSocialHost.endsWith(".twitter.com")?"x":"";
       const catalogPlatformId=window.aryanzzPlatformForUrl?.(url.href)||platformIdForUrl(url)||"";
       const directMediaDescriptor=directMediaDescriptorForUrl(url);
-      const isDirectMediaUrl=!catalogPlatformId&&detectedPlatform==="Direct Media URL"&&!!directMediaDescriptor;
+      const selectedOpenMedia=window.ARYANZZVerifiedOpenMedia?.selectedDirect?.(url.href);
+      const isDirectMediaUrl=!catalogPlatformId&&detectedPlatform==="Direct Media URL"&&!!directMediaDescriptor||Boolean(selectedOpenMedia&&directMediaDescriptor&&selectedOpenMedia.kind===directMediaDescriptor.mode);
       const detectedKey=explicitPlatform||catalogPlatformId||(detectedPlatform==="Direct Media URL"?"":(detectedAliases[detectedPlatform.toLowerCase()]||detectedPlatform.toLowerCase()));
       const detectedEntry=platformEntryForUrl(url)||platformCatalogEntries().find(platform=>platform.id===detectedKey);
-      const isDirectImage=isDirectImageLink(url,catalogPlatformId,detectedPlatform);
+      const isDirectImage=isDirectImageLink(url,catalogPlatformId,detectedPlatform)||Boolean(selectedOpenMedia?.kind==="image"&&/\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname));
       const isDirectFile=isDirectMediaUrl||isDirectImage;
       if(!isDirectFile&&(!detectedKey||(!detectedEntry&&detectedKey!=="threads"&&detectedKey!=="x"))){
         const message=detectedPlatform==="Direct Media URL"
@@ -2678,7 +2683,7 @@ function socialNetworkPlan(selected=0){
       let info;
       try{
         info=isDirectMediaUrl
-          ?await directMediaInfo(url,directMediaDescriptor,analysisSignal)
+          ?await directMediaInfo(url,directMediaDescriptor,analysisSignal).then(info=>selectedOpenMedia?{...info,title:selectedOpenMedia.title}:info)
           :isDirectImage
             ?{ok:true,type:"image",formats:[]}
           :isYouTube
@@ -3301,6 +3306,7 @@ function socialNetworkPlan(selected=0){
         .find(value=>typeof value==="string"&&value.trim())||"";
       const mediaMetaLine=make("small","muted",[info.extractor||info.sourceLabel||platformName(url),authorLabel,detectedKindLabel,info.width&&info.height?Number(info.width)+" × "+Number(info.height)+" px":"",info.isLiveArchive?"Arsip siaran langsung":"",duration(info.duration),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · "));
       details.append(mediaMetaLine);
+      if(selectedOpenMedia&&isDirectFile){const attribution=make("a","tag",String(selectedOpenMedia.credit||"Sumber asli").slice(0,180));attribution.href=selectedOpenMedia.source;attribution.target="_blank";attribution.rel="noopener noreferrer";details.append(attribution);}
       if(info.isLive)details.append(make("small","warning","● Siaran LIVE terdeteksi · unduhan file aktif tidak tersedia."));
       else if(info.isUpcoming)details.append(make("small","muted","◷ Siaran belum dimulai."));
       else if(info.isLiveArchive&&!hasVideoFormat)details.append(make("small","muted","Arsip siaran langsung sedang diproses oleh platform."));
