@@ -15,6 +15,7 @@ on:
       - 'tests/auth-social-google-sqlite.mjs'
       - 'tests/auth-social-google-browser.mjs'
       - 'migrations/0019_social_google.sql'
+      - 'migrations/0020_social_provider_flow.sql'
       - '.github/workflows/auth-signup-recovery-pr-qa.yml'
 permissions:
   contents: read

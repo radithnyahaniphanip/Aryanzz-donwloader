@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {handleAuthRequest} from "../src/auth.js";
+let handler=handleAuthRequest;
 import {readFileSync} from "node:fs";
 const db=new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys = ON;");
@@ -21,7 +22,7 @@ const d1={
   };
  }
 };
-const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
 const cookieJar=new Map(),origin="https://aryanzz-donwloader.aryanz.workers.dev";
 function captureCookies(response){
  for(const raw of response.headers.getSetCookie?.()||[]){
@@ -32,20 +33,21 @@ function captureCookies(response){
  }
 }
 async function send(path,method="GET",body,jar=cookieJar){
- const headers={origin,"cf-connecting-ip":"198.51.100.72"};
+ const headers={origin,"cf-connecting-ip":jar===cookieJar?"198.51.100.72":String(jar.get("test-ip")||"198.51.100.73")};
  if(jar.size)headers.cookie=[...jar].map(([k,v])=>k+"="+v).join("; ");
  if(body!==undefined)headers["content-type"]="application/json";
- const res=await handleAuthRequest(new Request(origin+"/api/auth/"+path,{
+ const res=await handler(new Request(origin+"/api/auth/"+path,{
   method,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})
  }),env);
  if(jar===cookieJar)captureCookies(res);else for(const raw of res.headers.getSetCookie()){const [name,value]=raw.split(";")[0].split("=");if(value)jar.set(name,value);else jar.delete(name);}
  return {status:res.status,body:res.status===303?null:await res.json(),headers:res.headers};
 }
 let profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000001",email:"google@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"google@example.test",email_verified:true,full_name:"Google QA"}}]};
-let challenge="",network=0;
+let challenge="",network=0,facebookActive=false;
 globalThis.fetch=async (url,options)=>{
- network++;
  const u=new URL(url);
+ if(u.pathname==="/auth/v1/settings")return Response.json({external:{google:true,github:true,facebook:facebookActive}});
+ network++;
  assert.equal(u.origin,"https://pvyronpfhuirngqvmuhy.supabase.co");
  if(u.pathname==="/auth/v1/token"){
    const body=JSON.parse(options.body);
@@ -58,8 +60,8 @@ globalThis.fetch=async (url,options)=>{
  assert.equal(options.headers.Authorization,"Bearer temporary-mock-token");
  return Response.json(profile);
 };
-async function start(jar=cookieJar,intent="login",password=""){
- const res=await send("social/start","POST",{provider:"google",intent,password},jar);
+async function start(jar=cookieJar,intent="login",password="",provider="google"){
+ const res=await send("social/start","POST",{provider,intent,password},jar);
  assert.equal(res.status,200,JSON.stringify(res.body));
  const url=new URL(res.body.url);assert.equal(url.origin,"https://pvyronpfhuirngqvmuhy.supabase.co");
  assert.equal(url.searchParams.get("redirect_to"),origin+"/api/auth/social/callback");
@@ -68,7 +70,7 @@ async function start(jar=cookieJar,intent="login",password=""){
  assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.ok(jar.has("aryanzz_social_flow"));
  return res;
 }
-const config=await send("config");assert.equal(config.body.socialProviders.google,true);
+const config=await send("config");assert.deepEqual(config.body.socialProviders,{google:true,github:true,facebook:false});
 const guest=await send("guest/bootstrap");assert.equal(guest.body.user.role,"guest");
 const id=guest.body.user.id;await start();
 const captured=new Map(cookieJar);
@@ -94,7 +96,7 @@ await start(third);assert.match((await send("social/callback?code=test-code","GE
 assert.equal((await send("me","GET",undefined,third)).body.user.id,thirdGuest.body.user.id);
 assert.equal((await send("me","GET",undefined,third)).body.user.role,"guest");
 // Existing account linking requires a password and preserves local membership identity.
-const fourth=new Map();await send("config","GET",undefined,fourth);const fourthGuest=await send("guest/bootstrap","GET",undefined,fourth);
+const fourth=new Map([["test-ip","198.51.100.74"]]);await send("config","GET",undefined,fourth);const fourthGuest=await send("guest/bootstrap","GET",undefined,fourth);
 const password="SecureLegacy123!";
 const claim=await send("guest/claim","POST",{fullName:"Old Member",username:"legacy.qa",password,passwordConfirm:password,deviceHash:"a".repeat(64)},fourth);
 assert.equal(claim.body.user.id,fourthGuest.body.user.id);
@@ -106,4 +108,23 @@ await send("logout","POST",{},fourth);await start(fourth);
 assert.match((await send("social/callback?code=test-code","GET",undefined,fourth)).headers.get("location"),/social=success$/);
 assert.equal((await send("me","GET",undefined,fourth)).body.user.id,fourthGuest.body.user.id);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,2);
+const fifth=new Map([["test-ip","198.51.100.75"]]);await send("config","GET",undefined,fifth);await send("guest/bootstrap","GET",undefined,fifth);
+assert.equal((await send("social/start","POST",{provider:"facebook"},fifth)).status,503,"Inactive provider must not offer fake OAuth.");
+assert.equal((await send("social/start","POST",{provider:"unknown"},fifth)).status,400);
+profile.identities=[{provider:"github",identity_data:{email:profile.email,email_verified:true}}];
+await start(fifth,"login","","github");
+assert.match((await send("social/callback?code=test-code","GET",undefined,fifth)).headers.get("location"),/social=success$/);
+assert.equal((await send("me","GET",undefined,fifth)).body.user.id,fourthGuest.body.user.id,"Same verified Supabase subject keeps Downloader identity across providers.");
+// Provider mismatches rejected even with valid verified identity.
+const sixth=new Map([["test-ip","198.51.100.76"]]);await send("config","GET",undefined,sixth);await send("guest/bootstrap","GET",undefined,sixth);
+await start(sixth);assert.match((await send("social/callback?code=test-code","GET",undefined,sixth)).headers.get("location"),/social=unverified$/);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,2);
+// Fresh module simulates a new isolate after provider activation.
+facebookActive=true;handler=(await import("../src/auth.js?facebook-active")).handleAuthRequest;
+const seventh=new Map([["test-ip","198.51.100.77"]]);const status=await send("config","GET",undefined,seventh);assert.equal(status.body.socialProviders.facebook,true);const fbGuest=await send("guest/bootstrap","GET",undefined,seventh);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000004",email:"fb@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"facebook",identity_data:{email:"fb@example.test",email_verified:true,full_name:"Facebook QA"}}]};
+await start(seventh,"login","","facebook");assert.match((await send("social/callback?code=test-code","GET",undefined,seventh)).headers.get("location"),/social=success$/);
+assert.equal((await send("me","GET",undefined,seventh)).body.user.id,fbGuest.body.user.id);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,3);
+console.log("PASS GitHub and Facebook mocked provider activation, provider binding, same-subject cross-provider login and independent accounts.");
 console.log("PASS Google PKCE mocked provider: verified signup, original guest ID, replay/cross-device rejection, account collision, second-device login, password-confirmed legacy linking and separate account IDs.");
