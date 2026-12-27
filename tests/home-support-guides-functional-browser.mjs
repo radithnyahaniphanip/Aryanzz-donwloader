@@ -65,7 +65,7 @@ try{
    await p.locator('#help [data-panel="owner"]').click();await p.locator("#owner.active").waitFor();
    await p.locator('nav [data-nav="home"]').click();await p.locator("#home").waitFor();
    for(const slug of guides){
-     const card=slug==="/panduan"?p.locator('#home .ary-home-support a[href="/panduan"]'):p.locator('#home .ary-seo-guide-card[href="'+slug+'"]');
+     const card=slug==="/panduan"?p.locator('#home #aryHomeSupport a[href="/panduan"]'):p.locator('#home .ary-seo-guide-card[href="'+slug+'"]');
      await Promise.all([p.waitForNavigation({waitUntil:"load"}),card.click()]);
      assert.equal(new URL(p.url()).pathname,slug);
      assert.ok(await p.locator("body.ary-guide-page h1").isVisible());
