@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {handleAuthRequest} from "../src/auth.js";
+import {handleAuthRequest,moderationGate} from "../src/auth.js";
 import worker from "../src/index.js";
 let handler=handleAuthRequest;
 import {readFileSync} from "node:fs";
@@ -279,6 +279,82 @@ await start(deniedJar);tokenStatus=302;before=network;
 assert.match((await send("social/callback?code=test-code","GET",undefined,deniedJar)).headers.get("location"),/social=unavailable$/);assert.equal(network-before,1);
 tokenStatus=200;
 console.log("PASS bounded transport retry, explicit rejection, and redirect refusal.");
+// Production regression 14:06 WIB: a real provider returns verified
+// identity while a previously registered device is logged out. No guest
+// session is expected; preserve the member and require its original password.
+const oldDevice=new Map([["test-ip","198.51.100.121"]]);
+const oldGuest=await send("guest/bootstrap","GET",undefined,oldDevice);
+const oldPassword="ExistingMember!2026";
+const oldClaim=await send("guest/claim","POST",{fullName:"Existing Member QA",username:"qa.linkmember",password:oldPassword,passwordConfirm:oldPassword},oldDevice);
+assert.equal(oldClaim.status,200);
+const oldId=oldGuest.body.user.id;await send("logout","POST",{},oldDevice);
+assert.equal((await send("guest/bootstrap","GET",undefined,oldDevice)).body.code,"ACCOUNT_LOGIN_REQUIRED");
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000031",email:"member-link@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"member-link@example.test",email_verified:true,full_name:"Existing Member QA"}}]};
+await start(oldDevice);
+const beforeLink=db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n;
+const pending=await send("social/callback?code=test-code","GET",undefined,oldDevice);
+assert.match(pending.headers.get("location"),/social=link_required$/);
+assert.ok(oldDevice.get("__Host-aryanzz_social_link"));
+assert.equal((await send("me","GET",undefined,oldDevice)).status,401,"Provider verification alone does not authenticate the old member");
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,beforeLink);
+const replayTicket=new Map(oldDevice),alien=new Map([["test-ip","198.51.100.122"]]);
+await send("guest/bootstrap","GET",undefined,alien);alien.set("__Host-aryanzz_social_link",oldDevice.get("__Host-aryanzz_social_link"));
+const stolenTicket=await send("login","POST",{password:oldPassword,linkSocial:true},alien);
+assert.equal(stolenTicket.status,409,"Even a stolen ticket and password cannot link from another device");
+assert.equal((await send("login","POST",{password:"Incorrect!123",linkSocial:true},oldDevice)).status,401);
+const attached=await send("login","POST",{password:oldPassword,linkSocial:true},oldDevice);
+assert.equal(attached.status,200,JSON.stringify(attached.body));assert.equal(attached.body.user.id,oldId);assert.equal(attached.body.linkedSocial,true);
+assert.equal(oldDevice.has("__Host-aryanzz_social_link"),false);
+assert.equal((await send("me","GET",undefined,oldDevice)).body.user.id,oldId);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,beforeLink+1);
+assert.equal((await send("login","POST",{password:oldPassword,linkSocial:true},replayTicket)).status,409,"Link ticket is single-use");
+await send("logout","POST",{},oldDevice);
+await start(oldDevice);
+assert.match((await send("social/callback?code=test-code","GET",undefined,oldDevice)).headers.get("location"),/social=success$/);
+assert.equal((await send("me","GET",undefined,oldDevice)).body.user.id,oldId);
+await send("logout","POST",{},oldDevice);
+for(const provider of ["github","discord"]){
+ profile.identities=[{provider,identity_data:{email:profile.email,email_verified:true}}];
+ await start(oldDevice,"login","",provider);
+ assert.match((await send("social/callback?code=test-code","GET",undefined,oldDevice)).headers.get("location"),/social=success$/);
+ assert.equal((await send("me","GET",undefined,oldDevice)).body.user.id,oldId);
+ await send("logout","POST",{},oldDevice);
+}
+console.log("PASS logged-out old member OAuth: one password confirmation, same ID, stale/stolen ticket rejected, Google/GitHub/Discord same verified subject.");
+// A guest with the exact original HttpOnly device lock, but no session at
+// start, can recover only its own guest identity rather than create another.
+const guestOnly=new Map([["test-ip","198.51.100.126"]]);
+const guestOnlyId=(await send("guest/bootstrap","GET",undefined,guestOnly)).body.user.id;
+guestOnly.delete("aryanzz_session");
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000032",email:"recover-guest@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"recover-guest@example.test",email_verified:true,full_name:"Guest Recovery QA"}}]};
+await start(guestOnly);
+assert.match((await send("social/callback?code=test-code","GET",undefined,guestOnly)).headers.get("location"),/social=success$/);
+assert.equal((await send("me","GET",undefined,guestOnly)).body.user.id,guestOnlyId);
+console.log("PASS exact-device guest recovery without session; no duplicate account.");
+// A new signup on an existing member browser preserves its former account,
+// links both account slots for moderation, and supports verified switches.
+const oldLock=oldDevice.get("aryanzz_device_lock");
+const refusedNew=await send("guest/new","POST",{confirm:false},oldDevice);assert.equal(refusedNew.status,400);
+const newGuest=await send("guest/new","POST",{confirm:true},oldDevice);assert.equal(newGuest.status,200,JSON.stringify(newGuest.body));assert.notEqual(newGuest.body.user.id,oldId);assert.notEqual(oldDevice.get("aryanzz_device_lock"),oldLock);
+const secondPassword="SecondMember!2026";
+const newMember=await send("guest/claim","POST",{fullName:"Second Member QA",username:"qa.secondmember",password:secondPassword,passwordConfirm:secondPassword},oldDevice);
+assert.equal(newMember.status,200,JSON.stringify(newMember.body));const newId=newMember.body.user.id;
+assert.equal(db.prepare("SELECT role FROM auth_users WHERE id=?").get(oldId).role,"member");
+await send("logout","POST",{},oldDevice);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000031",email:"member-link@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"member-link@example.test",email_verified:true,full_name:"Existing Member QA"}}]};
+await start(oldDevice);
+assert.match((await send("social/callback?code=test-code","GET",undefined,oldDevice)).headers.get("location"),/social=success$/);
+assert.equal((await send("me","GET",undefined,oldDevice)).body.user.id,oldId);
+await send("logout","POST",{},oldDevice);
+const switched=await send("login","POST",{identifier:"qa.secondmember",password:secondPassword},oldDevice);
+assert.equal(switched.status,200,JSON.stringify(switched.body));assert.equal(switched.body.user.id,newId);
+assert.equal((await send("me","GET",undefined,oldDevice)).body.user.id,newId);
+assert.equal(db.prepare("SELECT role FROM auth_users WHERE id=?").get(oldId).role,"member");
+db.prepare("INSERT INTO auth_user_bans(user_id,reason,banned_by,created_at) VALUES(?,?,?,?)").run(oldId,"fixture","qa",Date.now());
+const moderation=await moderationGate(new Request(origin+"/api/auth/me",{headers:{cookie:[...oldDevice].map(([k,v])=>k+"="+v).join("; ")}}),env);
+assert.equal(moderation.status,403,"Rotating browser slots cannot evade an account-lineage ban.");
+db.prepare("DELETE FROM auth_user_bans WHERE user_id=?").run(oldId);
+console.log("PASS new-account explicit signup, old member retained, verified OAuth/password switches, shared moderation lineage.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
