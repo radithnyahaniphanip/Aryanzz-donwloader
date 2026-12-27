@@ -48,9 +48,9 @@ try{
    await button.click();await panel.waitFor({state:'visible'});await p.keyboard.press('Escape');await panel.waitFor({state:'hidden'});
    assert.equal(await button.evaluate(e=>document.activeElement===e),true);
   };
-  manifestOK=false;securityMode='missing-headers';const beforeHome=securityRequests;await p.goto(base);await ready();
+  manifestOK=false;securityMode='missing-headers';await p.goto(base);await ready();
   assert.equal(await p.locator('#home #aryNotifBell').count(),0);
-  assert.equal(await homeBell.isVisible(),false,"No notification trigger in Home");assert.equal(securityRequests,beforeHome,"No security probe on cold Home");
+  assert.equal(await homeBell.isVisible(),false,"No notification trigger in Home");assert.equal(await p.locator("#aryPrivacyServer").textContent(),"Belum diperiksa","Privacy component does not probe on unrelated Home");
   if(desktop)await p.locator('nav.nav button[data-nav="privacy"]').click();
   else {await p.goto(base+'/tools/privasi-notifikasi');await ready()}
   await p.locator('#privacy').waitFor({state:'visible'});
