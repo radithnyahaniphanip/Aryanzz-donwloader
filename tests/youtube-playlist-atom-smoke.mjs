@@ -49,3 +49,24 @@ try{
  assert.equal(sourceCalled,true);
 }finally{globalThis.fetch=fake}
 console.log("YouTube public Atom playlist fallback: validated URLs, no fake downloads, bounded feed, real item metadata passed.");
+
+// Worker compatibility prior to 2026-12-22: redirect:error is rejected before
+// fetching. Official metadata still works using manual mode, and credentials
+// are never forwarded to a redirect target.
+try{
+ const calls=[];
+ globalThis.fetch=async(url,opts)=>{
+  calls.push(String(url));assert.notEqual(opts?.redirect,"error");
+  if(String(url).startsWith("https://www.googleapis.com/youtube/v3/search")){
+   assert.equal(opts.redirect,"manual");return Response.json({items:[{id:{playlistId:id},snippet:{title:"Authorized playlist metadata"}}]});
+  }
+  throw Error("Unexpected non-metadata request");
+ };
+ const result=await (await playlistApi(new Request("https://aryanzz.example/api/playlist/search?query=authorized%20playlist"),{YOUTUBE_DATA_API_KEY:"synthetic-key"})).json();
+ assert.equal(result.source,"YouTube Data API");assert.equal(result.items[0].title,"Authorized playlist metadata");assert.equal(calls.length,1);
+ let tokenCalls=0;
+ globalThis.fetch=async(url,opts)=>{tokenCalls++;assert.equal(String(url),"https://accounts.spotify.com/api/token");assert.equal(opts.redirect,"manual");return new Response(null,{status:302,headers:{location:"https://untrusted.example/"}});};
+ const response=await playlistApi(new Request("https://aryanzz.example/api/music/search?query=authorized%20track"),{SPOTIFY_CLIENT_ID:"fixture",SPOTIFY_CLIENT_SECRET:"fixture"});
+ assert.equal(response.status,502);assert.equal(tokenCalls,1);
+}finally{globalThis.fetch=fake}
+console.log("PASS compatible metadata-only requests and terminal token redirect");

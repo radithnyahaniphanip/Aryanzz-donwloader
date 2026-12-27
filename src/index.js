@@ -5045,12 +5045,16 @@ const YOUTUBE_HOME_FAILURE_BACKOFF_SECONDS=45;
 function youtubeHomeMetadataBudget(){
   let used=0;const stopController=new AbortController();
   const deadline=AbortSignal.any([stopController.signal,AbortSignal.timeout(YOUTUBE_HOME_DEADLINE_MS)]);
-  const homeFetch=(url,options={})=>{
+  const homeFetch=async(url,options={})=>{
     if(deadline.aborted)throw new Error("Home metadata timeout");
     if(used>=YOUTUBE_HOME_MAX_SUBREQUESTS)throw new Error("HOME_METADATA_BUDGET");
     used++;
     const signal=options.signal?AbortSignal.any([options.signal,deadline]):deadline;
-    return fetch(url,{...options,redirect:"error",signal});
+    // The Oct 2026 Worker does not support redirect:error. Manual mode
+    // consumes exactly one budgeted request and rejects redirects explicitly.
+    const response=await fetch(url,{...options,redirect:"manual",signal});
+    if(response.status>=300&&response.status<400){await response.body?.cancel().catch(()=>{});throw new Error("HOME_METADATA_REDIRECT");}
+    return response;
   };
   homeFetch.remaining=()=>Math.max(0,YOUTUBE_HOME_MAX_SUBREQUESTS-used);
   homeFetch.expired=()=>deadline.aborted;

@@ -30,8 +30,8 @@ function sourceFromLink(raw){
 }
 async function fetched(url,timeout=8500,headers={}){
  const response=await fetch(url,{headers:{accept:"application/json",...headers},
-  redirect:"error",cache:"no-store",signal:AbortSignal.timeout(timeout)});
- if(!response.ok)throw new Error("Penyedia playlist HTTP "+response.status);
+  redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(timeout)});
+ if(!response.ok){await response.body?.cancel().catch(()=>{});throw new Error("Penyedia playlist HTTP "+response.status);}
  const data=await response.json();
  if(!data||typeof data!=="object")throw new Error("Format playlist tidak valid");
  return data;
@@ -95,8 +95,8 @@ async function googlePlaylist(ref,key,page=1,query=null,pageToken=""){
 // fallback. This does not access the media stream, cookies, or private content.
 async function youtubeInitialData(url){
  const response=await fetch(url,{headers:{accept:"text/html","accept-language":"id-ID,id;q=0.8,en;q=0.5"},
-   redirect:"error",cache:"no-store",signal:AbortSignal.timeout(9500)});
- if(!response.ok)throw Error("Halaman YouTube HTTP "+response.status);
+   redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(9500)});
+ if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error("Halaman YouTube HTTP "+response.status);}
  const page=(await response.text()).slice(0,2700000);
  const markers=["var ytInitialData = ","window[\"ytInitialData\"] = ","ytInitialData = "];
  let start=-1;
@@ -370,8 +370,8 @@ export async function playlistApi(request,env){
    const basic=btoa(String(env.SPOTIFY_CLIENT_ID)+":"+String(env.SPOTIFY_CLIENT_SECRET));
    const tokenResponse=await fetch("https://accounts.spotify.com/api/token",{
     method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",authorization:"Basic "+basic},
-    body:"grant_type=client_credentials",signal:AbortSignal.timeout(9000),cache:"no-store",redirect:"error"});
-   if(!tokenResponse.ok)throw Error("Otorisasi katalog Spotify tidak tersedia.");
+    body:"grant_type=client_credentials",signal:AbortSignal.timeout(9000),cache:"no-store",redirect:"manual"});
+   if(!tokenResponse.ok){await tokenResponse.body?.cancel().catch(()=>{});throw Error("Otorisasi katalog Spotify tidak tersedia.");}
    const auth=await tokenResponse.json();
    if(!auth?.access_token)throw Error("Spotify tidak mengirim token katalog.");
    const data=await fetched("https://api.spotify.com/v1/search?type=track&limit=20&market=ID&q="+encodeURIComponent(query),
