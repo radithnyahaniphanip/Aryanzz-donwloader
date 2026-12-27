@@ -2,7 +2,11 @@ const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT||"playwright");
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import worker from "../src/index.js";
-const env={AUTH_SESSION_SECRET:"age-test-secret-".repeat(4),ARYANZZ_AGE_GATE:"enabled",AUTH_DB:{prepare(){throw Error("No auth expected");}},ASSETS:{fetch:async()=>new Response("<html><h1>Fixture app home</h1></html>",{headers:{"content-type":"text/html"}})}};
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON;");db.exec(readFileSync(new URL("../migrations/0001_auth.sql",import.meta.url),"utf8"));
+const d1={prepare(sql){let args=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>+m[1]-1),query=sql.replace(/\?\d+/g,"?");const values=()=>indexes.length?indexes.map(i=>args[i]):args;return {bind(...x){args=x;return this},async first(){return db.prepare(query).get(...values())||null},async all(){return {results:db.prepare(query).all(...values())}},async run(){return {meta:{changes:db.prepare(query).run(...values()).changes}}}}}};
+const env={AUTH_SESSION_SECRET:"age-test-secret-".repeat(4),ARYANZZ_AGE_GATE:"enabled",AUTH_DB:d1,ASSETS:{fetch:async()=>new Response("<html><h1>Fixture app home</h1></html>",{headers:{"content-type":"text/html"}})}};
 let counter=0;
 const server=createServer(async(q,s)=>{
  try{const chunks=[];for await(const c of q)chunks.push(c);
@@ -64,6 +68,23 @@ try{
     await page.getByRole("heading",{name:"Akses tidak tersedia"}).waitFor({timeout:5000});
     assert.equal(await page.getByRole("link",{name:"Hubungi dukungan"}).getAttribute("href"),"/api/maintenance/contact/whatsapp");
     await page.goto(origin+"/");await page.getByRole("heading",{name:"Akses tidak tersedia"}).waitFor({timeout:5000});
+    const choice=page.getByRole("link",{name:"Koreksi usia (1 kesempatan)"});
+    assert.equal(await choice.isVisible(),true);
+    if(width===390&&age===1&&process.env.ARYANZZ_AGE_DENIAL_SCREENSHOT)await page.screenshot({path:process.env.ARYANZZ_AGE_DENIAL_SCREENSHOT+"-first.png"});
+    await choice.tap();await page.getByRole("heading",{name:"Koreksi usia"}).waitFor();
+    assert.equal(await page.locator("#age").inputValue(),"");
+    const check=page.getByRole("checkbox",{name:"Saya menyatakan usia sebenarnya."}),confirm=page.getByRole("button",{name:"Konfirmasi koreksi"});
+    assert.equal(await check.isChecked(),false);assert.equal(await confirm.isDisabled(),true);
+    await page.getByRole("slider").fill(String(age===1?1:17));
+    await confirm.tap();assert.equal(await page.getByRole("heading",{name:"Koreksi usia"}).isVisible(),true);
+    await check.check();await confirm.tap();
+    if(age===1){
+     await page.getByRole("heading",{name:"Akses tidak tersedia"}).waitFor();
+     assert.equal(await page.getByRole("link",{name:"Koreksi usia (1 kesempatan)"}).count(),0);
+     if(width===390&&process.env.ARYANZZ_AGE_DENIAL_SCREENSHOT)await page.screenshot({path:process.env.ARYANZZ_AGE_DENIAL_SCREENSHOT+"-locked.png"});
+     await page.goto(origin+"/age-check?correction=1");await page.getByRole("heading",{name:"Akses tidak tersedia"}).waitFor();
+     assert.equal(await page.getByRole("link",{name:"Koreksi usia (1 kesempatan)"}).count(),0);
+    }else await page.getByRole("heading",{name:"Fixture app home"}).waitFor({timeout:5000});
    }else{await page.getByRole("heading",{name:"Fixture app home"}).waitFor({timeout:5000});}
    assert.deepEqual(errors,[]);
    await context.close();
@@ -78,7 +99,8 @@ try{
   assert.equal(await page.locator("#age").inputValue(),"");await page.selectOption("#age",String(age));
   await page.getByRole("button",{name:"Lanjutkan"}).click();
   await page.getByRole("heading",{name:age===16?"Akses tidak tersedia":"Fixture app home"}).waitFor({timeout:5000});
+  if(age===16){await page.getByRole("link",{name:"Koreksi usia (1 kesempatan)"}).click();assert.equal(await page.locator("#age").inputValue(),"");await page.selectOption("#age","16");await page.getByRole("checkbox",{name:"Saya menyatakan usia sebenarnya."}).check();await page.getByRole("button",{name:"Konfirmasi koreksi"}).click();await page.getByRole("heading",{name:"Akses tidak tersedia"}).waitFor();assert.equal(await page.getByRole("link",{name:"Koreksi usia (1 kesempatan)"}).count(),0);}
   await context.close();
  }
- console.log("Age slider mobile: 320/360/390/768 × 1/16/17/100, six portraits, keyboard/touch, reduced motion, explicit no-default declaration, and 16/17 no-JS fallback passed");
+ console.log("Age slider mobile: 320/360/390/768 × 1/16/17/100, six portraits, keyboard/touch, reduced motion, explicit no-default declaration, first denial, one correction, final denial, and 16/17 no-JS fallback passed");
 }finally{await browser.close();server.close();}
