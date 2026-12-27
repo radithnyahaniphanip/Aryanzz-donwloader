@@ -19,7 +19,7 @@ assert.match(exactSocial,/const probedSize=check\.rangeSupported\?exactRangeTota
 assert.match(exactSocial,/canStageExactMp4\(probedSize,exactHeight\)&&probedSize===reportedSize/,
  "Stage only a bounded exact quality with a corroborated probe length");
 assert.match(exactSocial,/requireSignature:true,verifyExpectedSize:true,exactHeight/);
-assert.match(exactSocial,/return nativeHandoff\("Tanda awal MP4 terverifikasi\. Chrome mengunduh stream langsung/,
+assert.match(exactSocial,/return nativeHandoff\("Tanda awal MP4 terverifikasi\. browser mengunduh stream langsung/,
  "Native fallback promises a verified prefix, not a fully staged file");
 assert.match(downloader,/Penyimpanan belum dipastikan/,
  "A browser handoff must not claim that Chrome stored the file");
@@ -35,7 +35,7 @@ assert.ok(providerMp3.startsWith('if(mode==="audio"&&requestedAudioFormat==="mp3
   "Explicit MP3 conversion must not be skipped when the source extension already equals MP3");
 assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,result\.check\.extension,info,bar,progressText,progressMeta,audioBitrate\)/,
   "Forward the selected output bitrate to the encoder");
-assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. Chrome mengunduh langsung/,
+assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. browser mengunduh langsung/,
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
 const handoffs=[];
 const directDownload=new Function("platformName","safeFilename","fetch","downloadTimeoutSignal","handoffDownloadToChrome","remember",
@@ -50,7 +50,7 @@ assert.equal(originalName,"source.mp3");
 assert.equal(handoffs.length,1,"The direct original-file action must hand off exactly one download");
 assert.equal(handoffs[0].name,"source.mp3");
 assert.equal(handoffs[0].details.size,5120);
-assert.match(handoffs[0].details.reason,/Chrome mengunduh file asli langsung/);
+assert.match(handoffs[0].details.reason,/browser mengunduh file asli langsung/);
 assert.match(downloader,/async function downloadSocialRanges/,"Keep a verified fallback for providers that need in-page range transfer");
 assert.match(mp3,/body:JSON\.stringify\(\{url:source,fast\}\)/);
 assert.match(mp3,/let data,deepAttempted=false/);
