@@ -470,6 +470,115 @@ function glassAccountScene(kind){
   }
   let compactMembershipEpoch=0;
   let profileNewSlotRequested=false,profileSwitchActive=false;
+  let sheetOwner="",sheetOpener=null,sheetHistory=false;
+  const sheetOpen=()=>$("aryAccountSheet")?.open===true;
+  function verifiedMember(user){return !!user?.id&&!user.guest&&!user.localOnly&&user.role!=="guest";}
+  function updateProfileSocial(user){
+    const group=$("aryProfileSocial");
+    const target=sheetOpen()&&profileSwitchActive?$("arySheetProviders"):$("aryCompactAccess");
+    if(!group||!target)return;
+    if(group.parentElement!==target)target.prepend(group);
+    const available=[...group.querySelectorAll("button")].filter(b=>!b.hidden).length;
+    const member=!!user&&!user.guest&&user.role!=="guest";
+    group.hidden=available===0||(member&&!profileSwitchActive);
+    group.dataset.count=String(available);
+    const unavailable=$("arySheetUnavailable");if(unavailable)unavailable.hidden=!profileSwitchActive||available>0;
+    for(const id of ["aryCompactSwitch","aryCompactAdd"])$(id)?.setAttribute("aria-expanded",String(sheetOpen()));
+  }
+  function setPackageStatus(value){
+    for(const id of ["aryCompactMembershipStatus","arySheetPackage"]){const node=$(id);if(node)node.textContent=value;}
+  }
+  function paintAccountSheet(user){
+    if(!$("arySheetCurrent"))return;
+    const verified=verifiedMember(user);
+    $("arySheetCurrent").hidden=!verified;
+    $("arySheetName").textContent=verified?String(user.fullName||user.username||"Pengguna ARYANZZ"):"";
+    $("arySheetAvatar").textContent=verified?$("aryCompactAvatar")?.textContent||"A":"";
+    $("arySheetPackage").textContent=verified?$("aryCompactMembershipStatus")?.textContent||"Memeriksa paket…":"";
+  }
+  function showSheetStep(step){
+    profileSwitchActive=step==="providers";
+    $("arySheetTitle").textContent=profileSwitchActive?"Tambahkan akun":"Ganti akun";
+    $("arySheetBack").hidden=!profileSwitchActive;
+    $("arySheetAccount").hidden=profileSwitchActive;
+    $("arySheetProviderPanel").hidden=!profileSwitchActive;
+    $("arySheetStatus").textContent="";
+    paintAccountSheet(window.aryanzzAuthUser||null);
+    updateProfileSocial(window.aryanzzAuthUser||null);
+    (profileSwitchActive?$("arySheetBack"):$("arySheetClose")).focus({preventScroll:true});
+  }
+  function openSheet(step,opener){
+    const sheet=$("aryAccountSheet"),user=window.aryanzzAuthUser;
+    if(!sheet||!verifiedMember(user)||socialStartPending)return;
+    clearSocialNotice();profileNewSlotRequested=false;
+    sheetOwner=String(user.id);sheetOpener=opener;
+    if(!sheet.open){
+      // One transient history entry: browser/Android Back dismisses the sheet
+      // first. We never serialize a provider token, identity, or package.
+      try{history.pushState({...history.state,aryProfileSheet:true},"",location.href);sheetHistory=true;}catch{sheetHistory=false;}
+      sheet.showModal();
+    }
+    showSheetStep(step);
+  }
+  function closeSheet({fromHistory=false,navigating=false,restoreFocus=true}={}){
+    const sheet=$("aryAccountSheet");if(!sheet?.open)return;
+    sheet.close();profileSwitchActive=false;sheetOwner="";
+    updateProfileSocial(window.aryanzzAuthUser||null);
+    const opener=sheetOpener;sheetOpener=null;
+    if(restoreFocus&&opener?.isConnected&&!opener.hidden)opener.focus({preventScroll:true});
+    if(sheetHistory&&!fromHistory&&history.state?.aryProfileSheet){
+      if(navigating){try{const {aryProfileSheet,...rest}=history.state;history.replaceState(rest,"",location.href);}catch{}}
+      else history.back();
+    }
+    sheetHistory=false;
+  }
+  function installSheet(shell){
+    const sheet=document.createElement("dialog");sheet.id="aryAccountSheet";sheet.setAttribute("aria-labelledby","arySheetTitle");
+    sheet.innerHTML='<div class="ary-sheet-handle" aria-hidden="true"></div><header class="ary-sheet-header"><button type="button" id="arySheetBack" aria-label="Kembali ke pilihan akun" hidden>‹</button><h2 id="arySheetTitle">Ganti akun</h2><button type="button" id="arySheetClose" aria-label="Tutup pilihan akun">×</button></header><section id="arySheetAccount"><div id="arySheetCurrent" class="ary-sheet-current" hidden><span id="arySheetAvatar" aria-hidden="true"></span><div><b id="arySheetName"></b><small id="arySheetPackage" role="status"></small></div><span class="ary-sheet-check" aria-label="Akun aktif">✓</span></div><button type="button" id="arySheetAdd"><span aria-hidden="true">＋</span>Tambahkan akun <span aria-hidden="true">›</span></button><p id="aryCompactSwitchHint">Maksimal 3 akun tambahan per browser. Pilih akun sosial untuk masuk kembali ke akun lain.</p></section><section id="arySheetProviderPanel" hidden><div id="arySheetProviders"></div><p id="arySheetUnavailable" role="status" hidden>Metode masuk belum tersedia. Coba lagi saat jaringan stabil.</p></section><p id="arySheetStatus" role="alert"></p>';
+    shell.append(sheet);
+    const style=document.createElement("style");style.id="aryAccountSheetStyle";style.textContent=`
+      #aryAccountSheet{position:fixed!important;inset:auto 0 0!important;margin:0 auto!important;width:min(100%,480px)!important;max-width:100%!important;max-height:min(88vh,690px)!important;max-height:min(88dvh,690px)!important;overflow:auto!important;box-sizing:border-box!important;padding:12px 18px max(22px,env(safe-area-inset-bottom))!important;border:1px solid #bda2aa9c!important;border-radius:26px 26px 0 0!important;background:linear-gradient(145deg,#63545f,#433b45 86%)!important;color:#faf4ed!important;box-shadow:0 -8px 68px #26202675!important;overscroll-behavior:contain;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:14px!important}
+      #aryAccountSheet:not([open]){display:none!important}
+      #aryAccountSheet[open]{display:block!important;animation:arySheetRise .22s cubic-bezier(.2,.8,.2,1) both}
+      #aryAccountSheet::backdrop{background:#332b38a6;backdrop-filter:blur(4px)}
+      #aryAccountSheet [hidden]{display:none!important}
+      #aryAccountSheet .ary-sheet-handle{width:38px;height:4px;background:#d2b7b58c;border-radius:4px;margin:0 auto 12px}
+      #aryAccountSheet .ary-sheet-header{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:6px;margin-bottom:16px}
+      #arySheetTitle{grid-column:2;text-align:center;margin:0!important;font-size:19px!important;line-height:1.3;color:#faf4ed!important}
+      #arySheetBack,#arySheetClose{grid-row:1;display:grid;place-items:center;min-width:38px;min-height:38px;border:1px solid #bda2aa60;border-radius:13px;background:#ead4ce18;color:#fff0e5;font-size:26px;line-height:1;cursor:pointer}
+      #arySheetBack{grid-column:1}#arySheetClose{grid-column:3}
+      #arySheetCurrent{display:grid;grid-template-columns:48px minmax(0,1fr) 29px;gap:12px;align-items:center;padding:14px;border:1px solid #c7adb07a;border-radius:17px;background:#d8b9bc19;min-width:0}
+      #arySheetCurrent>div{display:grid;gap:4px;min-width:0}
+      #arySheetName{font-weight:750;color:#fff4ea;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+      #arySheetPackage{color:#e9d9d3;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+      #arySheetAvatar{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,#af8f99,#785d70);color:#fff4ea;font-size:20px;font-weight:700;border:1px solid #e3c4be75}
+      #aryAccountSheet .ary-sheet-check{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#e9bea0;color:#392b29;font-weight:800;font-size:16px}
+      #arySheetAdd{display:grid;grid-template-columns:26px minmax(0,1fr) 20px;align-items:center;gap:9px;text-align:left;width:100%;min-height:50px;margin:12px 0 9px;padding:10px 12px!important;border:1px solid #e2c0ad66;border-radius:15px;background:linear-gradient(130deg,#e9bea035,#d1b0be15);color:#fff0e4;font:650 14px system-ui,sans-serif;cursor:pointer}
+      #arySheetAdd span:last-child{text-align:right;font-size:24px;line-height:1}
+      #aryCompactSwitchHint,#arySheetUnavailable,#arySheetStatus{font-size:12px;line-height:1.45;margin:10px 0 0;color:#e9d9d3;overflow-wrap:anywhere}
+      #arySheetStatus:empty{display:none!important}
+      #arySheetStatus:not(:empty){padding:10px 12px;border-radius:12px;border:1px solid #e7a7a970;background:#d7868622;color:#ffe1dc}
+      #aryAccountSheet button:focus-visible{outline:2px solid #ffe0c5!important;outline-offset:2px}
+      #aryAccountSheet button:active:not(:disabled){transform:scale(.985)}
+      @keyframes arySheetRise{from{opacity:.5;transform:translateY(18px)}to{opacity:1;transform:none}}
+      @media(min-width:700px){#aryAccountSheet{inset:50% auto auto 50%!important;margin:0!important;transform:translate(-50%,-50%)!important;border-radius:25px!important;max-width:calc(100vw - 32px)!important;animation:none!important}}
+      @media(max-width:360px){#aryAccountSheet{padding-left:12px!important;padding-right:12px!important}#arySheetCurrent{grid-template-columns:40px minmax(0,1fr) 26px;gap:8px;padding:12px}#arySheetAvatar{width:40px;height:40px;font-size:17px}}
+      @media(prefers-reduced-motion:reduce){#aryAccountSheet[open]{animation:none!important}#aryAccountSheet button{transition:none!important}}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile #aryCompactLogout:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-identity{padding:10px 18px 16px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-avatar:not([hidden]){width:76px!important;height:76px!important;margin:18px auto 0!important;font-size:29px!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-identity h2{font-size:clamp(22px,4vw,30px)!important}
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-action#aryCompactAdd,
+      html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-action#aryCompactSwitch{color:#ffe0c6!important;font-weight:700!important}
+    `;document.head.append(style);
+    $("arySheetClose").addEventListener("click",()=>closeSheet());
+    $("arySheetBack").addEventListener("click",()=>showSheetStep("account"));
+    $("arySheetAdd").addEventListener("click",()=>showSheetStep("providers"));
+    sheet.addEventListener("cancel",event=>{event.preventDefault();closeSheet();});
+    sheet.addEventListener("click",event=>{if(event.target!==sheet)return;const r=sheet.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeSheet();});
+    window.addEventListener("popstate",()=>{if(sheetOpen()&&!history.state?.aryProfileSheet)closeSheet({fromHistory:true});});
+    window.addEventListener("pageshow",event=>{if(event.persisted&&sheetOpen())closeSheet({navigating:true,restoreFocus:false});});
+  }
   function paintCompactProfile(user){
     const shell=$("aryCompactProfile");if(!shell)return;
     const member=!!user&&!user.guest&&user.role!=="guest";
@@ -478,9 +587,9 @@ function glassAccountScene(kind){
     const avatar=$("aryCompactAvatar");if(avatar){const initials=String(user?.fullName||user?.username||"A").trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();avatar.textContent=initials||"A";avatar.hidden=!member;}
     $("aryCompactHandle").textContent=member?(user.username?"@"+user.username:"Akun ARYANZZ"):(profileNewSlotRequested?"Pilih akun sosial untuk membuat akun baru. Paket lama tetap tersimpan.":"Lanjutkan dengan akun sosial.");
     $("aryAccountOpen").textContent="Pulihkan paket lama";
-    const social=$("aryProfileSocial");if(social)social.hidden=(member&&!profileSwitchActive)||![...social.querySelectorAll("button")].some(b=>!b.hidden);
-    const switchButton=$("aryCompactSwitch");if(switchButton){switchButton.hidden=!member;switchButton.setAttribute("aria-expanded",String(member&&profileSwitchActive));}
-    const switchHint=$("aryCompactSwitchHint");if(switchHint)switchHint.hidden=!member||!profileSwitchActive;
+    if(sheetOpen()&&(!verifiedMember(user)||String(user.id)!==sheetOwner))closeSheet({restoreFocus:false});
+    for(const id of ["aryCompactAdd","aryCompactSwitch"]){const action=$(id);if(action)action.hidden=!verifiedMember(user);}
+    updateProfileSocial(user);paintAccountSheet(user);
     const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
     updateLegacyRecoveryAccess(user);
     $("aryCompactMembership").hidden=!member;
@@ -489,18 +598,18 @@ function glassAccountScene(kind){
     const age=Number(user?.age);
     $("aryCompactAge").textContent=member&&Number.isInteger(age)&&age>=1&&age<=100?age+" tahun":"Belum ditambahkan";
     $("aryCompactLogout").hidden=!member;
-    $("aryCompactMembershipStatus").textContent=member&&user.localOnly?"Belum tersinkron":"Memeriksa paket…";
+    setPackageStatus(member&&user.localOnly?"Belum tersinkron":"Memeriksa paket…");
     const epoch=++compactMembershipEpoch;
     if(member&&!user.localOnly)void refreshCompactMembership(epoch,user.id);
   }
   async function refreshCompactMembership(epoch,userId){
     try{
-      const data=await get("/api/membership/me");
+      const data=await get("/api/membership/me",8000);
       if(epoch!==compactMembershipEpoch||window.aryanzzAuthUser?.id!==userId)return;
       const m=data.user?.id===userId?data.membership:null;
       const active=m?.status==="active"&&(m.expiresAt==null||Number(m.expiresAt)>Date.now());
-      $("aryCompactMembershipStatus").textContent=active?(m.planName||m.tier||"Aktif"):(m?.status==="free"||m?.status==="expired"||(m?.status==="active"&&!active))?"Free":"Status belum tersedia";
-    }catch{if(epoch===compactMembershipEpoch)$("aryCompactMembershipStatus").textContent="Status belum tersedia";}
+      setPackageStatus(active?(m.planName||m.tier||"Aktif"):(m?.status==="free"||m?.status==="expired"||(m?.status==="active"&&!active))?"Free":"Status belum tersedia");
+    }catch{if(epoch===compactMembershipEpoch&&window.aryanzzAuthUser?.id===userId)setPackageStatus("Status belum tersedia");}
   }
   function installCompactProfile(profile){
     const cover=profile.querySelector(".ary-profile2-cover");
@@ -508,26 +617,21 @@ function glassAccountScene(kind){
     if(!cover||!$("aryAccountOpen")||$("aryCompactProfile"))return;
     profile.classList.add("ary-profile-compact");
     const shell=document.createElement("section");shell.id="aryCompactProfile";shell.dataset.mode="guest";
-    shell.innerHTML='<header class="ary-compact-title"><h1>Profil</h1></header><div class="ary-compact-hero"><div class="ary-compact-art"></div><div id="aryCompactAvatar" class="ary-compact-avatar" aria-hidden="true" hidden>A</div><div class="ary-compact-identity"><h2 id="aryCompactName">Selamat datang</h2><p id="aryCompactHandle">Masuk untuk menyambungkan akun dan paket.</p><div id="aryCompactAccess"></div></div></div><section id="aryCompactMembership" class="ary-compact-account-rows" hidden aria-label="Informasi akun"><div class="ary-compact-row"><b>Email</b><span id="aryCompactEmail"></span></div><div class="ary-compact-row"><b>Usia</b><span id="aryCompactAge">Belum ditambahkan</span></div><div class="ary-compact-row"><b>Paket</b><span id="aryCompactMembershipStatus" role="status">Memeriksa paket…</span></div><button type="button" class="ary-compact-row ary-compact-action" id="aryCompactMembershipOpen" aria-label="Lihat paket">Lihat paket <span aria-hidden="true">›</span></button></section><details id="aryCompactSecurity" class="ary-compact-security" hidden><summary>Keamanan & privasi</summary><div id="aryCompactSecurityBody"></div></details><div id="aryCompactLogout" hidden></div>';
+    shell.innerHTML='<header class="ary-compact-title"><h1>Profil</h1></header><div class="ary-compact-hero"><div class="ary-compact-art"></div><div id="aryCompactAvatar" class="ary-compact-avatar" aria-hidden="true" hidden>A</div><div class="ary-compact-identity"><h2 id="aryCompactName">Selamat datang</h2><p id="aryCompactHandle">Masuk untuk menyambungkan akun dan paket.</p><div id="aryCompactAccess"></div></div></div><section id="aryCompactMembership" class="ary-compact-account-rows" hidden aria-label="Informasi akun"><div class="ary-compact-row"><b>Email</b><span id="aryCompactEmail"></span></div><div class="ary-compact-row"><b>Usia</b><span id="aryCompactAge">Belum ditambahkan</span></div><div class="ary-compact-row"><b>Paket</b><span id="aryCompactMembershipStatus" role="status">Memeriksa paket…</span></div><button type="button" class="ary-compact-row ary-compact-action" id="aryCompactMembershipOpen" aria-label="Lihat paket">Lihat paket <span aria-hidden="true">›</span></button><button type="button" class="ary-compact-row ary-compact-action" id="aryCompactAdd" aria-controls="aryAccountSheet" aria-expanded="false" hidden>Tambahkan akun <span aria-hidden="true">＋</span></button><button type="button" class="ary-compact-row ary-compact-action" id="aryCompactSwitch" aria-controls="aryAccountSheet" aria-expanded="false" hidden>Ganti akun <span aria-hidden="true">›</span></button></section><details id="aryCompactSecurity" class="ary-compact-security" hidden><summary>Keamanan & privasi</summary><div id="aryCompactSecurityBody"></div></details><div id="aryCompactLogout" hidden></div>';
     // Only existing nodes move. All saved profile/device data remain untouched.
     shell.querySelector(".ary-compact-art").append(cover);
     shell.querySelector("#aryCompactAccess").append($("aryAccountOpen"));
     installProfileSocial(shell.querySelector("#aryCompactAccess"));
     const security=shell.querySelector("#aryCompactSecurityBody");
     for(const node of [$("aryLoginNameSetup"),profile.querySelector(".ary-account-danger-zone")])if(node)security.append(node);
-    if($("accountLogout")){
-      const controls=shell.querySelector("#aryCompactLogout"),button=document.createElement("button"),hint=document.createElement("p"),style=document.createElement("style");
-      button.id="aryCompactSwitch";button.type="button";button.textContent="Ganti akun";button.setAttribute("aria-controls","aryProfileSocial");button.setAttribute("aria-expanded","false");
-      hint.id="aryCompactSwitchHint";hint.hidden=true;hint.textContent="Maksimal 3 akun tambahan per browser. Akun yang sudah terhubung tetap bisa digunakan.";
-      controls.append(button,$("accountLogout"));shell.querySelector("#aryCompactAccess").append(hint);
-      style.textContent="#aryCompactLogout:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px!important}#aryCompactLogout>button{min-width:0!important;width:100%!important;min-height:48px!important;margin:0!important;white-space:normal!important}#aryCompactSwitch{border:1px solid #f4c9b35c!important;border-radius:14px!important;background:linear-gradient(145deg,#f4c9b330,#af90ba1c)!important;color:#fff0dd!important;font-weight:750!important}#aryCompactSwitchHint{font-size:.78rem;line-height:1.5;margin:0;color:inherit;opacity:.85}#aryCompactSwitchHint[hidden]{display:none!important}";
-      document.head.append(style);
-      button.addEventListener("click",()=>{profileSwitchActive=!profileSwitchActive;profileNewSlotRequested=false;clearSocialNotice();paintCompactProfile(window.aryanzzAuthUser||null);if(profileSwitchActive)$("aryProfileSocial")?.querySelector("button:not([hidden])")?.focus({preventScroll:true});});
-    }
+    if($("accountLogout"))shell.querySelector("#aryCompactLogout").append($("accountLogout"));
     // The deletion dialog needs to sit outside the disclosure, but keep it in
     // the compact subtree so the original modal handlers continue to work.
     if($("aryAccountDeleteDialog"))shell.append($("aryAccountDeleteDialog"));
     profile.prepend(shell);
+    installSheet(shell);
+    $("aryCompactSwitch").addEventListener("click",event=>openSheet("account",event.currentTarget));
+    $("aryCompactAdd").addEventListener("click",event=>openSheet("providers",event.currentTarget));
     for(const node of [...profile.children])if(node!==shell){node.classList.add("ary-compact-retired");node.inert=true;}
     const authButton=$("aryAccountOpen");authButton.textContent="Pulihkan paket lama";
     $("aryCompactMembershipOpen")?.addEventListener("click",()=>{
@@ -535,10 +639,10 @@ function glassAccountScene(kind){
       if(nav)nav.click();else location.href="/tools/membership";
     });
     window.addEventListener("aryanzz:membership-updated",()=>{
-      const user=window.aryanzzAuthUser;if(user&&!user.localOnly&&!user.guest&&user.role!=="guest")void refreshCompactMembership(++compactMembershipEpoch,user.id);
+      const user=window.aryanzzAuthUser;if(verifiedMember(user)){setPackageStatus("Memeriksa paket…");void refreshCompactMembership(++compactMembershipEpoch,user.id);}
     });
     window.addEventListener("aryanzz:auth-change",()=>paintCompactProfile(window.aryanzzAuthUser||null));
-    document.addEventListener("aryanzz:panel-opened",()=>updateLegacyRecoveryAccess(window.aryanzzAuthUser||null));
+    document.addEventListener("aryanzz:panel-opened",event=>{updateLegacyRecoveryAccess(window.aryanzzAuthUser||null);if(event.detail?.panelId!=="profile"&&sheetOpen())closeSheet({navigating:true,restoreFocus:false});});
     paintCompactProfile(window.aryanzzAuthUser||null);
   }
   function installPremiumAccountDesign(){
@@ -728,11 +832,15 @@ function glassAccountScene(kind){
     if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; error.retryAfterSeconds=Number(result.retryAfterSeconds||0); throw error; }
     return result;
   }
-  async function get(path) {
-    const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; error.retryAfterSeconds=Number(result.retryAfterSeconds||0); throw error; }
-    return result;
+  async function get(path,timeoutMs=0) {
+    const controller=timeoutMs>0?new AbortController():null;
+    const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
+    try{
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" },...(controller?{signal:controller.signal}:{}) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; error.retryAfterSeconds=Number(result.retryAfterSeconds||0); throw error; }
+      return result;
+    }finally{if(timer!==null)clearTimeout(timer);}
   }
   const normalizeEmail = value => String(value || "").normalize("NFKC").trim().toLowerCase();
   function storedEmail(user) { return normalizeEmail(user?.email || user?.emailAddress || user?.email_address || user?.gmail || user?.mail || user?.account?.email || ""); }
@@ -1179,6 +1287,7 @@ function glassAccountScene(kind){
     if(socialStartPending||!config?.socialProviders?.[provider])return;
     if(pendingSocialLink){paintPendingSocialLink(false);clearPendingSocialUrl();}
     clearSocialNotice();
+    if(sheetOpen())$("arySheetStatus").textContent="";
     socialStartPending=true;
     socialStartControls=[...document.querySelectorAll("[data-social-provider],[data-social-link]")].map(node=>[node,node.disabled]);
     if(!socialStartControls.some(([node])=>node===button))socialStartControls.push([button,button.disabled]);
@@ -1205,8 +1314,9 @@ function glassAccountScene(kind){
       const result=await post("/api/auth/social/start",{provider,intent,...(intent==="link"?{password}:{})});
       const target=new URL(result.url);
       if(target.origin!=="https://pvyronpfhuirngqvmuhy.supabase.co"||target.pathname!=="/auth/v1/authorize")throw new Error("Tautan masuk tidak valid.");
+      if(sheetOpen())closeSheet({navigating:true,restoreFocus:false});
       location.assign(target.href);
-    }catch(e){if(intent==="link")$("aryGoogleLinkStatus").textContent=e.message;else if(button.dataset.profileSocial==="true"){let n=$("arySocialResult");if(!n){n=document.createElement("p");n.id="arySocialResult";n.setAttribute("role","alert");$("aryCompactProfile")?.append(n);}n.textContent=e.message;}else say(e.message,true);resetSocialStart();}
+    }catch(e){if(intent==="link")$("aryGoogleLinkStatus").textContent=e.message;else if(sheetOpen())$("arySheetStatus").textContent=e.message;else if(button.dataset.profileSocial==="true"){let n=$("arySocialResult");if(!n){n=document.createElement("p");n.id="arySocialResult";n.setAttribute("role","alert");$("aryCompactProfile")?.append(n);}n.textContent=e.message;}else say(e.message,true);resetSocialStart();}
   }
   const socialResultMessages=Object.freeze({
     cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",
