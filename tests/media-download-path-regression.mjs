@@ -45,9 +45,44 @@ assert.ok(search.includes('String(proof.extension||"").toLowerCase()!=="mp4"')&&
 assert.ok(search.includes('link.searchParams.get("source")')&&
   search.includes('allowed[source]?.some(domain=>validHost(recordedSource.hostname.toLowerCase(),domain))'),
   "Title-search MP4 must remain bound to the selected platform's original source");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,source,"video")')&&
-  search.includes("MP4 langsung belum tersedia"),
-  "A missing progressive MP4 must fall back to the full link checker, which can inspect adaptive streams");
+const directStart=search.indexOf("async function downloadSearchResultMp4(");
+const directEnd=search.indexOf("async function saveVerifiedSearchMp3(",directStart);
+assert.ok(directStart>=0&&directEnd>directStart);
+const directTitle=search.slice(directStart,directEnd);
+assert.ok(directTitle.includes('inspectSearchResultInDownloader(item,source,"video")')&&
+  directTitle.includes('retry.textContent="Periksa tautan lengkap"')&&
+  directTitle.includes('retry.addEventListener("click"'),
+  "A missing progressive MP4 must offer explicit full-link inspection without repeating a completed provider cascade automatically");
+// Exercise the actual controller with synthetic metadata only. A missing
+// progressive file may be inspected using the same exact HTTPS source after
+// a user gesture. An explicit access restriction is terminal.
+const fixtureSource="https://www.tiktok.com/@authorizedfixture/video/1234567890123456789";
+for(const denied of [false,true]){
+  const calls=[],actions=[],created=[],listeners=new Map();
+  const status={textContent:"",append(node){actions.push(node)}};
+  const button={textContent:"Unduh MP4",disabled:false,after(node){created.push(node)}};
+  const createElement=()=>({textContent:"",remove(){},addEventListener(type,fn){listeners.set(this,fn)}});
+  const controller=new Function("SEARCH_PLATFORM_ALIASES","mp4SearchControllers","searchRequestId","document","fetch","mediaAbortSignal","location","saveTitleFile","inspectSearchResultInDownloader",directTitle+";return downloadSearchResultMp4")(
+    {},new Set(),1,{createElement},async(path,opts)=>{
+      calls.push(JSON.parse(opts.body));
+      return denied?Response.json({ok:false,code:"SECURITY_VERIFICATION_REQUIRED",error:"Security verification required"},{status:403}):Response.json({ok:true,formats:[]});
+    },parents=>parents[0],{origin:"https://aryanzz.example"},()=>assert.fail("Unverified media must not be saved"),
+    (item,source,kind)=>{calls.push({handoff:item.url,source,kind});return true;}
+  );
+  await controller({url:fixtureSource,title:"Synthetic fixture"},"tiktok",button,status);
+  assert.equal(button.disabled,false,"Inspection must unlock the button");
+  assert.deepEqual(calls.map(call=>({url:call.url,expectedPlatform:call.expectedPlatform,fast:call.fast})),
+    denied?[{url:fixtureSource,expectedPlatform:"tiktok",fast:true}]:[{url:fixtureSource,expectedPlatform:"tiktok",fast:true},{url:fixtureSource,expectedPlatform:"tiktok",fast:false}],
+    "Only one bounded fast/full cascade is allowed before the result is shown");
+  if(denied){
+    assert.equal(actions.length,0,"Restricted sources must not offer a full-check retry");
+    assert.match(status.textContent,/membatasi akses|verification required/i);
+  }else{
+    assert.equal(actions.length,1);assert.equal(actions[0].textContent,"Periksa tautan lengkap");
+    listeners.get(actions[0])();
+    assert.deepEqual(calls.at(-1),{handoff:fixtureSource,source:"tiktok",kind:"video"},"Explicit retry preserves exact source and MP4 intent");
+  }
+}
 assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")')&&
   search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
   "Video and audio title-search results must use the same tested link handoff");

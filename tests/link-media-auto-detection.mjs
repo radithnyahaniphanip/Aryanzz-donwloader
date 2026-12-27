@@ -83,7 +83,7 @@ assert.ok(!css.includes(".ary-link-kinds-options{display:grid"),"Old multi-colum
 assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination should show a loading status");
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 const directInfo=downloader.slice(downloader.indexOf("async function directMediaInfo"),downloader.indexOf("  function status(el"));
-assert.match(directInfo,/await probeDirectMediaUrl\(url,descriptor\)[\s\S]*formats:\[\{[^}]*\bverified:true/,
+assert.match(directInfo,/await probeDirectMediaUrl\(url,descriptor,parentSignal\)[\s\S]*formats:\[\{[^}]*\bverified:true/,
  "Mark direct formats verified only after the MIME and file-signature probe succeeds");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");

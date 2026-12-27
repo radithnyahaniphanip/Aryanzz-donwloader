@@ -66,8 +66,9 @@ assert.ok(mp4.includes('u.pathname==="/api/social-file"')&&mp4.includes('proof.v
  mp4.includes('proof.mimeType||"").toLowerCase().startsWith("video/mp4")')&&
  mp4.includes("recordedSource.href!==post.href"),
  "MP4 title-search requires a same-origin verified MP4 file, not a preview or a renamed stream");
-assert.ok(mp4.includes('inspectSearchResultInDownloader(item,source,"video")'),
- "If the one-tap MP4 provider fails, title search falls back to full link inspection instead of dead-ending");
+assert.ok(mp4.includes('inspectSearchResultInDownloader(item,source,"video")')&&
+ mp4.includes('retry.textContent="Periksa tautan lengkap"')&&mp4.includes('retry.addEventListener("click"'),
+ "If direct MP4 is unavailable, title search offers explicit same-source full inspection rather than automatically repeating requests");
 
 // MP3 results require exact-source evidence and a real MP3 signature from the server.
 const mp3Start=search.indexOf("async function saveVerifiedSearchMp3(");
