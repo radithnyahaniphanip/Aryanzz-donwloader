@@ -1188,7 +1188,7 @@ const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_HOST_COOKIE="__Host-aryanzz_so
 const SOCIAL_LINK_COOKIE="__Host-aryanzz_social_link";
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
-const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure"];
+const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure","gitlab","twitch","bitbucket"];
 function socialReady(env,provider){return SOCIAL_PROVIDERS.includes(provider)&&String(env["AUTH_SOCIAL_"+provider.toUpperCase()+"_ENABLED"])==="true"&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
 let providerStatusCache=null;
 async function socialStatuses(env){

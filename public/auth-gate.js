@@ -394,7 +394,7 @@ function glassAccountScene(kind){
   function installProfileSocial(profileAccess){
     if(!profileAccess||$("aryProfileSocial"))return;
     const group=document.createElement("div");group.id="aryProfileSocial";group.className="ary-social-options";group.hidden=true;group.setAttribute("aria-label","Masuk dengan akun sosial");
-    for(const provider of ["google","github","discord"]){
+    for(const provider of ["google","github","discord","azure","gitlab","twitch","bitbucket"]){
       const original=document.querySelector('#aryLoginForm [data-social-provider="'+provider+'"]');if(!original)continue;
       const button=original.cloneNode(true);button.removeAttribute("id");button.dataset.profileSocial="true";button.hidden=true;group.append(button);
     }
@@ -404,7 +404,7 @@ function glassAccountScene(kind){
       #aryProfileSocial:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       #aryProfileSocial[hidden],#aryProfileSocial button[hidden]{display:none!important}
       #aryProfileSocial button{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:46px;border:1px solid #a18a9466;border-radius:14px;background:rgba(255,255,255,.075);color:#faf4ed;font:650 14px/1.25 system-ui,sans-serif;padding:9px;cursor:pointer;transition:background .2s,transform .18s}
-      #aryProfileSocial .ary-social-google{grid-column:1/-1;background:linear-gradient(120deg,#ffd6b8,#e9bea0);color:#392b29;border-color:#f8d6b580}
+      #aryProfileSocial [data-social-provider="google"]{grid-column:1/-1;background:linear-gradient(120deg,#ffd6b8,#e9bea0);color:#392b29;border-color:#f8d6b580}
       #aryProfileSocial button:active:not(:disabled){transform:scale(.98)}
       #aryProfileSocial button:focus-visible{outline:2px solid #e9bea0;outline-offset:2px}
       #aryProfileSocial button:disabled{opacity:.6}
@@ -447,9 +447,22 @@ function glassAccountScene(kind){
       @media(prefers-reduced-motion:reduce){#aryProfileSocial button{transition:none!important}}
     `;document.head.append(style);
   }
+  function legacyRecoveryPage(){
+    return location.pathname.replace(/\/+$/,"")==="/tools/my-profile"&&new URLSearchParams(location.search).get("recover")==="legacy";
+  }
+  function updateLegacyRecoveryAccess(user){
+    const button=$("aryAccountOpen");if(!button)return;
+    const member=!!user&&!user.guest&&user.role!=="guest";
+    // Never show a generic password/login/registration entry on the normal
+    // social profile. An explicitly requested recovery URL stays available
+    // for old customers without affecting their stored account or payments.
+    button.hidden=member||!legacyRecoveryPage();
+    button.disabled=member;
+  }
   function openLegacyRecovery(event){
     const paidLink=pendingSocialResult()==="link_required";
     const opener=event?.currentTarget;
+    if(!paidLink&&!legacyRecoveryPage())return;
     openAccount("login",true);
     if(opener?.isConnected)premiumAccountOpener=opener;
     clearRecoverySecret();
@@ -469,8 +482,7 @@ function glassAccountScene(kind){
     const switchButton=$("aryCompactSwitch");if(switchButton){switchButton.hidden=!member;switchButton.setAttribute("aria-expanded",String(member&&profileSwitchActive));}
     const switchHint=$("aryCompactSwitchHint");if(switchHint)switchHint.hidden=!member||!profileSwitchActive;
     const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
-    $("aryAccountOpen").hidden=member;
-    $("aryAccountOpen").disabled=false;
+    updateLegacyRecoveryAccess(user);
     $("aryCompactMembership").hidden=!member;
     $("aryCompactSecurity").hidden=!member;
     $("aryCompactEmail").textContent=member?(storedEmail(user)||"Belum ditambahkan"):"";
@@ -526,6 +538,7 @@ function glassAccountScene(kind){
       const user=window.aryanzzAuthUser;if(user&&!user.localOnly&&!user.guest&&user.role!=="guest")void refreshCompactMembership(++compactMembershipEpoch,user.id);
     });
     window.addEventListener("aryanzz:auth-change",()=>paintCompactProfile(window.aryanzzAuthUser||null));
+    document.addEventListener("aryanzz:panel-opened",()=>updateLegacyRecoveryAccess(window.aryanzzAuthUser||null));
     paintCompactProfile(window.aryanzzAuthUser||null);
   }
   function installPremiumAccountDesign(){
@@ -683,6 +696,7 @@ function glassAccountScene(kind){
     if(id==="aryLoginForm")void setupLoginChallenge();
   }
   function mode(value) {
+    if(value==="register"&&recoveryActive())return say("Akun baru hanya dibuat melalui pilihan akun sosial di Profil.",true);
     if (value !== "reset") resetVerifiedUserId = "";
     
     if (value === "reset") {
@@ -819,6 +833,7 @@ function glassAccountScene(kind){
   }
   async function register(event){
     event.preventDefault();
+    if(recoveryActive()||legacyRecoveryPage())return say("Akun baru hanya dibuat melalui pilihan akun sosial di Profil.",true);
     const unavailable=registrationUnavailableMessage();
     if(unavailable)return say(unavailable,true);
     if(registrationPending)return;
@@ -952,6 +967,7 @@ function glassAccountScene(kind){
           return;
         } catch (error) {
           if(error.code==="GUEST_NEEDS_PASSWORD"){
+            if(recoveryActive()||legacyRecoveryPage())return say("ID pengunjung bukan akun lama yang dapat dipulihkan. Lanjutkan melalui pilihan akun sosial di Profil.",true);
             mode("register");
             say("ID "+identifier.toUpperCase()+" masih akun pengunjung. Aktifkan password melalui Daftar akun di HP yang menyimpan ID ini. ID tersebut akan tetap sama.",true);
             return;
@@ -1134,6 +1150,7 @@ function glassAccountScene(kind){
     finally { button.disabled = false; button.textContent = "Simpan password baru"; }
   }
   function openAccount(initialMode="login",legacyRecovery=false){
+    if(legacyRecoveryPage()){legacyRecovery=true;initialMode="login";}
     if(gate?.hidden&&!gate.contains(document.activeElement))premiumAccountOpener=document.activeElement;
     window.ARYANZZAccountOpen=true;
     if(gate){if(legacyRecovery)gate.dataset.recoveryOnly="true";else delete gate.dataset.recoveryOnly;gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
@@ -1194,7 +1211,7 @@ function glassAccountScene(kind){
   const socialResultMessages=Object.freeze({
     cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",
     unverified:"Email akun sosial belum terverifikasi. Verifikasi email melalui penyedia akun, lalu coba lagi.",
-    existing:"Akun lama tidak digabung otomatis. Masuk dengan password lama, lalu hubungkan akun sosial dari profil.",
+    existing:"Identitas sosial ini tidak dapat digabung otomatis. Gunakan akun sosial yang sudah terhubung.",
     device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",
     unavailable:"Metode masuk belum tersedia. Coba lagi nanti.",provider:"Penyedia akun menolak proses masuk. Silakan coba lagi.",
     exchange:"Kode masuk tidak berhasil diproses. Mulai masuk dari profil kembali.",
@@ -1341,7 +1358,7 @@ function glassAccountScene(kind){
     try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
     // New visits remain public. Authentication is initiated from the three
     // provider choices on Profile, never an automatic registration dialog.
-    // Legacy account access stays available through its explicit recovery link.
+    // Legacy recovery is shown on the dedicated route or after a paid-link callback.
     showSocialResult();
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
   }
