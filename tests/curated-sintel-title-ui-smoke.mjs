@@ -46,7 +46,7 @@ assert.ok(ui.includes('response.headers.get("x-aryanzz-media-verification")!=="s
 assert.ok(ui.includes('if(digest!==f.sha256)'));
 assert.ok(ui.includes('Math.min(99,Math.floor(offset/f.bytes*100))'));
 assert.ok(ui.includes('URL.revokeObjectURL(blobUrl)'));
-assert.ok(ui.includes('MP4 asli "+f.height+"p diserahkan ke Chrome.'));
+assert.ok(ui.includes('MP4 asli "+f.height+"p terverifikasi.'));
 console.log("PASS: curated title/video/selected-scope gating, exactly three pinned variants, source/bytes/hash fence, bounded progress and native handoff contract.");
 
 const downloadFile=new URL("/api/open-video/file?id=nasa-earthrise-spacecraft-window-reflection&height=2160",sandbox.location.origin);

@@ -1,0 +1,32 @@
+name: Cross-browser verified download handoff
+on:
+  pull_request:
+    paths:
+      - 'public/downloader.js'
+      - 'public/v674.js'
+      - 'public/audio-direct-mp3.js'
+      - 'public/playlist-workspace.js'
+      - 'tests/cross-browser-save-qa.mjs'
+      - 'tests/home-device-browser.mjs'
+      - '.github/workflows/cross-browser-save.yml'
+  workflow_dispatch:
+jobs:
+  native-save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      ARYANZZ_BROWSER_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: sudo apt-get install -y ffmpeg
+      - run: node tests/cross-browser-save-qa.mjs
+      - run: node tests/home-device-browser.mjs

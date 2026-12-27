@@ -54,7 +54,7 @@ try{
     },{production,video:[...vb],audio:[...ab],merged:[...mb],kind});
     if(kind==="valid"){
       assert.equal(result.fileCommitted,true);
-      assert.match(result.label,/terverifikasi.*Chrome/i);
+      assert.match(result.label,/terverifikasi.*browser/i);
       await page.waitForFunction(()=>document.querySelector("[data-aryanzz-retry-download]")!==null);
       const wait=Date.now()+10000;while(!downloads.length&&Date.now()<wait)await new Promise(r=>setTimeout(r,25));
       assert.equal(downloads.length,1);assert.equal(await downloads[0].failure(),null);

@@ -1,6 +1,7 @@
 /* ARYANZZ MP3: only verified, directly downloadable public MP3 files. */
 (()=>{"use strict";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const audioTimeout=ms=>{if(typeof AbortSignal.timeout==="function")return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(new DOMException("Waktu pemeriksaan habis.","TimeoutError")),ms);return c.signal;};
 
 const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com","buzzsprout.com",
@@ -30,7 +31,7 @@ function videoId(raw){
   return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
 }
 async function jsonRequest(path,options={}){
-  const response=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});
+  const response=await fetch(path,{cache:"no-store",signal:audioTimeout(25000),...options});
   const data=await response.json().catch(()=>({ok:false,error:"Server mengembalikan data tidak valid."}));
   if(!response.ok||data.ok===false)throw Object.assign(Error(String(data.error||"Server MP3 HTTP "+response.status).slice(0,240)),{code:data.code,status:response.status,retryAfterSeconds:Number(data.retryAfterSeconds||response.headers.get("retry-after"))||0});
   return data;
@@ -75,8 +76,10 @@ function showLink(status,href,title){
   a.className="primary ary-direct-mp3-save";
   a.href=href;a.download=(String(title||"aryanzz-audio").replace(/[\\/:*?"<>|\u0000-\u001f]/g," ").trim().slice(0,70)||"aryanzz-audio")+".mp3";
   a.textContent="⬇ Simpan MP3";
+  const supportsDownload="download" in document.createElement("a");
+  a.rel="noopener noreferrer";if(!supportsDownload)a.target="_blank";
   status?.append(a);
-  a.click();return a;
+  if(supportsDownload){try{a.click()}catch{}}return a;
 }
 // Reuse only a same-platform MP3 file after the Worker verifies genuine MPEG audio bytes.
 // Never switch recordings/platforms and never label M4A/AAC as an MP3.
@@ -124,7 +127,7 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
   const requestInfo=fast=>jsonRequest("/api/platform/info",{
    method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({url:source,fast}),
-   signal:AbortSignal.timeout(fast?18000:35000)
+   signal:audioTimeout(fast?18000:35000)
   });
   let data,deepAttempted=false;
   try{data=await requestInfo(true);}
@@ -143,7 +146,7 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
    if(url.origin!==location.origin||url.pathname!=="/api/social-file"||sourceUrl.hostname.toLowerCase()!==new URL(source).hostname.toLowerCase()||url.searchParams.get("mode")!=="audio"||url.searchParams.get("ext")!=="mp3")return null;
    const probe=new URL(url.href);probe.searchParams.set("probe","1");
    try{
-    const proof=await jsonRequest(probe.href,{signal:AbortSignal.timeout(12000)});
+    const proof=await jsonRequest(probe.href,{signal:audioTimeout(12000)});
     return proof.valid===true&&proof.mimeType==="audio/mpeg"&&proof.extension==="mp3"?{url:url.href,title:data.title||"Audio MP3"}:null;
    }catch{return null;}
   }));
@@ -223,7 +226,7 @@ async function searchMatchingSource(title,artist,status){
     if(status)status.textContent="Mencari rekaman audio yang cocok…";
     try{
       const result=await jsonRequest(endpoint,{method:"POST",headers:{"content-type":"application/json"},
-        body:JSON.stringify(body),signal:AbortSignal.timeout(24000)});
+        body:JSON.stringify(body),signal:audioTimeout(24000)});
       const selected=selectMatchingTrack(result.results,title,artist);
       if(selected.url)return selected;
       if(selected.reason==="ambiguous"){
