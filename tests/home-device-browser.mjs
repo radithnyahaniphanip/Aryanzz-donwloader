@@ -34,6 +34,16 @@ try{
   try{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
    const auth=page.locator('#aryAuthClose');if(await auth.isVisible())await auth.click();
+   // Brand identity stays integrated into the Glass layout even if a
+   // noncritical stylesheet is unavailable on a weak connection.
+   for(const selector of ['#homeBrandHeader .v674-logo','#aryHeroReplay']){
+    const logo=page.locator(selector);
+    await page.waitForFunction(sel=>document.querySelector(sel+' img')?.naturalWidth>0,selector);
+    const style=await logo.evaluate(el=>{const c=getComputedStyle(el);return {background:c.backgroundColor,image:c.backgroundImage,border:c.borderTopWidth,shadow:c.boxShadow,src:el.querySelector('img').getAttribute('src')};});
+    assert.equal(style.background,'rgba(0, 0, 0, 0)');
+    assert.equal(style.image,'none');assert.equal(style.border,'0px');assert.equal(style.shadow,'none');
+    assert.match(style.src,/brand-mark\.svg/);
+   }
    await page.waitForFunction(()=>document.getElementById('downloadTitleMode')?.dataset.controlReady==='true');
    await page.locator('#downloadTitleMode').click();
    await page.evaluate(()=>window.aryanzzAutoSelectPlatform('all'));
