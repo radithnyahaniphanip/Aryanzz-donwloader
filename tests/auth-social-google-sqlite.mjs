@@ -466,7 +466,7 @@ const extraId=extraClaim.body.user.id;
 const wrong=await send("login","POST",{identifier:"switch.extra",password:"WrongPassword!2026"},switchJar);assert.equal(wrong.status,401);
 const switchedPassword=await send("login","POST",{identifier:"switch.extra",password:"SwitchExtra!2026"},switchJar);assert.equal(switchedPassword.status,200,JSON.stringify(switchedPassword.body));assert.equal(switchedPassword.body.user.id,extraId);
 const quotaRoot=db.prepare("SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash IN (SELECT lock_hash FROM auth_device_lock_accounts WHERE user_id=?)").all(originalId)[0].root_hash;
-const used=()=>db.prepare("SELECT COALESCE(SUM(charged),0) n FROM auth_switch_members WHERE root_hash=?").get(quotaRoot).n;
+const used=()=>db.prepare("SELECT charged n FROM auth_switch_counters WHERE root_hash=?").get(quotaRoot).n;
 assert.equal(used(),1);
 for(const [provider,id] of [["google","61"],["discord","62"]]){
  const email="switch-"+id+"@example.test";
@@ -498,6 +498,43 @@ await send("logout","POST",{},switchJar);
 const relogin=await send("login","POST",{identifier:"switch.original",password:"SwitchOriginal!2026"},switchJar);assert.equal(relogin.status,200);assert.equal(used(),3);
 assert.equal(db.prepare("SELECT role FROM auth_users WHERE id=?").get(extraId).role,"member");
 console.log("PASS lifetime recognized-browser lineage: first account plus 3 new verified identities, stale-cookie guard, no new guest at cap, known account recovery and same-account login preserved.");
+// A genuine self-delete must remove all account-linked records but not
+// restore the browser's exhausted quota. Simulate an existing 8894 schema
+// on the first delete after upgrade (surviving ledger is the source).
+const knownCharged=await send("login","POST",{identifier:"switch.extra",password:"SwitchExtra!2026"},switchJar);
+assert.equal(knownCharged.status,200,JSON.stringify(knownCharged.body));
+assert.equal(knownCharged.body.user.id,extraId);
+assert.equal(used(),3);
+db.exec("DROP TRIGGER auth_switch_counter_charge; DROP TABLE auth_switch_counters;");
+const oldNamespace=env.MEMBERSHIP_STORE;
+env.MEMBERSHIP_STORE={idFromName:name=>name,get:()=>({fetch:async req=>{
+ assert.equal(new URL(req.url).pathname,"/api/membership/account/delete-self");
+ return Response.json({ok:true});
+}})};
+const deletion=await send("account/delete/prepare","POST",{},switchJar);
+assert.equal(deletion.status,200);
+assert.match(deletion.body.notice,/tanpa ID akun/);
+db.prepare("UPDATE auth_self_delete_challenges SET created_at=? WHERE user_id=?").run(Date.now()-6000,extraId);
+const removed=await send("account/delete/confirm","POST",{challenge:deletion.body.challenge},switchJar);
+env.MEMBERSHIP_STORE=oldNamespace;
+assert.equal(removed.status,200,JSON.stringify(removed.body));assert.equal(removed.body.deleted,true);
+assert.equal(db.prepare("SELECT id FROM auth_users WHERE id=?").get(extraId),undefined);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_switch_members WHERE user_id=?").get(extraId).n,0);
+assert.equal(used(),3,"Migration backfilled charged count before deleting member mapping");
+assert.equal(db.prepare("SELECT COALESCE(SUM(charged),0) n FROM auth_switch_members WHERE root_hash=?").get(quotaRoot).n,2);
+const deletedSlotDenied=await send("guest/new","POST",{confirm:true},switchJar);
+assert.equal(deletedSlotDenied.status,409);assert.equal(deletedSlotDenied.body.code,"DEVICE_ACCOUNT_SWITCH_LIMIT");
+assert.equal((await send("guest/bootstrap","GET",undefined,switchJar)).status,200);
+const replacementDenied=await send("guest/claim","POST",{fullName:"Replacement",username:"replacement.denied",password:"Replacement!2026",passwordConfirm:"Replacement!2026"},switchJar);
+assert.equal(replacementDenied.status,409);assert.equal(replacementDenied.body.code,"DEVICE_ACCOUNT_SWITCH_LIMIT");
+assert.equal((await send("guest/new","POST",{confirm:true},originalCookies)).status,409);
+assert.equal((await send("me","GET",undefined,originalCookies)).body.user.id,originalId,"Known old member sessions retained");
+assert.equal(used(),3);
+db.prepare("DELETE FROM auth_switch_members WHERE root_hash=?").run(quotaRoot);
+assert.equal(used(),3,"Even if every account association disappears, quota remains monotonic");
+assert.equal((await send("guest/new","POST",{confirm:true},switchJar)).status,409);
+assert.deepEqual(db.prepare("PRAGMA table_info(auth_switch_counters)").all().map(x=>x.name),["root_hash","charged","started"],"Retained counter contains no member identifier");
+console.log("PASS pre-existing ledger migration on actual self-delete, personal mapping erased, cap survives all mapping deletion and old/new guest cookies.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
