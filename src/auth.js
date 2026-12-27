@@ -391,6 +391,7 @@ async function guestBootstrap(request,env){
   if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function"||String(env.AUTH_SESSION_SECRET||"").length<32)
     return reply({ok:false,code:"GUEST_ACCESS_NOT_READY",error:"Akses publik sedang menyiapkan database keamanan. Coba muat ulang beberapa saat lagi."},503);
   const existingLock=deviceLockTokenFrom(request),lockToken=existingLock||randomHex(32),lockHash=await digest(lockToken.toLowerCase()),now=Date.now();
+  await ensureSwitchLedger(env.AUTH_DB,lockHash);
   let user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(lockHash).first();
   if(!user){
     const currentToken=tokenFrom(request);
@@ -447,7 +448,49 @@ async function guestBootstrap(request,env){
  * A new server-issued account slot preserves the old account and payments.
  * The slot lineage remains moderation-linked so this cannot evade a ban.
  */
-async function newSignupGuest(request,env){
+const ACCOUNT_SWITCH_LIMIT=3;
+const SWITCH_LIMIT_CODE="DEVICE_ACCOUNT_SWITCH_LIMIT";
+function switchLimitNotice(){return reply({ok:false,code:SWITCH_LIMIT_CODE,error:"Batas 3 akun tambahan pada browser ini tercapai. Masuk dengan akun yang sudah terhubung."},409);}
+function isSwitchLimit(error){return String(error?.message||"").includes(SWITCH_LIMIT_CODE);}
+// Persistent cookie-lineage authorization ledger. Existing member identities
+// are grandfathered once per root; first-ever member is free, then at most
+// three distinct newly verified member identities. Guest slots and failed
+// credential checks do not count. No IP/device fingerprint is involved.
+// SQLite serializes each statement/trigger; concurrent promotions cannot
+// exceed the quota, and a failing statement rolls its new identity back.
+async function ensureSwitchLedger(db,lockHash){
+ const rootExpr="COALESCE((SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=NEW.lock_hash),NEW.lock_hash)";
+ const insertLock="INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT "+rootExpr+",NEW.user_id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+rootExpr+") THEN 1 ELSE 0 END WHERE EXISTS(SELECT 1 FROM auth_users WHERE id=NEW.user_id AND role='member');";
+ const promoteRoot="COALESCE(l.root_hash,d.lock_hash)";
+ await db.batch([
+   db.prepare("CREATE TABLE IF NOT EXISTS auth_device_slot_lineage (slot_hash TEXT PRIMARY KEY,root_hash TEXT NOT NULL,created_at INTEGER NOT NULL)"),
+   db.prepare("CREATE INDEX IF NOT EXISTS auth_device_slot_root_idx ON auth_device_slot_lineage(root_hash)"),
+   db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_roots(root_hash TEXT PRIMARY KEY)"),
+   db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_members(root_hash TEXT NOT NULL,user_id TEXT NOT NULL,charged INTEGER NOT NULL CHECK(charged IN (0,1)),PRIMARY KEY(root_hash,user_id))"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_limit BEFORE INSERT ON auth_switch_members WHEN NEW.charged=1 AND NOT EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash=NEW.root_hash AND user_id=NEW.user_id) AND (SELECT COALESCE(SUM(charged),0) FROM auth_switch_members WHERE root_hash=NEW.root_hash)>=3 BEGIN SELECT RAISE(ABORT,'DEVICE_ACCOUNT_SWITCH_LIMIT'); END"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_lock_insert AFTER INSERT ON auth_device_lock_accounts BEGIN "+insertLock+" END"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_lock_change AFTER UPDATE OF user_id ON auth_device_lock_accounts WHEN OLD.user_id<>NEW.user_id BEGIN "+insertLock+" END"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_member_promote AFTER UPDATE OF role ON auth_users WHEN NEW.role='member' AND OLD.role='guest' BEGIN INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT DISTINCT "+promoteRoot+",NEW.id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+promoteRoot+") THEN 1 ELSE 0 END FROM auth_device_lock_accounts d LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=d.lock_hash WHERE d.user_id=NEW.id; END")
+ ]);
+ if(!lockHash)return null;
+ const row=await db.prepare("SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=?1").bind(lockHash).first();
+ const root=row?.root_hash||lockHash;
+ // Seed historical authorizations and mark the root in the same transaction.
+ // This never retrospectively charges users or exposes historical IDs.
+ await db.batch([
+   db.prepare("INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT ?1,d.user_id,0 FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=d.lock_hash WHERE COALESCE(l.root_hash,d.lock_hash)=?1 AND u.role='member' AND NOT EXISTS(SELECT 1 FROM auth_switch_roots WHERE root_hash=?1)").bind(root),
+   db.prepare("INSERT OR IGNORE INTO auth_switch_roots(root_hash) VALUES(?1)").bind(root)
+ ]);
+ return root;
+}
+async function switchAllowance(request,env,target=""){
+ const lock=deviceLockTokenFrom(request);
+ if(!lock)return true;
+ const db=env.AUTH_DB,root=await ensureSwitchLedger(db,await digest(lock.toLowerCase()));
+ const state=await db.prepare("SELECT COALESCE(SUM(charged),0) AS n,MAX(CASE WHEN user_id=?2 THEN 1 ELSE 0 END) AS known FROM auth_switch_members WHERE root_hash=?1").bind(root,target).first();
+ return Number(state?.n||0)<ACCOUNT_SWITCH_LIMIT||Number(state?.known||0)===1;
+}
+async function newSignupGuest(request,env,verifiedTarget=""){
  const origin=request.headers.get("origin"),here=new URL(request.url).origin;
  if(origin!==here)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
  const b=await bodyOf(request);
@@ -457,6 +500,7 @@ async function newSignupGuest(request,env){
  const previous=deviceLockTokenFrom(request);
  if(!previous)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Muat ulang halaman sebelum membuat akun."},401);
  const oldHash=await digest(previous.toLowerCase()),db=env.AUTH_DB,now=Date.now();
+ if(!(await switchAllowance(request,env,verifiedTarget)))return switchLimitNotice();
  const old=await db.prepare("SELECT u.id,u.role,u.email FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(oldHash).first();
  if(!old||old.role==="guest")return guestBootstrap(request,env);
  if(old.role!=="member"||await userBan(old.id,env)||await isDeviceBanned(oldHash,env))return reply({ok:false,code:"DEVICE_BANNED",error:"Perangkat diblokir atau bukan akun biasa."},403);
@@ -468,7 +512,7 @@ async function newSignupGuest(request,env){
  const ban=await db.prepare("SELECT d.user_id FROM auth_device_slot_lineage l JOIN auth_device_lock_accounts d ON d.lock_hash=l.slot_hash LEFT JOIN auth_user_bans b ON b.user_id=d.user_id LEFT JOIN auth_banned_devices bd ON bd.user_id=d.user_id WHERE l.root_hash=?1 AND (b.user_id IS NOT NULL OR bd.user_id IS NOT NULL) LIMIT 1").bind(root).first();
  if(ban)return reply({ok:false,code:"DEVICE_BANNED",error:"Perangkat terkait akun yang diblokir."},403);
  const count=await db.prepare("SELECT COUNT(*) AS n FROM auth_device_slot_lineage WHERE root_hash=?1 AND slot_hash<>root_hash AND created_at>?2").bind(root,now-86400000).first();
- if(Number(count?.n||0)>=8)return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Batas pembuatan akun baru di perangkat ini tercapai. Coba besok."},429);
+ if(!verifiedTarget&&Number(count?.n||0)>=8)return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Batas pembuatan akun baru di perangkat ini tercapai. Coba besok."},429);
  const lock=randomHex(32),hash=await digest(lock);
  await db.prepare("INSERT INTO auth_device_slot_lineage(slot_hash,root_hash,created_at) VALUES(?1,?2,?3)").bind(hash,root,now).run();
  // Start a distinct guest with a fresh device/session cookie. Do not carry
@@ -483,10 +527,10 @@ async function newSignupGuest(request,env){
 // After proof of the *target* account (password+CAPTCHA or a mapped
 // verified OAuth identity), switch to a new account slot on the same
 // moderation lineage. Never transfer the old slot's package or session.
-async function switchVerifiedAccountSlot(request,env){
+async function switchVerifiedAccountSlot(request,env,verifiedTarget=""){
  const headers=new Headers(request.headers),here=new URL(request.url).origin;
  headers.set("origin",here);headers.set("content-type","application/json");headers.delete("content-length");
- const result=await newSignupGuest(new Request(here+"/api/auth/guest/new",{method:"POST",headers,body:JSON.stringify({confirm:true})}),env);
+ const result=await newSignupGuest(new Request(here+"/api/auth/guest/new",{method:"POST",headers,body:JSON.stringify({confirm:true})}),env,verifiedTarget);
  if(!result.ok)return {response:result};
  const raw=result.headers.getSetCookie?.()||[];
  const lockCookie=raw.find(c=>c.startsWith(DEVICE_LOCK_COOKIE+"="));
@@ -547,6 +591,7 @@ async function claimGuestAccount(request, env) {
   const trusted=await trustedDeviceOwner(deviceHash,env);
   if((primary&&primary.user_id!==row.id)||(trusted&&trusted.user_id!==row.id))
     return primaryAccountNotice();
+  if(!(await switchAllowance(request,env)))return switchLimitNotice();
   const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
   if(username){
     await ensureLoginNames(env.AUTH_DB);
@@ -875,11 +920,12 @@ async function login(request, env) {
     return reply({ ok: false, code: "INVALID_CREDENTIALS", error: "Identitas login atau password tidak cocok." }, 401);
   }
   if(!(await accountAgeEligibility(request,env,user)).ok)return accountAgeDenied();
+  if(!(await switchAllowance(request,env,user.id)))return switchLimitNotice();
   const primary = await primaryDeviceOwner(deviceHash, env);
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
   if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)){
     if(linking)return primaryAccountNotice();
-    const switched=await switchVerifiedAccountSlot(request,env);
+    const switched=await switchVerifiedAccountSlot(request,env,user.id);
     if(switched.response)return switched.response;
     accountRequest=switched.request;deviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;
   }
@@ -919,7 +965,8 @@ async function startLegacy(request, env) {
   return reply({ ok: true, message: "Kode verifikasi pemindahan akun dikirim ke email kamu." });
 }
 async function verifyLegacy(request, env) {
-  const b = await bodyOf(request), email = emailOf(b?.email), code = String(b?.code || "").trim(), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
+  const b = await bodyOf(request), email = emailOf(b?.email), code = String(b?.code || "").trim();
+  let deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env),accountRequest=request,newDeviceCookie="";
   if (!validDeviceHash(deviceHash)) return reply({ ok: false, error: "Identitas perangkat tidak valid." }, 400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Pemindahan akun ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
   if (!validEmail(email) || !/^\d{6}$/.test(code)) return reply({ ok: false, error: "Email atau kode tidak valid." }, 400);
@@ -928,17 +975,40 @@ async function verifyLegacy(request, env) {
   let data;
   try { data = JSON.parse(checked.row.payload_json || "{}"); } catch { data = null; }
   if (!data || data.email !== email) return reply({ ok: false, error: "Data akun lama tidak dapat dipulihkan." }, 400);
+  if(!(await switchAllowance(request,env)))return switchLimitNotice();
+  const lock=deviceLockTokenFrom(request);
+  if(lock){
+    const owner=await env.AUTH_DB.prepare("SELECT u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1").bind(await digest(lock.toLowerCase())).first();
+    if(owner?.role==="member"){
+      const switched=await switchVerifiedAccountSlot(request,env);
+      if(switched.response)return switched.response;
+      accountRequest=switched.request;deviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;
+    }
+  }
   const duplicate = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE id=?1 COLLATE NOCASE").bind(data.id).first();
   const id = duplicate ? accountId() : data.id;
   const now = Date.now();
   try {
-    await env.AUTH_DB.prepare("INSERT INTO auth_users (id,email,full_name,password_salt,password_hash,password_iterations,role,redeem_code,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,'member',?7,?8,?8)")
-      .bind(id, email, data.fullName, data.salt, data.passwordHash, data.iterations, data.redeemCode || "", now).run();
-  } catch { return reply({ ok: false, error: "Akun lama tidak dapat dipindahkan karena email sudah terdaftar." }, 409); }
+    const db=env.AUTH_DB,lockToken=deviceLockTokenFrom(accountRequest);
+    if(lockToken){
+      const lockHash=await digest(lockToken.toLowerCase());
+      const results=await db.batch([
+        db.prepare("INSERT INTO auth_users (id,email,full_name,password_salt,password_hash,password_iterations,role,redeem_code,created_at,updated_at) SELECT ?1,?2,?3,?4,?5,?6,'member',?7,?8,?8 WHERE NOT EXISTS(SELECT 1 FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?9 AND u.role<>'guest')").bind(id,email,data.fullName,data.salt,data.passwordHash,data.iterations,data.redeemCode||"",now,lockHash),
+        db.prepare("UPDATE auth_device_lock_accounts SET user_id=?1,last_seen_at=?2 WHERE lock_hash=?3 AND EXISTS(SELECT 1 FROM auth_users WHERE id=?1) AND EXISTS(SELECT 1 FROM auth_users WHERE id=auth_device_lock_accounts.user_id AND role='guest')").bind(id,now,lockHash),
+        db.prepare("INSERT OR IGNORE INTO auth_device_lock_accounts(lock_hash,user_id,created_at,last_seen_at) SELECT ?1,id,?2,?2 FROM auth_users WHERE id=?3").bind(lockHash,now,id)
+      ]);
+      if(Number(results[0]?.meta?.changes||0)!==1)return primaryAccountNotice();
+    }else{
+      await db.prepare("INSERT INTO auth_users (id,email,full_name,password_salt,password_hash,password_iterations,role,redeem_code,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,'member',?7,?8,?8)").bind(id,email,data.fullName,data.salt,data.passwordHash,data.iterations,data.redeemCode||"",now).run();
+    }
+  } catch(error) { if(isSwitchLimit(error))return switchLimitNotice();return reply({ ok: false, error: "Akun lama tidak dapat dipindahkan karena email sudah terdaftar." }, 409); }
   await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(email, "legacy").run();
   const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
+  if(!(await bindVerifiedLoginDevice(id,accountRequest,env)))return primaryAccountNotice();
   await rememberTrustedDevice(id, deviceHash, env);
-  return createSession(user, env, {}, request);
+  const session=await createSession(user, env, {}, accountRequest);
+  if(newDeviceCookie&&session.ok)session.headers.append("set-cookie",newDeviceCookie);
+  return session;
 }
 async function sendResetLink(email, resetUrl, env) {
   const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#0b1222;color:#edf4ff;border-radius:16px"><b style="color:#7fdcf1;letter-spacing:2px">ARYANZZ · V1</b><h2>Atur ulang password</h2><p style="color:#b9c8df;line-height:1.6">Buka tautan aman berikut untuk memverifikasi email dan membuat password baru.</p><p style="margin:26px 0"><a href="' + resetUrl + '" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#398cff;color:#fff;text-decoration:none;font-weight:800">Verifikasi email & reset password</a></p><p style="color:#9eafc8;font-size:12px;line-height:1.6">Tautan hanya dapat digunakan sekali dan berlaku 15 menit. Abaikan email ini jika kamu tidak meminta reset password.</p></div>';
@@ -1337,6 +1407,7 @@ async function socialCallback(request,env,setStage=()=>{}){
  const google=await socialProviderUser(code,attempt.verifier,provider,env,setStage);
  if(google.failure)return socialRedirect(google.failure);
  setStage("account_identity");
+ await ensureSwitchLedger(db,deviceHash);
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
  if(attempt.link_id){
@@ -1357,6 +1428,7 @@ async function socialCallback(request,env,setStage=()=>{}){
    return socialRedirect("connected");
  }
  let user=mapped;
+ if(mapped&&!(await switchAllowance(request,env,mapped.id)))return socialRedirect("switch_limit");
  let accountRequest=request,accountDeviceHash=deviceHash,newDeviceCookie="";
  if(!user){
    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return socialRedirect("unavailable");
@@ -1378,18 +1450,19 @@ async function socialCallback(request,env,setStage=()=>{}){
          db.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(owner.id).first()
        ]);
        if(paid==="unknown")return socialRedirect("unavailable");
-       if(paid==="paid"&&!conflict&&!connected)return issuePendingSocialLink(db,owner,deviceHash,provider,google,now);
+       if(paid==="paid"&&!conflict&&!connected&&!(await db.prepare("SELECT 1 AS active FROM auth_sessions WHERE token_hash=?1 AND user_id=?2 AND expires_at>?3").bind(await digest(tokenFrom(request)),owner.id,now).first()))return issuePendingSocialLink(db,owner,deviceHash,provider,google,now);
        // An already-connected legacy account cannot be reassigned to another
        // provider subject. An explicitly verified different identity creates
        // an independent account slot, never overwriting that legacy account.
        const switched=await switchVerifiedAccountSlot(request,env);
-       if(switched.response)return socialRedirect("device");
+       if(switched.response)return socialRedirect(switched.response.status===409?(await switched.response.json()).code===SWITCH_LIMIT_CODE?"switch_limit":"device":"device");
        accountRequest=switched.request;accountDeviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;guest=switched.guest;
      }else{
        if(owner.role!=="guest")return socialRedirect("device");
        guest=owner;
      }
    }
+   if(!(await switchAllowance(accountRequest,env)))return socialRedirect("switch_limit");
    if(!(await accountAgeEligibility(accountRequest,env,guest)).ok)return socialRedirect("age");
    if(!newDeviceCookie&&((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id)))return socialRedirect("device");
    const exists=await db.prepare("SELECT u.id,i.subject FROM auth_users u LEFT JOIN auth_social_identities i ON i.user_id=u.id WHERE u.email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
@@ -1406,7 +1479,7 @@ async function socialCallback(request,env,setStage=()=>{}){
       db.prepare("UPDATE auth_users SET email=?1,full_name=?2,password_salt=?3,password_hash=?4,password_iterations=?5,role='member',updated_at=?6 WHERE id=?7 AND role='guest'").bind(loginEmail,google.name,salt,passwordHash,ITERATIONS,now,guest.id),
       db.prepare("INSERT INTO auth_social_verified_emails(user_id,email) SELECT user_id,?2 FROM auth_social_identities WHERE subject=?1 AND user_id=?3 ON CONFLICT(user_id) DO UPDATE SET email=excluded.email").bind(google.subject,google.email,guest.id)
     ]);
-   }catch{return socialRedirect("existing");}
+   }catch(error){return socialRedirect(isSwitchLimit(error)?"switch_limit":"existing");}
    user=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 AND u.id=?2 AND u.role='member'").bind(google.subject,guest.id).first();
    if(!user)return socialRedirect("unavailable");
  }
@@ -1418,8 +1491,8 @@ async function socialCallback(request,env,setStage=()=>{}){
  if(await userBan(user.id,env))return socialRedirect("device");
  if(!newDeviceCookie&&((primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))){
    if(!mapped)return socialRedirect("device");
-   const switched=await switchVerifiedAccountSlot(request,env);
-   if(switched.response)return socialRedirect("device");
+   const switched=await switchVerifiedAccountSlot(request,env,user.id);
+   if(switched.response)return socialRedirect(switched.response.status===409?(await switched.response.json()).code===SWITCH_LIMIT_CODE?"switch_limit":"device":"device");
    accountRequest=switched.request;accountDeviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;
  }
  if(!(await claimPrimaryDevice(user.id,accountDeviceHash,env))||!(await bindVerifiedLoginDevice(user.id,accountRequest,env)))return socialRedirect("device");
@@ -1468,6 +1541,7 @@ export async function handleAuthRequest(request, env) {
       return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun baru sedang dinonaktifkan."},410);
     if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);
     try{return await claimGuestAccount(request,env)}catch(error){
+      if(isSwitchLimit(error))return switchLimitNotice();
       const category=publicAuthFailureClass(error);
       console.error("[ARYANZZ_AUTH] guest_claim_failed",category,error instanceof Error?error.name:"unknown");
       return reply({ok:false,code:category,error:category.startsWith("AUTH_D1")?
@@ -1479,8 +1553,8 @@ export async function handleAuthRequest(request, env) {
   if(path==="/api/auth/admin/ban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"ban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/unban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"unban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/visitors"&&request.method==="GET")return moderationReady?adminVisitorReport(request,env):reply({ok:false,code:"ADMIN_STATS_UNAVAILABLE",error:"Dashboard Admin membutuhkan sesi dan database D1."},503);
-  if(path==="/api/auth/guest/new"&&request.method==="POST")return newSignupGuest(request,env);
-  if(path==="/api/auth/guest/bootstrap"&&request.method==="GET")return guestBootstrap(request,env);
+  if(path==="/api/auth/guest/new"&&request.method==="POST"){try{return await newSignupGuest(request,env)}catch(error){if(isSwitchLimit(error))return switchLimitNotice();return reply({ok:false,code:"AUTH_BACKEND_UNAVAILABLE",error:"Sistem akun belum siap. Coba lagi."},503)}}
+  if(path==="/api/auth/guest/bootstrap"&&request.method==="GET"){try{return await guestBootstrap(request,env)}catch(error){if(isSwitchLimit(error))return switchLimitNotice();return reply({ok:false,code:"AUTH_BACKEND_UNAVAILABLE",error:"Sistem akun belum siap. Coba lagi."},503)}}
   if(path==="/api/auth/visitor-device"&&request.method==="POST")return visitorDeviceConsent(request,env);
   if (!ready(env)) return reply({ ok: false, code: "AUTH_NOT_CONFIGURED", error: "Layanan akun online belum dikonfigurasi. Login akun lokal dinonaktifkan sampai perlindungan akun server siap." }, 503);
   try {
@@ -1489,17 +1563,17 @@ export async function handleAuthRequest(request, env) {
     if(path==="/api/auth/social/callback"&&request.method==="GET"){
       let stage="callback_validation";
       try{return await socialCallback(request,env,value=>{stage=value;});}
-      catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",stage,socialExceptionCategory(error));return socialRedirect("unavailable");}
+      catch(error){if(isSwitchLimit(error))return socialRedirect("switch_limit");console.warn("[ARYANZZ_AUTH] social_callback_unavailable",stage,socialExceptionCategory(error));return socialRedirect("unavailable");}
     }
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
     if(["/api/auth/register/start","/api/auth/register/verify",
         "/api/auth/phone/register/start","/api/auth/phone/register/verify"].includes(path))
       return reply({ok:false,code:"SIGNUP_OTP_RETIRED",
        error:"Pendaftaran email/SMS OTP sudah dihentikan. Buat akun langsung menggunakan ID ARYANZZ dan password pada menu Daftar."},410);
-    if (path === "/api/auth/login") return login(request, env);
+    if (path === "/api/auth/login") return await login(request, env);
     if (path === "/api/auth/username") return createLoginName(request, env);
     if (path === "/api/auth/legacy/start") return startLegacy(request, env);
-    if (path === "/api/auth/legacy/verify") return verifyLegacy(request, env);
+    if (path === "/api/auth/legacy/verify") return await verifyLegacy(request, env);
     if (path === "/api/auth/reset/id/start") return startIdDeviceReset(request, env);
     if (path === "/api/auth/reset/id/verify") return verifyIdDeviceReset(request, env);
     if (path === "/api/auth/reset/device/start") return startDeviceReset(request, env);
@@ -1509,6 +1583,7 @@ export async function handleAuthRequest(request, env) {
     if (path === "/api/auth/reset/verify") return verifyReset(request, env);
     return reply({ ok: false, error: "Endpoint autentikasi tidak ditemukan." }, 404);
   } catch (error) {
+    if(isSwitchLimit(error))return switchLimitNotice();
     console.error("[ARYANZZ_AUTH] request_failed", path, error instanceof Error ? error.name : "unknown");
     return reply({ ok: false, code:"AUTH_BACKEND_UNAVAILABLE", error: "Layanan akun sementara belum siap. Periksa migrasi D1 dan konfigurasi verifikasi sebelum mencoba login atau daftar lagi." }, 503);
   }
