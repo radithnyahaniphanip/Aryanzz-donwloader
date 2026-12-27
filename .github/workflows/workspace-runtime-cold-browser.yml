@@ -1,0 +1,34 @@
+name: Workspace route resilience — Android browser
+on:
+  pull_request:
+    paths:
+      - 'public/index.html'
+      - 'public/workspace-layout.js'
+      - 'public/workspace-navigation.js'
+      - 'public/workspace-tools.js'
+      - 'scripts/inline-workspace-runtime.mjs'
+      - 'scripts/inline-release-theme.mjs'
+      - 'scripts/build-version.mjs'
+      - 'tests/workspace-runtime-cold-browser.mjs'
+      - '.github/workflows/workspace-runtime-cold-browser.yml'
+permissions:
+  contents: read
+jobs:
+  route-resilience:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Chromium test harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa_dir="$RUNNER_TEMP/aryanzz-workspace-runtime"
+          npm install --prefix "$qa_dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          chromium_path="$(node --input-type=module -e "import c from '$qa_dir/node_modules/@sparticuz/chromium/build/index.js'; process.stdout.write(await c.executablePath())")"
+          echo "PLAYWRIGHT_MODULE=$qa_dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - run: node tests/workspace-runtime-cold-browser.mjs
