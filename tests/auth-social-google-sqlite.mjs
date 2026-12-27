@@ -170,7 +170,7 @@ async function entry(path,method="GET",body,jar){
  if(path.startsWith("/api/auth/social/callback")){headers["sec-fetch-mode"]="navigate";headers["sec-fetch-site"]="cross-site";headers["sec-fetch-dest"]="document";}
  const response=await worker.fetch(new Request(origin+path,{method,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})}),liveEnv);
  for(const raw of response.headers.getSetCookie()){const [name,value]=raw.split(";")[0].split("=");if(value)jar.set(name,value);else jar.delete(name);}
- return {status:response.status,headers:response.headers,body:response.status===303?null:await response.json()};
+ return {status:response.status,headers:response.headers,body:response.status===303?null:(response.headers.get("content-type")||"").includes("text/html")?await response.text():await response.json()};
 }
 const mobile=new Map();
 assert.equal((await entry("/api/age/declare","POST",{age:21},mobile)).status,200);
@@ -187,7 +187,14 @@ const untouched=new Map(mobile),callsBefore=network,callback="/api/auth/social/c
 const isolated=new Map(mobile);isolated.delete("aryanzz_social_flow");isolated.delete("__Host-aryanzz_social_flow");
 const noFlow=await entry(callback,"GET",undefined,isolated);assert.equal(noFlow.status,303);assert.match(noFlow.headers.get("location"),/social=session$/);
 const noAge=new Map(mobile);noAge.delete("__Host-aryanzz_eligibility");
-assert.equal((await entry(callback,"GET",undefined,noAge)).status,428);
+const ageReturn=await entry(callback,"GET",undefined,noAge);
+assert.equal(ageReturn.status,303);assert.equal(ageReturn.headers.get("location"),origin+"/tools/my-profile?social=age");
+assert.equal(noAge.has("__Host-aryanzz_social_flow"),false);assert.equal(noAge.has("aryanzz_social_flow"),false);
+const ageDocument=await entry("/tools/my-profile?social=age","GET",undefined,noAge);assert.equal(ageDocument.status,428);assert.match(ageDocument.headers.get("content-type"),/text\/html/);
+assert(!ageDocument.body.includes("test-code"),"OAuth code must not appear in eligibility form.");
+const underAge=new Map();assert.equal((await entry("/api/age/declare","POST",{age:16},underAge)).status,403);
+const minorReturn=await entry(callback,"GET",undefined,underAge);assert.equal(minorReturn.status,303);assert.equal(minorReturn.headers.get("location"),origin+"/tools/my-profile?social=age");
+const blockedDoc=await entry("/tools/my-profile?social=age","GET",undefined,underAge);assert.equal(blockedDoc.status,403);assert.match(blockedDoc.headers.get("content-type"),/text\/html/);
 const conflict=new Map(mobile);conflict.set("aryanzz_social_flow","b".repeat(64));
 assert.match((await entry(callback,"GET",undefined,conflict)).headers.get("location"),/social=session$/);
 const noLock=new Map(mobile);noLock.delete("aryanzz_device_lock");
