@@ -183,7 +183,7 @@ try {
     window.qaCaptchaRenders=[];
     window.turnstile={
       render(target,options){
-        window.qaCaptchaRenders.push({size:options.size,action:options.action});
+        window.qaCaptchaRenders.push({size:options.size,action:options.action,width:target.clientWidth});
         const child=document.createElement("div");child.style.width=options.size==="compact"?"150px":"300px";child.style.height=options.size==="compact"?"140px":"65px";child.textContent="Local CAPTCHA placeholder";target.append(child);return "fixture-id";
       },remove(){},reset(){}
     };
@@ -198,7 +198,8 @@ try {
   assert.equal(await captchaPage.evaluate(()=>window.qaCaptchaRenders.length),0,"No challenge in closed dialog");
   await captchaPage.locator("#aryAccountOpen").click();
   await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===1);
-  assert.deepEqual(await captchaPage.evaluate(()=>window.qaCaptchaRenders[0]),{size:"compact",action:"aryanzz_login"});
+  const narrow=await captchaPage.evaluate(()=>window.qaCaptchaRenders[0]);
+  assert.equal(narrow.action,"aryanzz_login");assert.equal(narrow.size,"compact");assert(narrow.width>0&&narrow.width<300,"Compact widget for measured sub-300px card");
   await captchaPage.locator("#aryLoginIdentifier").fill("legacy.fixture");
   await captchaPage.locator("#aryLoginPassword").fill("CaptchaFixture!2026");
   await captchaPage.locator("#aryLoginSubmit").click();
@@ -208,9 +209,18 @@ try {
   await captchaPage.setViewportSize({width:393,height:852});
   await captchaPage.locator("#aryAccountOpen").click();
   await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===2);
-  assert.deepEqual(await captchaPage.evaluate(()=>window.qaCaptchaRenders[1]),{size:"flexible",action:"aryanzz_login"});
+  const phone=await captchaPage.evaluate(()=>window.qaCaptchaRenders[1]);
+  assert.equal(phone.action,"aryanzz_login");assert(phone.width>0);
+  assert.equal(phone.size,phone.width<300?"compact":"flexible","Choose widget configuration by real available card width, not viewport width");
+  await captchaPage.locator("#aryAuthClose").click();
+  await captchaPage.setViewportSize({width:1440,height:852});
+  await captchaPage.locator("#aryAccountOpen").click();
+  await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===3);
+  const desktop=await captchaPage.evaluate(()=>window.qaCaptchaRenders[2]);
+  assert.equal(desktop.action,"aryanzz_login");assert(desktop.width>=300,"Wide recovery card can fit flexible Turnstile");
+  assert.equal(desktop.size,"flexible");
   await captchaContext.close();
-  console.log("PASS responsive CAPTCHA options, no accidental login without token; verified compact at 320 and flexible at 393 (local widget fixture).");
+  console.log("PASS responsive CAPTCHA options, no accidental login without token; measured compact "+narrow.width+"px at 320, "+phone.size+" "+phone.width+"px at 393 and flexible "+desktop.width+"px on wide desktop (local widget fixture).");
   console.log("PASS password-only pending social link UI, reload and explicit submission.");
   console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
   console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; concurrent social-provider clicks blocked; provider mocked.");
