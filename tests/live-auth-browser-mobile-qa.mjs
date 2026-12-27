@@ -25,16 +25,19 @@ const apiResponse=route=>page.waitForResponse(response=>
  response.request().method()==="POST"&&new URL(response.url()).pathname==="/api/auth/"+route,
  {timeout:45000});
 try{
- await page.goto(origin+"/?auth-browser-qa=1",{waitUntil:"domcontentloaded",timeout:45000});
- await page.waitForFunction(()=>document.querySelector("#aryAuthGate")?.hidden===false
-    &&document.querySelector("#aryRegisterForm")?.getAttribute("aria-hidden")==="false",
-  null,{timeout:30000});
+ await page.goto(origin+"/tools/my-profile?auth-browser-qa=1",{waitUntil:"domcontentloaded",timeout:45000});
+ await page.locator("#aryProfileSocial").waitFor({state:"visible",timeout:30000});
+ assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"Public Profile starts with social choices, not registration");
+ // The explicit compatibility registration path is exercised only by QA;
+ // the primary user UI stays social-first.
+ await page.evaluate(()=>window.ARYANZZAccount.open("register"));
+ await page.locator("#aryRegisterForm").waitFor({state:"visible",timeout:10000});
  assert.equal(await page.locator("#aryRegMethod").inputValue(),"id");
  assert.equal(await page.locator("#aryRegEmail").isVisible(),false,"ID-only signup must not require email");
  await page.waitForFunction(()=>/^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value||""),null,{timeout:20000});
  assert.equal(await page.locator("#aryRegAssignedId").getAttribute("name"),"username",
    "Password manager must pair the password with ARYANZZ ID, not the full name");
- log("opening","PASS mobile first-visit ID/email signup/login tabs");
+ log("opening","PASS mobile social-first Profile and explicit compatibility signup");
  const firstGuest=await page.locator("#aryRegAssignedId").inputValue();
  await page.reload({waitUntil:"domcontentloaded",timeout:45000});
  await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="guest",null,{timeout:20000});
