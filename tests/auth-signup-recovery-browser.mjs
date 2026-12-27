@@ -89,8 +89,9 @@ try {
   }
   await page.setViewportSize({width:393,height:852});
   if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/profile-guest.png"});
-  if(!await page.locator("#aryAuthGate").isVisible())await page.locator("#aryAccountOpen").tap();
-  await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
+  await page.locator("#aryAccountOpen").tap();assert.equal(await page.locator("#aryAuthTabs").isVisible(),false,"Old-account recovery hides signup/login tabs");
+  await page.evaluate(()=>window.ARYANZZAccount.close());
+  await page.evaluate(()=>window.ARYANZZAccount.open("register"));
   await page.waitForFunction(() => /^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value));
   const paint = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
   for (const legacy of [false, true]) {
@@ -126,8 +127,7 @@ try {
   await page.waitForFunction(()=>!window.aryanzzAuthUser||window.aryanzzAuthUser.role!=="member");
   await page.reload();
   await page.evaluate(()=>window.aryanzzGuestReady);
-  await page.locator("#aryAccountOpen").tap();
-  await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
+  await page.evaluate(()=>window.ARYANZZAccount.open("register"));
   await noticed(/Daftar akun baru di perangkat ini/);
   assert.equal(await page.locator("#aryRegisterForm").isVisible(),true,"Previously registered browser must not force the Login tab");
   assert.equal(await page.locator("#aryLoginForm").isVisible(),false);
