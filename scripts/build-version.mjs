@@ -44,7 +44,7 @@ writeFileSync(resolve(root, "src/build-version.js"), 'export const BUILD_VERSION
 for (const entry of [
   "index.html", "creator-studio.html", "panduan.html", "download-video.html",
   "download-mp3.html", "download-gambar.html", "youtube-app.html",
-  "aryanzz-music-privacy.html", "aryanzz-tube-privacy.html", "mp4-ke-mp3.html"
+  "aryanzz-music-privacy.html", "aryanzz-tube-privacy.html", "mp4-ke-mp3.html", "effects-animation.html"
 ]) {
   const htmlPath = resolve(root, "public", entry);
   let html = readFileSync(htmlPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);

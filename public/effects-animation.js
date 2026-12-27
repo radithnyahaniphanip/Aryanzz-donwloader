@@ -1,4 +1,5 @@
-'use strict';
+(()=>{"use strict";
+if(window.ARYANZZClickEffects)return;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const FAMILIES=[
  {name:'Gelembung',icon:'◌',color:'#caa3cb',items:[['Bubble Burst','burst','bubble'],['Champagne Rise','rise','bubble'],['Bubble Fountain','fountain','bubble'],['Bubble Orbit','orbit','bubble'],['Bubble Rain','rain','bubble'],['Bubble Whirlpool','whirl','bubble'],['Pearl Trail','trail','bubble'],['Double Bubble','double','bubble'],['Ocean Drift','drift','bubble'],['Bubble Implosion','implode','bubble']]},
@@ -13,20 +14,29 @@ const FAMILIES=[
  {name:'UI Motion',icon:'↝',color:'#e9bea0',items:[['Soft Spring','spring','ui'],['Magnetic Press','press','ui'],['Glass Flip','flip','ui'],['Elastic Stretch','stretch','ui'],['Slide Reveal','slide','ui'],['Focus Bloom','focus','ui'],['Success Check','check','ui'],['Wiggle','wiggle','ui'],['Pulse Glow','glow','ui'],['Morph Pill','morph','ui']]}
 ];
 const EFFECTS=FAMILIES.flatMap((f,fi)=>f.items.map(([name,path,shape],vi)=>({id:fi*10+vi+1,name,path,shape,family:f.name,icon:f.icon,color:f.color,fi,vi})));
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');let motion=!reduced.matches&&(()=>{try{return localStorage.getItem('aryanzz:visual-effects:v1')!=='reduced'&&localStorage.getItem('aryanzz.motion.enabled.v3')!=='0'}catch{return true}})(),active=EFFECTS[0],filter='Semua',onlyFavorites=false;
-let favorites=new Set();try{const stored=JSON.parse(localStorage.getItem('aryanzz-effects-favorites-v1')||'[]');if(Array.isArray(stored))favorites=new Set(stored.filter(n=>Number.isInteger(n)&&n>=1&&n<=100))}catch{}
-const stage=$('#stage'),layer=$('#layer'),target=$('#target');
-function saveFav(){try{localStorage.setItem('aryanzz-effects-favorites-v1',JSON.stringify([...favorites]))}catch{}}
-function updateMotion(){document.body.classList.toggle('no-motion',!motion);$('#motionToggle').setAttribute('aria-pressed',String(motion));$('#motionToggle').setAttribute('aria-label',motion?'Nonaktifkan animasi':'Aktifkan animasi');$('#motionToggle').title=motion?'Animasi aktif':'Animasi nonaktif';if(!motion){layer.getAnimations({subtree:true}).forEach(a=>a.cancel());target.getAnimations().forEach(a=>a.cancel());layer.replaceChildren();target.textContent='Sentuh aku'}}
-$('#motionToggle').addEventListener('click',()=>{motion=!motion&&!reduced.matches;try{localStorage.setItem('aryanzz:visual-effects:v1',motion?'full':'reduced');localStorage.setItem('aryanzz.motion.enabled.v3',motion?'1':'0')}catch{}updateMotion()});reduced.addEventListener('change',e=>{if(e.matches){motion=false;updateMotion()}});updateMotion();
-function filters(container,labels,get,set){container.replaceChildren(...labels.map(label=>{let b=document.createElement('button');b.textContent=label;b.dataset.filter=label;b.classList.toggle('active',get()===label);b.setAttribute('aria-pressed',String(get()===label));b.addEventListener('click',()=>{set(label);[...container.children].forEach(c=>{c.classList.toggle('active',c.dataset.filter===label);c.setAttribute('aria-pressed',String(c.dataset.filter===label))})});return b}))}
-function renderEffects(){const q=$('#effectSearch').value.trim().toLowerCase(),list=EFFECTS.filter(e=>(filter==='Semua'||e.family===filter)&&(!onlyFavorites||favorites.has(e.id))&& (e.name+' '+e.family).toLowerCase().includes(q));const frag=document.createDocumentFragment();for(const e of list){let b=document.createElement('button');b.className='effect-card';b.dataset.effect=String(e.id);b.setAttribute('aria-pressed',String(active.id===e.id));b.innerHTML='<span class="effect-sample" style="--sample:'+e.color+'" aria-hidden="true">'+e.icon+'</span><b>'+e.name+'</b><small>'+e.family+(favorites.has(e.id)?' · ♥':'')+'</small>';b.addEventListener('click',()=>{choose(e);run(e,layer,...center(stage),target);if(stage.getBoundingClientRect().bottom<0||stage.getBoundingClientRect().top>innerHeight-100)stage.scrollIntoView({behavior:motion?'smooth':'instant',block:'center'})});frag.append(b)}$('#effectsGrid').replaceChildren(frag);$('#effectCount').textContent=list.length+' dari '+EFFECTS.length+' efek';if(!list.length){let p=document.createElement('p');p.className='empty';p.textContent='Tidak ada efek yang cocok.';$('#effectsGrid').append(p)}}
-function choose(e){active=e;$('#activeFamily').textContent=e.family.toUpperCase();$('#activeName').textContent=e.name;$('#favoriteActive').setAttribute('aria-pressed',String(favorites.has(e.id)));$('#favoriteActive').textContent=favorites.has(e.id)?'♥':'♡';$$('[data-effect]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.effect)===e.id)))}
-filters($('#effectFilters'),['Semua',...FAMILIES.map(f=>f.name)],()=>filter,x=>{filter=x;renderEffects()});$('#effectSearch').addEventListener('input',renderEffects);
-$('#favoriteActive').addEventListener('click',()=>{favorites.has(active.id)?favorites.delete(active.id):favorites.add(active.id);saveFav();choose(active);renderEffects()});$('#favoriteFilter').addEventListener('click',()=>{onlyFavorites=!onlyFavorites;$('#favoriteFilter').setAttribute('aria-pressed',String(onlyFavorites));renderEffects()});
-$('#random').addEventListener('click',()=>{let v=EFFECTS.filter(e=>e.id!==active.id);choose(v[Math.floor(Math.random()*v.length)]);run(active,layer,...center(stage),target)});$('#replay').addEventListener('click',()=>run(active,layer,...center(stage),target));
+
+const EFFECT_BY_ID=new Map(EFFECTS.map(e=>[e.id,e]));
+const PREF="aryanzz.button-effect.v1",MOTION_KEY="aryanzz.motion.enabled.v3",VISUAL_KEY="aryanzz:visual-effects:v1";
+const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+const readStored=()=>{try{const v=JSON.parse(localStorage.getItem(PREF)||"null");if(EFFECT_BY_ID.has(v?.id))return {id:v.id,intensity:Math.max(1,Math.min(3,Math.round(Number(v.intensity)||2)))};}catch{}return null};
+let selection=readStored(),persisted=true;
+function setSelection(id,intensity=2){
+ selection=EFFECT_BY_ID.has(id)?{id,intensity:Math.max(1,Math.min(3,Math.round(Number(intensity)||2)))}:null;
+ try{if(selection)localStorage.setItem(PREF,JSON.stringify(selection));else localStorage.removeItem(PREF);persisted=true}catch{persisted=false}
+}
+function allowMotion(){
+ if(reduced.matches||document.hidden||document.body?.dataset.motion==="off")return false;
+ try{return localStorage.getItem(VISUAL_KEY)!=="reduced"&&localStorage.getItem(MOTION_KEY)!=="0"}catch{return true}
+}
 const center=el=>[el.clientWidth/2,el.clientHeight/2],rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
-function particle(container,fx,x,y,size,frames,duration,delay=0){while(container.childElementCount>=145){const old=container.firstElementChild;old.getAnimations().forEach(a=>a.cancel());old.remove()}const el=document.createElement('i');el.className='fxparticle '+fx.shape;el.style.cssText='--pc:'+fx.color+';left:'+(x-size/2)+'px;top:'+(y-size/2)+'px;width:'+size+'px;height:'+size+'px';if(fx.shape==='line'){el.style.width=size*2.4+'px';el.style.height=Math.max(2,size*.15)+'px'}if(fx.shape==='mist'){el.style.opacity='.8'}container.append(el);const a=el.animate(frames,{duration,delay,easing:'linear',fill:'both'});a.onfinish=()=>el.remove();a.oncancel=()=>el.remove()}
+function particle(container,fx,x,y,size,frames,duration,delay=0,global=false){
+ while(container.childElementCount>=(global?90:145)){const old=container.firstElementChild;old.getAnimations?.().forEach(a=>a.cancel());old.remove()}
+ const el=document.createElement("i");el.className="fxparticle "+fx.shape;
+ el.style.cssText="--pc:"+fx.color+";left:"+(x-size/2)+"px;top:"+(y-size/2)+"px;width:"+size+"px;height:"+size+"px";
+ if(fx.shape==="line"){el.style.width=size*2.4+"px";el.style.height=Math.max(2,size*.15)+"px"}
+ if(fx.shape==="mist")el.style.opacity=".8";
+ container.append(el);try{const a=el.animate(frames,{duration,delay,easing:"linear",fill:"both"});a.onfinish=()=>el.remove();a.oncancel=()=>el.remove()}catch{el.remove()}
+}
 const uiFrames={
  spring:[{transform:'scale(1)'},{transform:'scale(.83)'},{transform:'scale(1.13)'},{transform:'scale(.98)'},{transform:'scale(1)'}],
  press:[{transform:'scale(1)'},{transform:'translateY(5px) scale(.94)',boxShadow:'0 0 0 #0000'},{transform:'translateY(-3px) scale(1.04)'},{transform:'scale(1)'}],
@@ -39,10 +49,10 @@ const uiFrames={
  glow:[{boxShadow:'0 0 0 #e9bea000'},{boxShadow:'0 0 40px 8px #e9bea0bb',transform:'scale(1.05)'},{boxShadow:'0 0 0 #e9bea000',transform:'scale(1)'}],
  morph:[{borderRadius:'12px',transform:'scale(1)'},{borderRadius:'40px',transform:'scaleX(1.16) scaleY(.9)'},{borderRadius:'7px',transform:'scaleX(.96) scaleY(1.04)'},{borderRadius:'12px',transform:'scale(1)'}]
 };
-function run(fx,container,x,y,button){if(!motion){if(button){button.textContent='Dipilih ✓';setTimeout(()=>{button.textContent='Sentuh aku'},450)}return}
- if(button){button.getAnimations().forEach(a=>a.cancel());button.textContent=button===target?'Sentuh aku':'Sentuh aku';const frames=fx.shape==='ui'?uiFrames[fx.path]:uiFrames.press;const a=button.animate(frames,{duration:fx.shape==='ui'?650:330,easing:'ease-in-out'});if(fx.path==='check'){button.textContent='✓ Berhasil';a.onfinish=()=>{button.textContent=button===target?'Sentuh aku':'Sentuh aku'}}}
- if(fx.shape==='ui')return;
- const intensity=Number($('#intensity').value),base=fx.shape==='ring'?7:fx.shape==='mist'?14:23,n=Math.round(base*[.65,1,1.45][intensity-1]),spread=Math.min(container.clientWidth,container.clientHeight)*.46;
+
+function drawParticles(fx,container,x,y,intensity=2,global=false){
+ if(fx.shape==="ui")return;
+ const base=fx.shape==='ring'?7:fx.shape==='mist'?14:23,n=Math.round(base*[.65,1,1.45][intensity-1]),spread=global?Math.max(45,Math.min(125,Math.min(container.clientWidth,container.clientHeight)*.32)):Math.min(container.clientWidth,container.clientHeight)*.46;
  const palette=[fx.color, '#ffe6c6', '#d7a6cf'];let duration=fx.fi===0?1000:fx.fi===3||fx.fi===8?1150:fx.fi===5?1050:760;
  for(let i=0;i<n;i++){let ratio=i/n,a=ratio*TAU+rand(-.08,.08),r=spread*rand(.48,1),size=fx.shape==='bubble'?rand(10,31):fx.shape==='mist'?rand(25,55):fx.shape==='ring'?24:fx.shape==='star'?rand(8,17):rand(6,16),delay=rand(0,70),frames=[],color=fx.vi%3===0?palette[i%palette.length]:fx.color,kind=fx.shape;
   if(fx.path==='sweep'&&kind==='line'){size=rand(30,60);a=0}
@@ -78,9 +88,123 @@ function run(fx,container,x,y,button){if(!motion){if(button){button.textContent=
    if(fx.shape==='mist')opacity*=.7;
    frames.push({transform:'translate('+dx.toFixed(2)+'px,'+dy.toFixed(2)+'px) rotate('+rotation.toFixed(1)+'deg) scale('+k.toFixed(2)+')',opacity:Number(opacity.toFixed(3)),offset:t});
   }
-  particle(container,{...fx,color,shape:kind},x,y,size,frames,duration+rand(-70,150),delay)
+  particle(container,{...fx,color,shape:kind},x,y,size,frames,duration+rand(-70,150),global?Math.min(delay,420):delay,global)
  }
 }
-stage.addEventListener('click',e=>{const r=stage.getBoundingClientRect(),[x,y]=e.detail===0?center(stage):[e.clientX-r.left,e.clientY-r.top];run(active,layer,x,y,target)});
 
+const owned=new WeakMap(),running=new Set();
+function animateControl(button,fx,preview=false){
+ if(!button?.isConnected||typeof button.animate!=="function")return null;
+ owned.get(button)?.cancel();
+ const frames=fx.shape==="ui"?uiFrames[fx.path]:preview?uiFrames.press:null;if(!frames)return null;
+ const options={duration:fx.shape==="ui"?650:330,easing:"ease-in-out",fill:"none"};
+ let a;try{a=button.animate(frames,preview?options:{...options,composite:"add"});}catch{try{a=button.animate(frames,options);}catch{return null}}
+ owned.set(button,a);running.add(a);
+ const done=()=>{running.delete(a);if(owned.get(button)===a)owned.delete(button)};
+ a.addEventListener("finish",done,{once:true});a.addEventListener("cancel",done,{once:true});
+ return a;
+}
+let overlay=null,cleanTimer=0;
+function clearGlobal(){clearTimeout(cleanTimer);if(overlay){overlay.getAnimations?.({subtree:true}).forEach(a=>a.cancel());overlay.remove();overlay=null}}
+function cancelEffects(){clearGlobal();for(const a of [...running])a.cancel()}
+function globalLayer(control){
+ const parent=control.closest("dialog[open]")||document.body;
+ if(overlay?.isConnected&&overlay.parentElement===parent)return overlay;
+ clearGlobal();
+ if(!document.getElementById("aryGlobalEffectStyles")){
+  const style=document.createElement("style");style.id="aryGlobalEffectStyles";
+  style.textContent="#aryGlobalEffectLayer{position:fixed;inset:0;z-index:2147483000;overflow:hidden;pointer-events:none;contain:strict}#aryGlobalEffectLayer .fxparticle{position:absolute;pointer-events:none;will-change:transform,opacity}#aryGlobalEffectLayer .fxparticle.bubble{border-radius:50%;border:1px solid #ffe7dbbd;background:radial-gradient(circle at 25% 25%,#fff9,transparent 23%),radial-gradient(circle at 75% 77%,var(--pc),transparent 63%);box-shadow:inset 0 0 7px #fff4,0 0 7px #ffb8d55c}#aryGlobalEffectLayer .fxparticle.ring{border-radius:50%;border:1.5px solid var(--pc);box-shadow:inset 0 0 5px var(--pc),0 0 10px var(--pc)}#aryGlobalEffectLayer .fxparticle.spark{border-radius:3px;background:var(--pc);box-shadow:0 0 7px var(--pc)}#aryGlobalEffectLayer .fxparticle.star{clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);background:var(--pc)}#aryGlobalEffectLayer .fxparticle.petal{border-radius:85% 0 85% 0;background:linear-gradient(140deg,#fff2dd,var(--pc))}#aryGlobalEffectLayer .fxparticle.shard{clip-path:polygon(50% 0,100% 60%,52% 100%,0 45%);background:linear-gradient(145deg,#ffffffcd,var(--pc))}#aryGlobalEffectLayer .fxparticle.orb{border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff7d5,var(--pc) 55%,transparent 72%);filter:drop-shadow(0 0 5px var(--pc))}#aryGlobalEffectLayer .fxparticle.square{border:1px solid var(--pc);background:color-mix(in srgb,var(--pc) 25%,transparent);border-radius:3px}#aryGlobalEffectLayer .fxparticle.line{border-radius:5px;background:linear-gradient(90deg,transparent,var(--pc),transparent)}#aryGlobalEffectLayer .fxparticle.mist{border-radius:50%;background:radial-gradient(circle,var(--pc),transparent 70%);filter:blur(6px)}";
+  document.head.append(style);
+ }
+ overlay=document.createElement("div");overlay.id="aryGlobalEffectLayer";overlay.setAttribute("aria-hidden","true");overlay.inert=true;overlay.style.pointerEvents="none";parent.append(overlay);return overlay;
+}
+const controls='button,input[type="button"],input[type="submit"],input[type="reset"],a[href],summary,[role="button"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
+const previewControls='#stage,#replay,#random,#motionToggle,#clearGlobalEffect,[data-effect]';
+function realControl(target){
+ const el=target instanceof Element?target.closest(controls):null;
+ if(!el||el.matches(':disabled,[disabled],[aria-disabled="true" i]')||el.closest('[hidden],[inert],[aria-hidden="true" i],[aria-disabled="true" i],[contenteditable="true"],[data-captcha],.cf-turnstile,.g-recaptcha,[data-sitekey]'))return null;
+ if(el.closest(previewControls)&&document.getElementById("effectsGrid"))return null;
+ const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+ return r.width>0&&r.height>0&&style.visibility!=="hidden"&&style.display!=="none"&&style.pointerEvents!=="none"?el:null;
+}
+function playGlobal(control,event){
+ if(!selection||!allowMotion()||typeof Element.prototype.animate!=="function")return;
+ const fx=EFFECT_BY_ID.get(selection.id);if(!fx)return;
+ const rect=control.getBoundingClientRect(),layer=globalLayer(control),lr=layer.getBoundingClientRect();
+ const point=event.type==="click"&&event.detail>0&&event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom;
+ const x=(point?event.clientX:rect.left+rect.width/2)-lr.left,y=(point?event.clientY:rect.top+rect.height/2)-lr.top;
+ layer.dataset.effectId=String(fx.id);layer.dataset.effectPath=fx.path;layer.dataset.effectShape=fx.shape;
+ if(fx.shape==="ui")animateControl(control,fx);else drawParticles(fx,layer,x,y,selection.intensity,true);
+ clearTimeout(cleanTimer);cleanTimer=setTimeout(clearGlobal,1900);
+}
+document.addEventListener("click",event=>{
+ if(!event.isTrusted||event.button>0)return;
+ const control=realControl(event.target);if(control)playGlobal(control,event);
+},{capture:true,passive:true});
+// Real native keyboard activations generate one trusted click themselves.
+// ARIA-only controls receive keyboard feedback, but their app handlers still
+// own navigation/actions and the runner never synthesizes any click.
+document.addEventListener("keydown",event=>{
+ if(!event.isTrusted||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!["Enter"," "].includes(event.key))return;
+ const control=realControl(event.target);
+ if(control&&!control.matches("button,input,a[href],summary"))playGlobal(control,event);
+},{capture:true,passive:true});
+window.addEventListener("aryanzz:visual-effects-changed",()=>{if(!allowMotion())cancelEffects()});
+window.addEventListener("storage",event=>{
+ if(event.key===PREF||event.key===null){selection=readStored();cancelEffects();if(typeof updateStudio==="function")updateStudio();}
+ if(!allowMotion())cancelEffects();
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelEffects()});
+window.addEventListener("pagehide",cancelEffects);
+reduced.addEventListener?.("change",()=>{if(!allowMotion())cancelEffects();if(typeof updateStudio==="function")updateStudio()});
+window.ARYANZZClickEffects=Object.freeze({catalogSize:EFFECTS.length,getSelection:()=>selection?{...selection}:null});
+
+const stage=$('#stage'),layer=$('#layer'),target=$('#target');
+if(!stage||!layer||!target||!$('#effectsGrid'))return;
+let active=selection?EFFECT_BY_ID.get(selection.id):EFFECTS[0],filter="Semua",onlyFavorites=false;
+let favorites=new Set();try{const stored=JSON.parse(localStorage.getItem("aryanzz-effects-favorites-v1")||"[]");if(Array.isArray(stored))favorites=new Set(stored.filter(n=>EFFECT_BY_ID.has(n)))}catch{}
+if(selection)$('#intensity').value=String(selection.intensity);
+const saveFav=()=>{try{localStorage.setItem("aryanzz-effects-favorites-v1",JSON.stringify([...favorites]))}catch{}};
+function updateStudio(){
+ if(!stage||!layer||!target||!$('#effectsGrid'))return;
+ const motion=allowMotion();document.body.classList.toggle("no-motion",!motion);
+ const toggle=$('#motionToggle');toggle.setAttribute("aria-pressed",String(motion));toggle.setAttribute("aria-label",motion?"Nonaktifkan animasi":"Aktifkan animasi");toggle.title=reduced.matches?"Animasi dibatasi perangkat":motion?"Animasi aktif":"Animasi nonaktif";toggle.disabled=reduced.matches;
+ if(!motion){layer.getAnimations?.({subtree:true}).forEach(a=>a.cancel());owned.get(target)?.cancel();layer.replaceChildren();target.textContent="Sentuh aku"}
+ const status=$('#globalEffectStatus'),off=$('#clearGlobalEffect');
+ if(status){status.textContent=selection?(EFFECT_BY_ID.get(selection.id).name+" · "+(!motion?"dipilih, animasi dibatasi perangkat":persisted?"aktif di semua tombol ARYANZZ":"aktif hanya di sesi ini")):"Belum ada efek tombol yang dipilih."}
+ if(off)off.disabled=!selection;
+}
+function runPreview(fx,x,y){
+ if(!allowMotion()){target.textContent="Dipilih ✓";setTimeout(()=>{target.textContent="Sentuh aku"},450);return;}
+ target.textContent="Sentuh aku";
+ const a=animateControl(target,fx,true);
+ if(fx.path==="check"&&a){target.textContent="✓ Berhasil";a.addEventListener("finish",()=>{target.textContent="Sentuh aku"},{once:true})}
+ drawParticles(fx,layer,x,y,Number($('#intensity').value),false);
+}
+function choose(e,apply=false){
+ active=e;
+ if(apply){cancelEffects();setSelection(e.id,Number($('#intensity').value)||2)}
+ $('#activeFamily').textContent=e.family.toUpperCase();$('#activeName').textContent=e.name;
+ $('#favoriteActive').setAttribute("aria-pressed",String(favorites.has(e.id)));$('#favoriteActive').textContent=favorites.has(e.id)?"♥":"♡";
+ $$('[data-effect]').forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.effect)===e.id)));
+ updateStudio()
+}
+function filters(container,labels,get,set){container.replaceChildren(...labels.map(label=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.filter=label;b.classList.toggle("active",get()===label);b.setAttribute("aria-pressed",String(get()===label));b.addEventListener("click",()=>{set(label);[...container.children].forEach(c=>{c.classList.toggle("active",c.dataset.filter===label);c.setAttribute("aria-pressed",String(c.dataset.filter===label))})});return b}))}
+function renderEffects(){
+ const q=$('#effectSearch').value.trim().toLowerCase(),list=EFFECTS.filter(e=>(filter==="Semua"||e.family===filter)&&(!onlyFavorites||favorites.has(e.id))&&(e.name+" "+e.family).toLowerCase().includes(q)),frag=document.createDocumentFragment();
+ for(const e of list){const b=document.createElement("button");b.type="button";b.className="effect-card";b.dataset.effect=String(e.id);b.setAttribute("aria-pressed",String(active.id===e.id));b.innerHTML='<span class="effect-sample" style="--sample:'+e.color+'" aria-hidden="true">'+e.icon+'</span><b>'+e.name+'</b><small>'+e.family+(favorites.has(e.id)?' · ♥':'')+'</small>';b.addEventListener("click",()=>{choose(e,true);runPreview(e,...center(stage))});frag.append(b)}
+ $('#effectsGrid').replaceChildren(frag);$('#effectCount').textContent=list.length+" dari "+EFFECTS.length+" efek";
+ if(!list.length){const p=document.createElement("p");p.className="empty";p.textContent="Tidak ada efek yang cocok.";$('#effectsGrid').append(p)}
+}
+filters($('#effectFilters'),["Semua",...FAMILIES.map(f=>f.name)],()=>filter,x=>{filter=x;renderEffects()});
+$('#effectSearch').addEventListener("input",renderEffects);
+$('#favoriteActive').addEventListener("click",()=>{favorites.has(active.id)?favorites.delete(active.id):favorites.add(active.id);saveFav();choose(active);renderEffects()});
+$('#favoriteFilter').addEventListener("click",()=>{onlyFavorites=!onlyFavorites;$('#favoriteFilter').setAttribute("aria-pressed",String(onlyFavorites));renderEffects()});
+$('#random').addEventListener("click",()=>{const v=EFFECTS.filter(e=>e.id!==active.id);choose(v[Math.floor(Math.random()*v.length)],true);runPreview(active,...center(stage))});
+$('#replay').addEventListener("click",()=>runPreview(active,...center(stage)));
+$('#intensity').addEventListener("change",()=>{if(selection)setSelection(selection.id,Number($('#intensity').value));updateStudio()});
+$('#clearGlobalEffect')?.addEventListener("click",()=>{setSelection(null);cancelEffects();updateStudio()});
+$('#motionToggle').addEventListener("click",()=>{if(reduced.matches)return;const motion=!allowMotion()&&!reduced.matches;try{localStorage.setItem(VISUAL_KEY,motion?"full":"reduced");localStorage.setItem(MOTION_KEY,motion?"1":"0")}catch{}if(!motion)cancelEffects();updateStudio()});
+stage.addEventListener("click",e=>{const r=stage.getBoundingClientRect(),[x,y]=e.detail===0?center(stage):[e.clientX-r.left,e.clientY-r.top];runPreview(active,x,y)});
 choose(active);renderEffects();
+})();
