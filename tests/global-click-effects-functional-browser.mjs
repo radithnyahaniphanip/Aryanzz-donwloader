@@ -32,6 +32,45 @@ const select=async(p,id)=>{await p.bringToFront();const card=p.locator('[data-ef
 const activeEffect=async(p,id)=>p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id);
 const waitLayer=async(p,id)=>p.waitForFunction(id=>document.querySelector("#aryGlobalEffectLayer")?.dataset.effectId===String(id),id);
 try{
+ // Simulate the worst cold-network case: the deferred catalog stylesheet,
+ // cover stylesheet and the normal final palette never arrive. The inline
+ // shell must still render a usable warm catalog; then restore assets and
+ // verify search/navigate without stale fallback or a reload loop.
+ for(const width of [320,360,390]){
+  const cold=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+  try{
+   let block=true;const failed=new Set();
+   await cold.route("**/*",r=>{
+    const u=new URL(r.request().url());
+    if(!r.request().url().startsWith(origin)&&!r.request().url().startsWith("blob:"))return r.abort();
+    if(block&&["/workspace-tools.css","/tool-model-covers.css","/ary-neutral-surfaces.css"].includes(u.pathname)){failed.add(u.pathname);return r.abort("failed")}
+    return r.continue();
+   });
+   const p=await cold.newPage();await p.goto(origin);
+   await p.locator('nav [data-nav="allTools"]').click({force:true});
+   await p.locator("#allTools").waitFor({state:"visible"});
+   await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+   const visual=await p.evaluate(()=>{
+    const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),css=s=>getComputedStyle(q(s));
+    return {iconWidth:box(".ary-catalog-search>svg").width,iconHeight:box(".ary-catalog-search>svg").height,searchHeight:box(".ary-catalog-search").height,searchBackground:css(".ary-catalog-search").backgroundColor,iconColor:css(".ary-catalog-search>svg").color,activeColor:css('[data-tool-filter="all"]').backgroundColor,heading:css(".v674-tools-head h2").color,cardBackground:css("#toolGrid>.tool").backgroundImage,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+   });
+   assert.ok(failed.has("/workspace-tools.css")&&failed.has("/ary-neutral-surfaces.css"),"fixture blocked exact CSS paths");
+   assert.ok(visual.iconWidth===22&&visual.iconHeight===22&&visual.searchHeight<65,JSON.stringify(visual));
+   assert.equal(visual.searchBackground,"rgb(61, 57, 65)");
+   assert.equal(visual.iconColor,"rgb(233, 190, 160)");
+   assert.equal(visual.activeColor,"rgb(233, 190, 160)");
+   assert.equal(visual.heading,"rgb(247, 212, 189)");
+   assert.ok(visual.cardBackground.includes("rgb(73, 65, 74)")&&visual.scrollWidth<=visual.viewport+1,JSON.stringify(visual));
+   await p.locator("#toolSearch").fill("efek");await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+   await p.locator('[data-tool-filter="creative"]').click();assert.equal(await p.locator("#toolEmpty").isVisible(),false);
+   block=false;await p.reload();if(!await p.locator("#allTools").isVisible())await p.locator('nav [data-nav="allTools"]').click({force:true});
+   await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+   await p.locator("#toolSearch").fill("animasi tombol");await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+   await p.locator("#toolGrid #aryEffectMenu").click();await p.waitForURL(origin+"/effects-animation");
+   assert.equal(await p.locator("#effectsGrid .effect-card").count(),100);
+   console.log("PASS cold/failed CSS fallback and restored catalog",width,JSON.stringify(visual));
+  }finally{await cold.close()}
+ }
  const studio=await context.newPage();await studio.goto(origin+"/effects-animation");
  await studio.locator("#effectsGrid .effect-card").first().waitFor();
  assert.equal(await studio.locator("#effectsGrid .effect-card").count(),100);
