@@ -1,0 +1,33 @@
+name: Beranda Help and Guide premium browser QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/index.html'
+      - 'public/panduan.html'
+      - 'public/download-video.html'
+      - 'public/download-mp3.html'
+      - 'public/download-gambar.html'
+      - 'tests/home-support-guides-functional-browser.mjs'
+      - '.github/workflows/home-support-guides-mobile-qa.yml'
+permissions:
+  contents: read
+jobs:
+  support-guides:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Chromium QA
+        run: |
+          set -euo pipefail
+          qa_dir="$RUNNER_TEMP/aryanzz-home-guides-qa"
+          npm install --prefix "$qa_dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          chromium_path="$(node --input-type=module -e "import chromium from '$qa_dir/node_modules/@sparticuz/chromium/build/index.js'; process.stdout.write(await chromium.executablePath())")"
+          echo "PLAYWRIGHT_MODULE=$qa_dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - name: Test actual support and guide routes
+        run: node tests/home-support-guides-functional-browser.mjs
