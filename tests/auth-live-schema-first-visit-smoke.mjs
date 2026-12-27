@@ -49,7 +49,7 @@ try{
  assert.equal(missing.data.schemaColumnsReady,false);
  assert.ok(missing.data.schemaColumnGaps.includes("auth_users.updated_at"));
  const client=readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
- assert.ok(client.includes('openAccount("register")'),"First visit must open signup/login");
+ assert.ok(client.includes("installProfileSocial")&&!/if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\)/.test(client),"Public first visit stays open, with social access on Profile.");
  assert.ok(client.includes('error.code||"UNKNOWN"'),"Show useful error category");
- console.log("PASS: account activation is persisted without meta.changes; schema drift detected; first-visit auth gate enabled");
+ console.log("PASS: account activation is persisted without meta.changes; schema drift detected; first-visit social profile opt-in");
 }finally{db.close();}
