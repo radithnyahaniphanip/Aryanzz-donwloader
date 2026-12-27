@@ -98,7 +98,7 @@ try{
    return route.continue();
   });
   const q=await ctx.newPage();
-  await q.goto(origin+"/tools/membership",{waitUntil:"domcontentloaded"});
+  await q.goto(origin+"/tools/membership-aryanzz",{waitUntil:"domcontentloaded"});
   await q.locator("#membershipCatalogState").waitFor({state:"visible"});
   assert.match(await q.locator("#membershipCatalogState").innerText(),/Memuat daftar paket/);
   releaseCatalog();
@@ -127,7 +127,7 @@ try{
  // 3. Cold temporary catalog outage: no invented prices; explicit retry.
  catalogFails=true;const ctx=await createContext(390);
  await ctx.route("**/*",r=>r.request().url().startsWith(origin)||r.request().url().startsWith("blob:")?r.continue():r.abort());
- const p=await ctx.newPage();await p.goto(origin+"/tools/membership");
+ const p=await ctx.newPage();await p.goto(origin+"/tools/membership-aryanzz");
  await p.locator("#membershipCatalogRetry").waitFor({state:"visible"});
  assert.equal(await p.locator("#membershipPlans>.ary-membership-plan").count(),0);
  assert.match(await p.locator("#membershipCatalogState").innerText(),/belum bisa dimuat/);
