@@ -66,7 +66,7 @@ function setRouteMetadata(path,title,summary=""){
 }
 // OAuth finishes at Profile. Retain only the finite, non-sensitive outcome
 // until the deferred auth script reads /api/auth/me and consumes it.
-const SOCIAL_RESULTS=new Set(["success","connected","cancelled","expired","unverified","existing","device","linked","unavailable","exchange","provider","session"]);
+const SOCIAL_RESULTS=new Set(["success","connected","cancelled","expired","unverified","existing","device","linked","unavailable","exchange","provider","session","age"]);
 function pendingSocialResult(){const value=new URLSearchParams(location.search).get("social");return SOCIAL_RESULTS.has(value)?value:"";}
 function writePath(path,mode="replace"){
  const query=new URLSearchParams();
