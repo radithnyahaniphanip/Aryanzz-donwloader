@@ -38,6 +38,23 @@ storageCtrl.abort();assert.equal(await storage,"cancelled");
 assert.deepEqual(await run(make(()=>new Response(mockBytes,expectHeaders))),mockBytes);
 assert.deepEqual(progress,[0,8]);assert.equal(calls.length,1);
 await assert.rejects(run(make(()=>new Response(mockBytes.subarray(0,4),expectHeaders))),e=>e.code==="MEDIA_VALIDATION_FAILED");
+calls.length=0;progress.length=0;
+await assert.rejects(run(make(input=>{
+  if(String(input).startsWith("https://fixture.invalid/owned.mp4"))throw new TypeError("CORS blocked");
+  assert.match(String(input),/^\/api\/youtube\/hybrid\/file\?/);
+  return new Response(JSON.stringify({error:"Provider unavailable"}),{status:502,headers:{"content-type":"application/json"}});
+})),/Tahap 1\/3 tidak bisa diambil \(HTTP 502\)/);
+assert.equal(calls.length,2,"One existing transfer fallback after CORS rejection; no second alternative or retry.");
+assert.equal(progress.length,0,"502 error body must never be counted as media bytes.");
+calls.length=0;progress.length=0;
+assert.deepEqual(await run(make(input=>{
+  if(String(input).startsWith("https://fixture.invalid/owned.mp4"))throw new TypeError("CORS blocked");
+  assert.match(String(input),/^\/api\/youtube\/hybrid\/file\?/);
+  return new Response(mockBytes,expectHeaders);
+})),mockBytes);
+assert.equal(calls.length,2,"Existing fallback succeeds only when exact bytes actually arrive.");
+assert.deepEqual(progress,[0,8]);
+
 await assert.rejects(run(make(()=>new Response(new ReadableStream({start(c){c.enqueue(mockBytes.subarray(0,2))}}),expectHeaders))),e=>e.code==="TRANSFER_IDLE_TIMEOUT");
 let slowCalls=0;
 await assert.rejects(run(make((_u,i)=>new Promise((_resolve,reject)=>{slowCalls++;i.signal.addEventListener("abort",()=>reject(i.signal.reason))}))),e=>e.code==="TRANSFER_HEADER_TIMEOUT");
