@@ -122,7 +122,7 @@ assert.match(downloader,/const quickHeight=defaultPool\.filter\(height=>height>=
   "The default YouTube source should favor available 720p/1080p rather than 360p");
 assert.match(downloader,/await inspectMp4Blob\(blob,info\.duration,actualQuality\)/,
   "Direct MP4 files must validate the actual track dimensions");
-assert.match(downloader,/await inspectMp4Blob\(candidate,info\.duration,Number\(videoItem\.height\)\|\|0\)/,
+assert.match(downloader,/await inspectMp4Blob\(candidate,info\.duration,Number\(videoItem\.height\)\|\|0,true,true\)/,
   "Muxed MP4 files must validate the actual track dimensions");
 
 const fourcc = (bytes,offset)=>String.fromCharCode(...bytes.slice(offset,offset+4));
