@@ -11,10 +11,17 @@ const clip=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1280x7
 const short='https://vt.tiktok.com/ZFIXTURE12/',canonical='https://www.tiktok.com/@licensefixture/video/1234567890123456789';
 const types={'.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'};
 const png=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x16','-frames:v','1','-threads','1','-c:v','png','-f','image2pipe','pipe:1']);
-let scenario='slow',info=0,probes=0,aborted=0;
+let scenario='slow',info=0,probes=0,aborted=0,hybrid=0;
 const send=(res,body)=>{if(!res.destroyed)res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(body));};
 const server=createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');req.resume();
+ if(u.pathname==='/api/youtube/hybrid/info'){
+  hybrid++;
+  if(scenario==='yt-denied'){res.writeHead(403,{'content-type':'application/json'}).end(JSON.stringify({ok:false,error:'Fixture access denied',code:'SECURITY_VERIFICATION_REQUIRED'}));return;}
+  res.once('close',()=>{if(!res.writableEnded)aborted++});
+  const pending=setTimeout(()=>send(res,{ok:true,providerReady:false,formats:[],title:'Local metadata fixture'}),5000);
+  res.once('close',()=>clearTimeout(pending));return;
+ }
  if(u.pathname==='/api/platform/info'||u.pathname==='/api/info'){
   info++;res.once('close',()=>{if(!res.writableEnded)aborted++});
   const delay=scenario==='slow'?16000:5000;
@@ -75,6 +82,28 @@ try{
   assert.equal(probes,0);assert.equal(info,1);assert.ok(aborted>=1);
   assert.equal(await result.getByRole('button',{name:'⬇ Unduh MP4',exact:true}).count(),0);
   console.log('PASS explicit cancellation aborts the pending inspection and unlocks retry without late output');
+  // Use only a mocked synthetic ID. The restriction is terminal; neither
+  // the shared inspection controller nor a fallback can bypass it.
+  const yt='https://youtu.be/ABCDef12345';
+  scenario='yt-cancel';info=0;hybrid=0;aborted=0;
+  await page.locator('#url').fill(yt);await page.locator('#analyze').click();
+  await result.getByRole('button',{name:'Batalkan pemeriksaan',exact:true}).waitFor();
+  for(let i=0;hybrid===0&&i<100;i++)await page.waitForTimeout(50);
+  assert.equal(hybrid,1);
+  await result.getByRole('button',{name:'Batalkan pemeriksaan',exact:true}).click();
+  await result.getByText(/Pemeriksaan dibatalkan/).waitFor();
+  await page.waitForTimeout(350);
+  assert.ok(aborted>=1,'Cancel aborts the YouTube hybrid HTTP request');
+  assert.equal(info,0,'Canceled request cannot start another provider request');
+  scenario='yt-denied';info=0;hybrid=0;
+  await page.locator('#url').fill(yt);await page.locator('#analyze').click();
+  await page.waitForFunction(()=>!document.getElementById('analyze').disabled);
+  assert.equal(hybrid,1);
+  await page.waitForTimeout(250);
+  assert.equal(info,0,'Explicit 403 restriction must not start the older fallback');
+  assert.equal(await result.getByRole('button',{name:'⬇ Unduh MP4',exact:true}).count(),0);
+  console.log('PASS YouTube hybrid cancellation and terminal 403 with no fallback');
+
   await page.locator('#downloadTitleMode').click();
   await page.evaluate(()=>window.aryanzzAutoSelectPlatform('all'));
   await page.locator('#titleSearchType').selectOption('image');

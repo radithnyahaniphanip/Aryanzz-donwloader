@@ -208,9 +208,9 @@
       default:return false;
     }
   }
-  async function probeDirectMediaUrl(url,descriptor){
+  async function probeDirectMediaUrl(url,descriptor,parentSignal){
     const endpoint="/api/direct-file?url="+encodeURIComponent(url.href);
-    const response=await fetch(endpoint,{method:"GET",headers:{Range:"bytes=0-63"},cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(12000)});
+    const response=await fetch(endpoint,{method:"GET",headers:{Range:"bytes=0-63"},cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(12000,parentSignal)});
     if(!response.ok){
       const failure=await response.json().catch(()=>({}));
       throw new Error(String(failure.error||"File langsung tidak dapat diperiksa (HTTP "+response.status+").").slice(0,240));
@@ -235,8 +235,8 @@
     const size=Number(range?.[1])||(response.status===206?0:Number(response.headers.get("content-length")||0))||0;
     return {mimeType:responseMime&&!responseMime.includes("octet-stream")?responseMime:descriptor.mimeType,size,rangeSupported:response.status===206};
   }
-  async function directMediaInfo(url,descriptor){
-    const probe=await probeDirectMediaUrl(url,descriptor);
+  async function directMediaInfo(url,descriptor,parentSignal){
+    const probe=await probeDirectMediaUrl(url,descriptor,parentSignal);
     let filename="";
     try{filename=decodeURIComponent(url.pathname.split("/").pop()||"")}catch{}
     filename=filename.replace(/[\\\\:*?"<>|]+/g,"_").slice(0,100);
@@ -2457,16 +2457,16 @@ function socialNetworkPlan(selected=0){
       const thumb=Array.isArray(data.videoThumbnails)?data.videoThumbnails.find(x=>x.quality==="maxresdefault")||data.videoThumbnails[0]:null;
       return {ok:true,providerReady:true,providerName:"Hybrid",provider:"Invidious",instance,title:String(data.title).slice(0,300),thumbnail:typeof thumb?.url==="string"?thumb.url:null,duration:Number(data.lengthSeconds)||null,uploader:String(data.author||"").slice(0,160),formats,message:"Stream diperoleh langsung dari browser melalui instance komunitas."};
   }
-  async function browserHybridYoutubeInfo(raw,timeoutMs=25000){
+  async function browserHybridYoutubeInfo(raw,timeoutMs=25000,parentSignal){
     const parsed=new URL(raw);
     const match=parsed.hostname.toLowerCase().includes("youtu.be")
       ?parsed.pathname.split("/").filter(Boolean)[0]||""
       :parsed.searchParams.get("v")||parsed.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{6,20})/)?.[1]||"";
     if(!/^[A-Za-z0-9_-]{6,20}$/.test(match))throw new Error("ID video YouTube tidak valid.");
     const endpoint="/api/youtube/hybrid/info?url="+encodeURIComponent(parsed.href);
-    const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs)});
+    const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs,parentSignal)});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Worker YouTube gagal memeriksa tautan (HTTP "+response.status+").");
+    if(!response.ok){const error=new Error(data.error||"Worker YouTube gagal memeriksa tautan (HTTP "+response.status+").");error.httpStatus=response.status;error.errorType=data.errorType;error.code=data.code;throw error;}
     if(data.isLive||data.isUpcoming||(data.isLiveArchive&&!(Array.isArray(data.formats)&&data.formats.length)))return {...data,videoId:data.videoId||match,liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+match};
     if(!data.providerReady||!Array.isArray(data.formats)||!data.formats.length){
       // A recognized title/thumbnail is useful even if file access is unavailable.
@@ -2674,13 +2674,13 @@ function socialNetworkPlan(selected=0){
       let info;
       try{
         info=isDirectMediaUrl
-          ?await directMediaInfo(url,directMediaDescriptor)
+          ?await directMediaInfo(url,directMediaDescriptor,analysisSignal)
           :isDirectImage
             ?{ok:true,type:"image",formats:[]}
           :isYouTube
-            ?await browserHybridYoutubeInfo(url.href,fast?28000:40000).catch(error=>({
+            ?await browserHybridYoutubeInfo(url.href,fast?28000:40000,analysisSignal).catch(error=>({
               ok:true,providerName:"Hybrid",providerReady:false,formats:[],
-              title:"Video YouTube",providerMessage:String(error.message||error).slice(0,240)
+              title:"Video YouTube",providerMessage:String(error.message||error).slice(0,240),httpStatus:error.httpStatus,errorType:error.errorType,code:error.code
             }))
             :isTikTokPhotoPost
             ?{ok:true,title:"TikTok Photo Mode",filename:"TikTok Photo Mode",type:"image",formats:[],extractor:"TikTok Photo Mode"}
