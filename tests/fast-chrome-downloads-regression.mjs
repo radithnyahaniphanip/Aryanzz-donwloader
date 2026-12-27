@@ -138,7 +138,7 @@ for(const [scenario,body] of Object.entries({good,low:fixture(1280,720),inexact:
   assert.deepEqual(observed,[["native"]]);
   assert.equal(stage.dataset.downloadHandoff,"native");
   assert.equal(track.hidden,true);
-  assert.match(stage.textContent,/Diserahkan ke Chrome/);
+  assert.match(stage.textContent,/Diserahkan ke browser/);
   assert.match(meta.textContent,/Penyimpanan belum dipastikan/);
  }else{
   await assert.rejects(execute());
