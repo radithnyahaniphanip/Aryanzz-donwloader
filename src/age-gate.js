@@ -1,12 +1,20 @@
 /** Self-declared eligibility, not proof of age. Never retain a minor's exact age. */
 const COOKIE="__Host-aryanzz_eligibility";
+const DEVICE_COOKIE="__Host-aryanzz_age_device",DEVICE_TTL=365*86400;
 const TTL=30*86400,MIN=17;
 const DDL="CREATE TABLE IF NOT EXISTS auth_age_eligibility (user_id TEXT PRIMARY KEY, eligible INTEGER NOT NULL CHECK(eligible IN (0,1)), age INTEGER CHECK((eligible=0 AND age IS NULL) OR (eligible=1 AND age IS NOT NULL AND age BETWEEN 17 AND 100)), updated_at INTEGER NOT NULL, FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)";
+// Only a random, server-signed browser identifier is persisted. No fingerprint,
+// IP address, exact rejected age, email, or payment data is written here.
+const DEVICE_DDL="CREATE TABLE IF NOT EXISTS auth_age_device_denial (device_id TEXT PRIMARY KEY,updated_at INTEGER NOT NULL)";
+const USAGE_DDL="CREATE TABLE IF NOT EXISTS auth_age_correction_usage (identity TEXT PRIMARY KEY,account_id TEXT REFERENCES auth_users(id) ON DELETE CASCADE,used_at INTEGER NOT NULL)";
 const tables=new WeakSet();
 const bytes=value=>new TextEncoder().encode(value);
 const hex=value=>Array.from(new Uint8Array(value),n=>n.toString(16).padStart(2,"0")).join("");
 const cookie=(request,name)=>String(request.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(name+"="))?.slice(name.length+1)||"";
-const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow",...headers}});
+function responseHeaders(contentType,headers={}){
+ const h=new Headers(headers);h.set("content-type",contentType);h.set("cache-control","no-store");h.set("x-robots-tag","noindex, nofollow");return h;
+}
+const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers:responseHeaders("application/json; charset=utf-8",headers)});
 const denied=()=>json({ok:false,code:"AGE_INELIGIBLE",error:"Akses hanya untuk usia yang memenuhi syarat. Hubungi dukungan jika terjadi kesalahan."},403);
 // Reuse the existing deployment origin to stay within Workers Free's 64 variables.
 const LIVE_ORIGINS=new Set(["https://aryanzz-donwloader.aryanz.workers.dev","https://aryanzz-backup.aryanz.workers.dev"]);
@@ -28,8 +36,62 @@ async function issueCookie(age,env){
  const expiry=Math.floor(Date.now()/1000)+TTL,value="v1."+age+"."+expiry;
  return COOKIE+"="+value+"."+hex(await crypto.subtle.sign("HMAC",await key(env),bytes(value)))+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+TTL;
 }
+async function verifyAgeDevice(request,env){
+ const value=cookie(request,DEVICE_COOKIE),m=/^v1\.([a-f0-9]{64})\.(\d{10})\.([a-f0-9]{64})$/.exec(value);
+ if(!m)return null;
+ const expiry=+m[2],now=Math.floor(Date.now()/1000);
+ if(expiry<=now||expiry>now+DEVICE_TTL+10)return null;
+ const signature=Uint8Array.from(m[3].match(/../g),x=>parseInt(x,16));
+ if(!(await crypto.subtle.verify("HMAC",await key(env),signature,bytes(value.slice(0,-65)))))return null;
+ return {id:hex(await crypto.subtle.digest("SHA-256",bytes(m[1]))),cookie:null};
+}
+async function newAgeDevice(env){
+ const raw=hex(crypto.getRandomValues(new Uint8Array(32))),expiry=Math.floor(Date.now()/1000)+DEVICE_TTL;
+ const value="v1."+raw+"."+expiry,signed=value+"."+hex(await crypto.subtle.sign("HMAC",await key(env),bytes(value)));
+ return {id:hex(await crypto.subtle.digest("SHA-256",bytes(raw))),cookie:DEVICE_COOKIE+"="+signed+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+DEVICE_TTL};
+}
+function cookieHeaders(ageCookie,device){
+ const headers=new Headers();if(ageCookie)headers.append("set-cookie",ageCookie);if(device?.cookie)headers.append("set-cookie",device.cookie);return headers;
+}
 async function schema(db){
- if(!tables.has(db)){await db.prepare(DDL).run();tables.add(db);}
+ if(!tables.has(db)){
+  await db.prepare(DDL).run();await db.prepare(DEVICE_DDL).run();await db.prepare(USAGE_DDL).run();tables.add(db);
+ }
+}
+const accountKey=id=>id?"a:"+id:null;
+const deviceKey=device=>device?"d:"+device.id:null;
+async function deviceBlocked(db,device){
+ if(!device)return false;
+ await schema(db);
+ return !!(await db.prepare("SELECT 1 AS blocked FROM auth_age_device_denial WHERE device_id=?1 LIMIT 1").bind(device.id).first());
+}
+async function setDeviceBlocked(db,device,blocked){
+ await schema(db);
+ if(blocked)await db.prepare("INSERT INTO auth_age_device_denial(device_id,updated_at) VALUES (?1,?2) ON CONFLICT(device_id) DO NOTHING").bind(device.id,Date.now()).run();
+ else await db.prepare("DELETE FROM auth_age_device_denial WHERE device_id=?1").bind(device.id).run();
+}
+async function correctionUsed(db,device,id){
+ await schema(db);
+ return !!(await db.prepare("SELECT 1 AS used FROM auth_age_correction_usage WHERE identity IN (?1,?2) LIMIT 1").bind(deviceKey(device),accountKey(id)).first());
+}
+// One indivisible INSERT. Either all current trusted identity keys are
+// reserved or none are. Concurrent submissions and multiple sessions for an
+// account cannot both succeed. If a later write fails, consumption is retained
+// (fail closed) and support remains available.
+async function reserveCorrection(db,device,id){
+ await schema(db);
+ const result=await db.prepare("WITH candidates(identity,account_id) AS (VALUES (?1,NULL),(?2,?3)), wanted AS (SELECT identity,account_id FROM candidates WHERE identity IS NOT NULL) INSERT INTO auth_age_correction_usage(identity,account_id,used_at) SELECT identity,account_id,?4 FROM wanted WHERE NOT EXISTS(SELECT 1 FROM auth_age_correction_usage c JOIN wanted w ON w.identity=c.identity) RETURNING identity")
+  .bind(deviceKey(device),accountKey(id),id||null,Date.now()).all();
+ return (result.results||[]).length===(id?2:1);
+}
+// When an eligible anonymous declaration establishes a newly identified
+// account's age, carry forward the browser's already-consumed correction.
+// This runs only for a verified account, never from email or a user ID field.
+async function carryCorrection(db,device,id){
+ if(!device||!id)return;
+ await schema(db);
+ await db.prepare("INSERT INTO auth_age_correction_usage(identity,account_id,used_at) SELECT ?1,?2,used_at FROM auth_age_correction_usage WHERE identity=?3 ON CONFLICT(identity) DO NOTHING")
+  .bind(accountKey(id),id,deviceKey(device)).run();
 }
 async function status(db,id){
  await schema(db);
@@ -41,9 +103,9 @@ async function activeUser(request,env){
  const digest=hex(await crypto.subtle.digest("SHA-256",bytes(token)));
  return env.AUTH_DB.prepare("SELECT u.id,u.role FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 LIMIT 1").bind(digest,Date.now()).first();
 }
-async function record(db,id,eligible,age,{replace=false}={}){
+async function record(db,id,eligible,age,{replace=false,correct=false}={}){
  await schema(db);
- await db.prepare("INSERT INTO auth_age_eligibility(user_id,eligible,age,updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(user_id) "+(replace?"DO UPDATE SET eligible=excluded.eligible,age=excluded.age,updated_at=excluded.updated_at WHERE auth_age_eligibility.eligible=1":"DO NOTHING"))
+ await db.prepare("INSERT INTO auth_age_eligibility(user_id,eligible,age,updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(user_id) "+(correct?"DO UPDATE SET eligible=excluded.eligible,age=excluded.age,updated_at=excluded.updated_at":replace?"DO UPDATE SET eligible=excluded.eligible,age=excluded.age,updated_at=excluded.updated_at WHERE auth_age_eligibility.eligible=1":"DO NOTHING"))
   .bind(id,eligible?1:0,eligible?age:null,Date.now()).run();
  return status(db,id);
 }
@@ -58,6 +120,7 @@ export async function accountAgeEligibility(request,env,user){
  if(prior?.eligible===1)return {ok:true,age:Number(prior.age)};
  // A guest is a device-local identity. Associate age only upon promotion.
  if(user.role==="guest")return {ok:true,age:declaration.age};
+ await carryCorrection(env.AUTH_DB,request?await verifyAgeDevice(request,env):null,user.id);
  const saved=await record(env.AUTH_DB,user.id,true,declaration.age);
  return {ok:saved?.eligible===1,age:saved?.eligible===1?Number(saved.age):null};
 }
@@ -175,6 +238,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .primary{width:100%;min-height:50px;margin:18px 0 0;border:0;border-radius:14px;background:linear-gradient(120deg,#f0d1d5,#efdcdc);color:#342932;font-size:15px;font-weight:750;box-shadow:0 6px 20px #35293e30;transition:opacity .2s,transform .2s}
 .primary:disabled{opacity:.52;box-shadow:none;cursor:not-allowed}.primary:not(:disabled):active,.step:not(:disabled):active{transform:scale(.98)}
 .help{margin:20px 0 0}a{color:#f6e3e5;text-underline-offset:4px}
+.correction-link{display:flex;align-items:center;justify-content:center;min-height:50px;padding:9px 14px;border-radius:14px;background:#efd5dc;color:#342932;font-weight:750;text-decoration:none}
+.confirm-age{display:flex;align-items:center;text-align:left;gap:10px;padding:10px 0 0;font-size:13px;color:var(--muted)}
+.confirm-age input{flex:none;width:22px;height:22px;accent-color:#edcfd6}
 @media(max-width:360px){.card{padding:18px}.portrait{height:126px}.age-visual{margin-bottom:12px}.slider-row{gap:7px;grid-template-columns:44px minmax(0,1fr) 44px}.range-legend{margin-inline:51px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;
@@ -205,40 +271,67 @@ const AGE_UI=`(function(){
  controls.hidden=false;fallback.hidden=true;
 }());`;
 function gatePage(mode,returnTo="/",statusCode=428,headers={}){
- const blocked=mode==="blocked",unavailable=mode==="error";
+ const correctable=mode==="blocked",blocked=correctable||mode==="locked",correction=mode==="correction",unavailable=mode==="error";
  const choices=Array.from({length:100},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+' tahun</option>').join("");
- const copy=blocked?"Akses tidak tersedia":unavailable?"Coba kembali nanti":"Berapa usia kamu?";
- const subtitle=blocked?"Usia yang dinyatakan belum memenuhi batas akses. Paket dan pembayaran yang tercatat tidak dihapus.":unavailable?"Pemeriksaan usia sedang tidak tersedia.":"Pilih usia kamu saat ini untuk melanjutkan.";
- const form='<form id="age-form" method="post" enctype="multipart/form-data" action="/api/age/declare"><input type="hidden" name="return" value="'+esc(returnTo)+'"><div id="age-fallback" class="fallback"><label for="age">Usia</label><select name="age" id="age" required><option value="" selected disabled>Pilih usia</option>'+choices+'</select></div><div id="age-controls" hidden><div id="age-visual" class="age-visual" data-stage="unset">'+AGE_ART+'<output id="age-value" for="age-slider" aria-label="Usia terpilih">—</output><span class="unit">tahun</span></div><label for="age-slider" class="slider-label">Geser untuk memilih usia</label><div class="slider-row"><button class="step" type="button" id="age-minus" aria-label="Kurangi satu tahun">−</button><div class="slider-box"><input id="age-slider" type="range" min="1" max="100" step="1" value="1" aria-valuetext="Usia belum dipilih"></div><button class="step" type="button" id="age-plus" aria-label="Tambah satu tahun">+</button></div><div class="range-legend" aria-hidden="true"><span>1 tahun</span><span>100 tahun</span></div></div><button id="age-submit" class="primary" type="submit">Lanjutkan</button><small class="notice">Usia dinyatakan sendiri, bukan verifikasi identitas. Jika akses ditolak, usia tepat tidak disimpan. Usia yang memenuhi syarat terkait dengan profil.</small></form>';
+ const copy=blocked?"Akses tidak tersedia":unavailable?"Coba kembali nanti":correction?"Koreksi usia":"Berapa usia kamu?";
+ const subtitle=blocked?(correctable?"Usia yang dinyatakan belum memenuhi batas akses. Jika salah memilih, koreksi hanya sekali. Paket yang tercatat tidak dihapus.":"Kesempatan koreksi telah digunakan. Akses tetap dibatasi. Paket dan pembayaran yang tercatat tidak dihapus."):unavailable?"Pemeriksaan usia sedang tidak tersedia.":correction?"Pastikan pilihan sesuai usia kamu yang sebenarnya. Koreksi ini hanya dapat dilakukan sekali.":"Pilih usia kamu saat ini untuk melanjutkan.";
+ const form='<form id="age-form" method="post" enctype="multipart/form-data" action="'+(correction?"/api/age/correct":"/api/age/declare")+'"><input type="hidden" name="return" value="'+esc(returnTo)+'"><div id="age-fallback" class="fallback"><label for="age">Usia</label><select name="age" id="age" required><option value="" selected disabled>Pilih usia</option>'+choices+'</select></div><div id="age-controls" hidden><div id="age-visual" class="age-visual" data-stage="unset">'+AGE_ART+'<output id="age-value" for="age-slider" aria-label="Usia terpilih">—</output><span class="unit">tahun</span></div><label for="age-slider" class="slider-label">Geser untuk memilih usia</label><div class="slider-row"><button class="step" type="button" id="age-minus" aria-label="Kurangi satu tahun">−</button><div class="slider-box"><input id="age-slider" type="range" min="1" max="100" step="1" value="1" aria-valuetext="Usia belum dipilih"></div><button class="step" type="button" id="age-plus" aria-label="Tambah satu tahun">+</button></div><div class="range-legend" aria-hidden="true"><span>1 tahun</span><span>100 tahun</span></div></div>'+(correction?'<label class="confirm-age"><input type="checkbox" name="confirm" value="yes" required> Saya menyatakan usia sebenarnya.</label>':'')+'<button id="age-submit" class="primary" type="submit">'+(correction?"Konfirmasi koreksi":"Lanjutkan")+'</button><small class="notice">Usia dinyatakan sendiri, bukan verifikasi identitas. Jika akses ditolak, usia tepat tidak disimpan. Usia yang memenuhi syarat terkait dengan profil.</small></form>';
  const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4d4252"><title>'+copy+' · ARYANZZ</title><style>'+AGE_STYLE+'</style></head><body><main class="card"><div class="wordmark">ARYANZZ</div><h1>'+copy+'</h1><p class="desc">'+subtitle+'</p>'+
- (blocked||unavailable?'<p class="help"><a href="/api/maintenance/contact/whatsapp">Hubungi dukungan</a></p>':form)+'</main>'+
+ (blocked||unavailable?(correctable?'<a class="correction-link" href="/age-check?correction=1">Koreksi usia (1 kesempatan)</a>':'')+'<p class="help"><a href="/api/maintenance/contact/whatsapp">Hubungi dukungan</a></p>':form)+'</main>'+
  (blocked||unavailable?'':'<script>'+AGE_UI+'</script>')+'</body></html>';
- return new Response(html,{status:statusCode,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow",...headers}});
+ return new Response(html,{status:statusCode,headers:responseHeaders("text/html; charset=utf-8",headers)});
 }
-async function declare(request,env,url){
+async function declare(request,env,url,correct=false){
  if(request.headers.get("origin")!==url.origin)return json({ok:false,code:"AGE_BAD_ORIGIN"},403);
- const prior=await verifyCookie(request,env);
- const user=await activeUser(request,env);
- const stored=user?await status(env.AUTH_DB,user.id):null;
- if(prior?.eligible===false||stored?.eligible===0)return gatePage("blocked","/",403);
+ const db=env.AUTH_DB,prior=await verifyCookie(request,env),user=await activeUser(request,env),id=user&&user.role!=="guest"?user.id:null;
+ let device=await verifyAgeDevice(request,env);
+ const stored=user?await status(db,user.id):null;
+ const blocked=prior?.eligible===false||stored?.eligible===0||await deviceBlocked(db,device);
+ const exhausted=blocked?await correctionUsed(db,device,id):false;
+ if(blocked&&!correct)return gatePage(exhausted?"locked":"blocked","/",403);
+ if(correct&&(!blocked||exhausted||!device))return json({ok:false,code:exhausted?"AGE_CORRECTION_USED":"AGE_CORRECTION_NOT_AVAILABLE"},403);
  const reader=request.body?.getReader(),chunks=[];let length=0;
  if(!reader)return json({ok:false,code:"AGE_INVALID"},400);
  try{while(true){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>16000){await reader.cancel();return json({ok:false,code:"AGE_INVALID"},413)}chunks.push(part.value)}}finally{reader.releaseLock()}
  const raw=new TextDecoder().decode(new Uint8Array(await new Blob(chunks).arrayBuffer()));
- let age,returnTo="/",form=false;
+ let age,returnTo="/",form=false,confirmed=false;
  try{
-  if((request.headers.get("content-type")||"").startsWith("application/json")){const b=JSON.parse(raw);age=b?.age;returnTo=b?.return;}
+  if((request.headers.get("content-type")||"").startsWith("application/json")){const b=JSON.parse(raw);age=b?.age;returnTo=b?.return;confirmed=b?.confirm===true;}
   else{
    const reconstructed=new Request(request.url,{method:"POST",headers:request.headers,body:raw});
-   const b=await reconstructed.formData();const input=b.get("age");age=typeof input==="string"&&/^\d{1,3}$/.test(input)?Number(input):NaN;returnTo=b.get("return");form=true;
+   const b=await reconstructed.formData();const input=b.get("age");age=typeof input==="string"&&/^\d{1,3}$/.test(input)?Number(input):NaN;returnTo=b.get("return");confirmed=b.get("confirm")==="yes";form=true;
   }
  }catch{return json({ok:false,code:"AGE_INVALID"},400)}
  if(!Number.isInteger(age)||age<1||age>100)return json({ok:false,code:"AGE_INVALID",error:"Pilih usia 1–100."},400);
+ if(correct&&!confirmed)return form?gatePage("correction",safeReturn(returnTo,url.origin),400):json({ok:false,code:"AGE_CONFIRMATION_REQUIRED"},400);
+ if(!device)device=await newAgeDevice(env);
+ if(correct){
+  if(!(await reserveCorrection(db,device,id)))return form?gatePage("locked","/",403):json({ok:false,code:"AGE_CORRECTION_USED"},403);
+ }else if(await deviceBlocked(db,device)){
+  return gatePage((await correctionUsed(db,device,id))?"locked":"blocked","/",403);
+ }
  const eligible=age>=MIN;
- if(user&&user.role!=="guest")await record(env.AUTH_DB,user.id,eligible,age,{replace:true});
- const setCookie=await issueCookie(eligible?age:0,env);
- if(!eligible)return form?gatePage("blocked","/",403,{"set-cookie":setCookie}):json({ok:false,code:"AGE_INELIGIBLE"},403,{"set-cookie":setCookie});
- return form?new Response(null,{status:303,headers:{location:new URL(safeReturn(returnTo,url.origin),url.origin).href,"set-cookie":setCookie,"cache-control":"no-store"}}):json({ok:true,eligible:true},200,{"set-cookie":setCookie});
+ if(!eligible)await setDeviceBlocked(db,device,true);
+ if(id){
+  // A previously established account is independent of earlier anonymous
+  // visitors on a shared browser. Only the declaration establishing a new
+  // account age inherits that declaration's browser allowance.
+  if(!correct&&!stored)await carryCorrection(db,device,id);
+  await record(db,id,eligible,age,{replace:true,correct});
+ }
+ if(correct&&eligible)await setDeviceBlocked(db,device,false);
+ // Check durable state again before issuing an eligible assertion; a
+ // concurrent underage declaration must not be overwritten by normal retry.
+ const finalStored=id?await status(db,id):null;
+ const finalBlocked=await deviceBlocked(db,device)||finalStored?.eligible===0;
+ const allow=eligible&&!finalBlocked;
+ const headers=cookieHeaders(await issueCookie(allow?age:0,env),device);
+ if(!allow){
+  const used=await correctionUsed(db,device,id);
+  return form?gatePage(used?"locked":"blocked","/",403,headers):json({ok:false,code:"AGE_INELIGIBLE",correctionAvailable:!used},403,headers);
+ }
+ if(form){headers.set("location",new URL(safeReturn(returnTo,url.origin),url.origin).href);headers.set("cache-control","no-store");return new Response(null,{status:303,headers});}
+ return json({ok:true,eligible:true,...(correct?{corrected:true}:{})},200,headers);
 }
 export async function ageGate(request,env){
  if(!ageGateEnabled(env))return null;
@@ -247,15 +340,27 @@ export async function ageGate(request,env){
  if(EXEMPT.has(path)||isAppMetadata(request,path)||(doc&&path!=="/age-check"&&path!=="/api/ui/latest"&&staticAsset.test(path)))return null;
  if(!configured(env))return doc?gatePage("error","/",503):json({ok:false,code:"AGE_UNAVAILABLE"},503);
  try{
-  if((path==="/age-check"||path==="/api/age/declare")&&request.method==="POST")return await declare(request,env,url);
+  if((path==="/age-check"||path==="/api/age/declare"||path==="/api/age/correct")&&request.method==="POST")return await declare(request,env,url,path==="/api/age/correct");
   const declaration=await verifyCookie(request,env);
   const user=await activeUser(request,env);
   const stored=user?await status(env.AUTH_DB,user.id):null;
-  const blocked=declaration?.eligible===false||stored?.eligible===0;
-  const eligible=!blocked&&declaration?.eligible===true;
-  if(path==="/api/age/status"&&request.method==="GET")return json({ok:eligible,eligible,expiresAt:eligible?declaration.expiry*1000:null,code:blocked?"AGE_INELIGIBLE":eligible?"AGE_ELIGIBLE":"AGE_REQUIRED"},eligible?200:blocked?403:428);
-  if(path==="/age-check")return eligible?new Response(null,{status:303,headers:{location:"/","cache-control":"no-store"}}):gatePage(blocked?"blocked":"form","/",blocked?403:428);
+  let device=await verifyAgeDevice(request,env);
+  const blocked=declaration?.eligible===false||stored?.eligible===0||await deviceBlocked(env.AUTH_DB,device);
+  const eligible=!blocked&&declaration?.eligible===true,id=user&&user.role!=="guest"?user.id:null;
+  const exhausted=blocked?await correctionUsed(env.AUTH_DB,device,id):false;
+  if(path==="/api/age/status"&&request.method==="GET")return json({ok:eligible,eligible,expiresAt:eligible?declaration.expiry*1000:null,code:blocked?"AGE_INELIGIBLE":eligible?"AGE_ELIGIBLE":"AGE_REQUIRED",...(blocked?{correctionAvailable:!exhausted}:{})},eligible?200:blocked?403:428);
+  if(path==="/age-check"&&eligible)return new Response(null,{status:303,headers:{location:"/","cache-control":"no-store"}});
   if(eligible)return null;
+  if(doc&&!device){
+   device=await newAgeDevice(env);
+   // A legacy v1 denial cookie did not identify a browser; establish a new
+   // signed browser identity on first visit without attributing it to others.
+   if(blocked)await setDeviceBlocked(env.AUTH_DB,device,true);
+  }
+  if(path==="/age-check"){
+   const showCorrection=blocked&&!exhausted&&url.searchParams.get("correction")==="1";
+   return gatePage(showCorrection?"correction":blocked?(exhausted?"locked":"blocked"):"form","/",showCorrection?200:blocked?403:428,cookieHeaders(null,device));
+  }
   // Browser-to-browser handoff can drop age proof. Never process the OAuth
   // code in that case, and never place it into a page or a hidden return
   // field. Redirect to the normal age-gated Profile document instead; its
@@ -266,7 +371,7 @@ export async function ageGate(request,env){
    headers.append("set-cookie","aryanzz_social_flow=; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
    return new Response(null,{status:303,headers});
   }
-  return doc?gatePage(blocked?"blocked":"form",safeReturn(url.pathname+url.search,url.origin),blocked?403:428):blocked?denied():json({ok:false,code:"AGE_REQUIRED",error:"Konfirmasi usia sebelum menggunakan ARYANZZ.",url:"/age-check"},428);
+  return doc?gatePage(blocked?(exhausted?"locked":"blocked"):"form",safeReturn(url.pathname+url.search,url.origin),blocked?403:428,cookieHeaders(null,device)):blocked?denied():json({ok:false,code:"AGE_REQUIRED",error:"Konfirmasi usia sebelum menggunakan ARYANZZ.",url:"/age-check"},428);
  }catch(error){
   console.error("[ARYANZZ_AGE] unavailable",error?.name||"error");
   return doc?gatePage("error","/",503):json({ok:false,code:"AGE_UNAVAILABLE"},503);
