@@ -474,6 +474,17 @@ for(const [provider,id] of [["google","61"],["discord","62"]]){
  await start(switchJar,"login","",provider);assert.match((await send("social/callback?code=test-code","GET",undefined,switchJar)).headers.get("location"),/social=success$/);
 }
 assert.equal(used(),3);
+// A fourth existing account on a separate browser remains legitimate; it
+// is the new authorization on the exhausted lineage that must be rejected.
+const otherBrowser=new Map([["test-ip","198.51.100.183"]]);
+assert.equal((await send("guest/bootstrap","GET",undefined,otherBrowser)).status,200);
+const outsider=await send("guest/claim","POST",{fullName:"Switch Other",username:"switch.other",password:"SwitchOther!2026",passwordConfirm:"SwitchOther!2026"},otherBrowser);
+assert.equal(outsider.status,200);
+const deniedOther=await send("login","POST",{identifier:"switch.other",password:"SwitchOther!2026"},switchJar);
+assert.equal(deniedOther.status,409);assert.equal(deniedOther.body.code,"DEVICE_ACCOUNT_SWITCH_LIMIT");
+assert.equal((await send("me","GET",undefined,otherBrowser)).body.user.id,outsider.body.user.id);
+assert.throws(()=>db.prepare("INSERT INTO auth_switch_members(root_hash,user_id,charged) VALUES(?,?,1)").run(quotaRoot,outsider.body.user.id),/DEVICE_ACCOUNT_SWITCH_LIMIT/,"Database trigger independently blocks racing authorizations after the final slot.");
+assert.equal(used(),3);
 const usersBefore=db.prepare("SELECT COUNT(*) n FROM auth_users").get().n;
 const blocked=await send("guest/new","POST",{confirm:true},switchJar);assert.equal(blocked.status,409);assert.equal(blocked.body.code,"DEVICE_ACCOUNT_SWITCH_LIMIT");
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users").get().n,usersBefore);
