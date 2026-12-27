@@ -22,7 +22,7 @@ const selectedPlatform=()=>window.aryanzzSelectedPlatform?.()||"all";
 const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;next.disabled=false;current=null;seenItems.clear();};
 function activate(shouldActivate=true){
  if(shouldActivate){
-  if(!modeOn){reset();setStatus("Cari playlist melalui tautan atau judul.");}
+  if(!modeOn){reset();document.dispatchEvent(new Event("aryanzz:playlist-mode"));setStatus("Cari playlist melalui tautan atau judul.");}
   modeOn=true;
   window.ARYANZZPlaylistMode=true;
   document.body.dataset.aryanzzMediaMode="playlist";
@@ -54,11 +54,13 @@ for(const button of [linkTab,titleTab])button?.addEventListener("click",()=>acti
 // One platform-change listener below handles query and pending request reset.
 async function api(url){
  controller?.abort();const ctl=new AbortController();controller=ctl;
- const response=await fetch(url,{cache:"no-store",headers:{accept:"application/json"},
-   signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(16000)])});
- const data=await response.json().catch(()=>({ok:false,error:"Server playlist tidak mengirim respons yang dapat dibaca."}));
- if(!response.ok||data.ok===false)throw new Error(data.error||"HTTP "+response.status);
- return data;
+ const timer=setTimeout(()=>ctl.abort(),16000);
+ try{
+  const response=await fetch(url,{cache:"no-store",headers:{accept:"application/json"},signal:ctl.signal});
+  const data=await response.json().catch(()=>({ok:false,error:"Server playlist tidak mengirim respons yang dapat dibaca."}));
+  if(!response.ok||data.ok===false)throw new Error(data.error||"HTTP "+response.status);
+  return data;
+ }finally{clearTimeout(timer);}
 }
 function openAudio(item){
  const src=String(item.url||"");
@@ -240,15 +242,17 @@ async function findPlaylists(term){
   try{
    response=await api("/api/playlist/search?query="+encodeURIComponent(term)+"&platform="+chosen);
   }catch(primaryError){
+   if(id!==requestId||!modeOn)return;
    if(chosen!=="youtube")throw primaryError;
-   const signal=controller?.signal
-    ?AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])
-    :AbortSignal.timeout(16000);
-   const fallbackResponse=await fetch("/api/media/playlist-search",{
+   const fallbackCtl=new AbortController();controller=fallbackCtl;
+   const fallbackTimer=setTimeout(()=>fallbackCtl.abort(),16000);
+   let fallbackResponse,fallbackData;
+   try{fallbackResponse=await fetch("/api/media/playlist-search",{
     method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
-    body:JSON.stringify({query:term}),cache:"no-store",signal
+    body:JSON.stringify({query:term}),cache:"no-store",signal:fallbackCtl.signal
    });
-   const fallbackData=await fallbackResponse.json().catch(()=>({}));
+   fallbackData=await fallbackResponse.json().catch(()=>({}));
+   }finally{clearTimeout(fallbackTimer);}
    if(!fallbackResponse.ok||fallbackData.ok===false)throw primaryError;
    const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[]).filter(item=>{
     try{
@@ -290,9 +294,9 @@ async function findPlaylists(term){
 }
 form.addEventListener("submit",e=>{
  e.preventDefault();if(!modeOn)activate(true);
- const val=query.value.trim();if(!val)return;
+ const val=query.value.trim();if(!val){reset();setStatus("Masukkan judul atau tautan playlist.",true);return;}
  if(sourceOf(val))resolvePlaylist(val);
- else if(/^https?:\/\//i.test(val))setStatus("Gunakan tautan playlist YouTube atau Spotify yang valid.",true);
+ else if(/^https?:\/\//i.test(val)){reset();setStatus("Gunakan tautan playlist YouTube atau Spotify yang valid.",true);}
  else findPlaylists(val);
 });
 next.addEventListener("click",()=>{

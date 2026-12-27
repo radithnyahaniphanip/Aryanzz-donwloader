@@ -3937,6 +3937,7 @@ function socialNetworkPlan(selected=0){
         }
       }
     } catch (error) {
+      if(runId!==analysisRunId)return;
       mediaKinds?.report({info:{},photos:0,route:mediaKinds.routeHint?.(url.href)});
       showError(out,error,url.href);
       if(fast&&runId===analysisRunId){
@@ -3952,7 +3953,7 @@ function socialNetworkPlan(selected=0){
       }
     }
   }
-  document.addEventListener("aryanzz:platform-change",()=>{
+  const retireLinkAnalysis=()=>{
     analysisRunId++;
     stopYouTubeLiveMonitor();
     if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
@@ -3967,7 +3968,9 @@ function socialNetworkPlan(selected=0){
     }
     const button=$("analyze");
     if(button){button.disabled=false;button.textContent="Periksa ↗";}
-  });
+  };
+  document.addEventListener("aryanzz:platform-change",retireLinkAnalysis);
+  document.addEventListener("aryanzz:playlist-mode",retireLinkAnalysis);
   async function refreshBackendStatus(){
     const node=$("backendStatus");
     if(!node)return;

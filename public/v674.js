@@ -75,8 +75,10 @@ const releaseMediaSurface=node=>{
  node.replaceChildren();node.hidden=true;
 };
 const mp4SearchControllers=new Set();
-const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;if(help)help.classList.remove("ary-search-pending-help");};
+const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;youtubeContinuation="";youtubeSearchQuery="";youtubeSearchLoading=false;const button=$("titleSearchBtn");if(button){button.disabled=false;button.textContent="Cari ⌕";}if(help)help.classList.remove("ary-search-pending-help");};
 const setMode=(v,{preserveLinkWork=false}={})=>{
+ // Catalog hydration must not replace an active playlist tab.
+ if(window.ARYANZZPlaylistMode){persistPlatformSession();return;}
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
  if(switching){
@@ -219,6 +221,7 @@ const updateSearchHelp=()=>{
  else help.textContent=guide.videoHelp||"Cari video publik langsung dari "+name+". Hasil dari platform lain tidak akan dicampurkan.";
 };
 searchType?.addEventListener("change",()=>{
+ invalidateSearch();releaseMediaSurface(results);
  updateSearchHelp();
  setMode(activeMode);
  if(activeMode==="title"){platformPageTitle=1;platformPage=1;}
@@ -1166,7 +1169,7 @@ next.onclick=async()=>{
  }catch(error){
   status.textContent=String(error?.message||"Pencarian lanjutan gagal.").slice(0,180);
  }finally{
-  youtubeSearchLoading=false;
+  if(requestId===searchRequestId)youtubeSearchLoading=false;
   next.disabled=currentPage>=Math.max(1,Math.ceil(resultCards.length/pageSize))&&!youtubeContinuation;
   if(next.textContent==="Memuat…")next.textContent="Berikutnya ›";
  }
@@ -1183,9 +1186,11 @@ showFallback(target,q,kind);
 if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Sumber indeks publik sedang membatasi pencarian atau tidak menemukan hasil yang dapat diperiksa.":selected==="tiktok"||selected==="tiktoklite"?"Hasil kosong bukan berarti video tidak ada di TikTok. Buka TikTok asli lalu tempel tautannya untuk diperiksa.":"Pencarian "+target.name+" belum mengembalikan hasil publik. Periksa sumber aslinya atau gunakan tautan video.";
 }finally{clearTimeout(timeoutId);if(requestId===searchRequestId){if(help)help.classList.remove("ary-search-pending-help");if(btn){btn.disabled=false;btn.textContent="Cari ⌕"}}}
 };
+document.addEventListener("aryanzz:playlist-mode",()=>{invalidateSearch();releaseMediaSurface(results);});
 window.aryanzzFindAudioByTitle=(query,platform=selected)=>{
  const title=String(query||"").trim().slice(0,140);if(!title)return;
  const source=String(platform||selected||"").toLowerCase();
+ if(window.ARYANZZPlaylistMode)b?.click();
  setMode("title");
  setPlatform(source==="all"?"all":source,{preserveLink:true,preserveOutput:true});
  if(searchType)searchType.value="audio";

@@ -48,7 +48,7 @@ class Elem{
 const byId=new Map();
 const document={getElementById(id){if(!byId.has(id))byId.set(id,new Elem());return byId.get(id);},
  createElement(tag){return new Elem(tag);},querySelector(){return null;},body:new Elem(),
- addEventListener(){}};
+ addEventListener(){},dispatchEvent(event){assert.equal(event.type,"aryanzz:playlist-mode");}};
 const youtube="https://www.youtube.com/playlist?list=PL6B3937A5D230E335";
 const spotify="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn";
 let chosen="tiktok",page2=0;
@@ -68,7 +68,7 @@ const fetch=async path=>{
  if(++page2===1)return Response.json({ok:false,error:"fixture upstream unavailable"},{status:503});
  return Response.json({ok:true,url,platform:"youtube",items:[row("M3NV71_M8F4","Item duplikat"),row("YE7VzlLtp-4","Item lanjutan")],page:2,hasMore:false});
 };
-runInNewContext(playlist,{document,window,fetch,AbortSignal,AbortController,URL,URLSearchParams});
+runInNewContext(playlist,{document,window,fetch,AbortSignal,AbortController,URL,URLSearchParams,Event,setTimeout,clearTimeout});
 const el=id=>document.getElementById(id);
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const count=()=>el("playlistItems").children.filter(node=>node.tagName==="article").length;
