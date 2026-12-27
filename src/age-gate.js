@@ -313,7 +313,10 @@ async function declare(request,env,url,correct=false){
  const eligible=age>=MIN;
  if(!eligible)await setDeviceBlocked(db,device,true);
  if(id){
-  if(!correct)await carryCorrection(db,device,id);
+  // A previously established account is independent of earlier anonymous
+  // visitors on a shared browser. Only the declaration establishing a new
+  // account age inherits that declaration's browser allowance.
+  if(!correct&&!stored)await carryCorrection(db,device,id);
   await record(db,id,eligible,age,{replace:true,correct});
  }
  if(correct&&eligible)await setDeviceBlocked(db,device,false);
