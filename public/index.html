@@ -557,6 +557,41 @@ html[data-ary-ui="glass"] body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-so
 html[data-ary-ui="glass"] body #aryAuthGate#aryAuthGate.ary-auth-premium :is(button,a,input,select):focus-visible{outline-color:#e9bea0!important}
 html[data-ary-ui="glass"] body[data-view="profile"] #profile#profile{background:#38343b!important;color:#faf4ed!important}
 html[data-ary-ui="glass"][data-ary-glass-palette="custom"] body nav.nav.nav :is([data-nav].active,[aria-current="page"]){background:var(--ary-accent,#e9bea0)!important}
+
+/* Keep the account modal warm from the first paint, even with a stale stylesheet. */
+html body #aryAuthGate#aryAuthGate.ary-auth-premium{--ap-bg:#454048;--ap-panel:#4c454e;--ap-input:#38343b;--ap-text:#faf4ed;--ap-muted:#ded5d0;--ap-border:#746777;--ap-accent:#e9bea0;--ap-accent-ink:#392b29;--ap-link:#e9bea0;position:fixed;inset:0;z-index:100000;align-items:center;justify-content:center;padding:12px;overflow:auto;background:rgba(56,52,59,.96)!important;color:#faf4ed!important;color-scheme:dark}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium:not([hidden]){display:flex!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium[hidden],html body #aryAuthGate#aryAuthGate.ary-auth-premium [hidden]{display:none!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-shell.ary-auth-layout{display:grid;grid-template-columns:minmax(205px,.7fr) minmax(0,1.3fr);width:min(100%,800px);max-height:calc(100dvh - 24px);overflow:auto;background:#454048!important;border:1px solid #746777;border-radius:25px;color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{background:linear-gradient(155deg,#735567,#4e444f)!important;color:#faf4ed!important;position:relative;min-width:0;padding:18px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-brand{display:flex;align-items:center;gap:10px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-logo{display:grid;place-items:center;width:40px;height:40px;background:#e9bea0!important;color:#392b29!important;border-radius:10px;overflow:hidden}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-close{margin-left:auto;color:#faf4ed!important;background:#4c454e!important;border-color:#746777!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main{background:#454048!important;color:#faf4ed!important;min-width:0;padding:24px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main-inner{width:100%;min-width:0}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-intro h1{color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-intro p,.ary-auth-mode-hint,.ary-auth-step-note,.ary-auth-form label){color:#ded5d0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryAuthTabs{display:flex;gap:4px;padding:3px;border:1px solid #746777!important;border-radius:12px;background:#38343b!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryAuthTabs button{flex:1;min-height:40px;color:#faf4ed!important;background:transparent!important;border:0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium #aryAuthTabs button.active{background:#e9bea0!important;color:#392b29!important;border-radius:9px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form:not([hidden]){display:grid;gap:10px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form>label{display:grid;gap:6px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form :is(input,select){min-width:0;max-width:100%;min-height:46px;background:#38343b!important;color:#faf4ed!important;border:1px solid #746777!important;border-radius:12px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input[aria-invalid="true"]{border-color:#ffb8bd!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-form input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #38343b inset!important;-webkit-text-fill-color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-submit{min-height:46px;background:#e9bea0!important;color:#392b29!important;border:0!important;border-radius:12px}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-password button,.ary-auth-secondary,.ary-social-options button){background:#4c454e!important;color:#faf4ed!important;border:1px solid #746777!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-captcha-panel,.ary-reset-check-panel,.ary-auth-strength-track){background:#4c454e!important;border-color:#746777!important;color:#faf4ed!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-link,.ary-auth-captcha-help){color:#e9bea0!important}
+html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-message.is-error{color:#ffb8bd!important}
+html body .ary-tool-standalone-link{display:none!important}
+@media(max-width:767px){
+ html body #aryAuthGate#aryAuthGate.ary-auth-premium{align-items:flex-start;padding:9px}
+ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-shell.ary-auth-layout{grid-template-columns:minmax(0,1fr)!important;max-height:calc(100dvh - 18px)}
+ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-main{padding:18px;overflow:visible}
+ html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{min-height:104px;max-height:104px;overflow:hidden;padding:10px 15px}
+ html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-aside-copy,.ary-auth-aside-foot){display:none!important}
+}
 </style>
 <script src="/early-activation.js?v=__ARYANZZ_VERSION__" defer></script>
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
@@ -2211,7 +2246,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer id="aryTitleController"></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>
-<div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
+<div id="aryAuthGate" class="ary-auth-gate ary-auth-premium ary-auth-compact" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
  <div class="ary-auth-shell ary-auth-layout">
   <aside class="ary-auth-aside">
    <div class="ary-auth-brand">
