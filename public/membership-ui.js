@@ -457,6 +457,20 @@
   }
 
 
+  // A shared list for the plan rail and comparison. The layout is also
+  // set on the element so a delayed/cached stylesheet cannot flatten it.
+  function makeBenefitList(features) {
+    const list=make("ul","ary-membership-benefits");
+    list.style.setProperty("display","grid","important");
+    list.style.setProperty("grid-template-columns","repeat(2,minmax(0,1fr))","important");
+    list.style.setProperty("grid-auto-flow","row","important");
+    list.style.setProperty("list-style","none","important");
+    list.style.setProperty("padding","0","important");
+    list.style.setProperty("gap","8px 12px","important");
+    for(const feature of features)list.append(make("li","",feature));
+    return list;
+  }
+
   // Comparison uses the exact same server catalog, price and duration helpers
   // as checkout. It is informational only and never makes an order request.
   function renderPlanComparison(plans) {
@@ -491,8 +505,7 @@
         const card=make("article","ary-membership-compare-card");card.dataset.planId=plan.id;
         card.append(make("h4","",plan.name),make("strong","ary-membership-compare-price",money(priceForPeriod(plan,state.period))),
           make("small","ary-membership-compare-duration","Akses "+periodDuration(state.period,plan.id)));
-        const list=make("ul","");
-        (plan.periodBenefits?.[state.period]||plan.features||[]).forEach(feature=>list.append(make("li","",feature)));
+        const list=makeBenefitList(plan.periodBenefits?.[state.period]||plan.features||[]);
         card.append(list);results.append(card);
       }
     }
@@ -542,10 +555,8 @@
       card.append(make("div", "ary-membership-plan-price", money(price)));
       card.append(make("div", "ary-membership-plan-period", "per paket · "+periodDuration(state.period,plan.id)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
-      const list = make("ul", "");
       card.append(make("small","ary-membership-tool-label","ALAT & MANFAAT"));
-      const benefits=plan.periodBenefits?.[state.period]||plan.features||[];
-      benefits.forEach(feature=>list.append(make("li","",feature)));
+      const list=makeBenefitList(plan.periodBenefits?.[state.period]||plan.features||[]);
       card.append(list);
       card.append(make("small","ary-membership-tool-note","Aktif setelah pembayaran terverifikasi."));
 

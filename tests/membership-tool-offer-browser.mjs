@@ -26,10 +26,10 @@ const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'h
 }catch{res.statusCode=404;res.end('not found')}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
-try{for(const width of [320,360,390,768,1024,1440]){
+try{for(const width of [320,360,390,430,768,1024,1440]){
  fixtureProvider=width===390?'Trakteer':'AirPay QRIS';
  membership={tier:'free',planName:'Free',status:'free'};const ctx=await browser.newContext({viewport:{width,height:844},isMobile:width<700,hasTouch:width<700,serviceWorkers:'block',reducedMotion:width===768?'reduce':'no-preference'});await ctx.route('**/*',r=>r.request().url().startsWith(origin)||r.request().url().startsWith('blob:')?r.continue():r.abort());await ctx.addInitScript(()=>{localStorage.setItem('aryanzz.public.guest.id.v1','ARY-FIXTURE123');sessionStorage.setItem('aryanzz_membership_cart_v1',JSON.stringify({planId:'starter',period:'weekly'}))});
- const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.waitForFunction(()=>window.ARYANZZWorkspaceNavigation&&window.ARYANZZMembership);await p.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady;await window.ARYANZZMembership.refresh()});if(await p.locator('#aryAuthClose').isVisible())await p.locator('#aryAuthClose').click();
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+(width===430?"/tools/membership":""));await p.waitForFunction(()=>window.ARYANZZWorkspaceNavigation&&window.ARYANZZMembership);await p.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady;await window.ARYANZZMembership.refresh()});if(await p.locator('#aryAuthClose').isVisible())await p.locator('#aryAuthClose').click();
  await p.evaluate(()=>window.aryanzzShowPanel('membership'));const plans=p.locator('#membershipPlans .ary-membership-plan');await plans.first().waitFor();
  assert.equal(await p.locator('#membershipCartCount').innerText(),'0','old offer cart must be discarded');
  assert.equal(await p.locator('#membership .ary-membership-period button').count(),3,'show only supported periods');
@@ -40,6 +40,23 @@ try{for(const width of [320,360,390,768,1024,1440]){
  function duration(plan,period){return period==='weekly'?plan.weeklyDurationDays:period==='yearly'?plan.yearlyDurationDays:plan.durationDays}
  const comparison=p.locator('#membershipComparison');await comparison.waitFor({state:'visible'});await comparison.locator('summary').click();
  await p.locator('#membershipCompareA').selectOption('max');await p.locator('#membershipCompareB').selectOption('pro');
+ // Check rendered geometry, not only CSS declarations. The first two bullets
+ // must sit side-by-side, then the following pair on the next row.
+ async function assertBenefitGrid(list,expected,label){
+  assert.deepEqual(await list.locator('li').allTextContents(),expected,label+" catalog order preserved");
+  const shape=await list.evaluate(el=>{
+   const rects=[...el.querySelectorAll('li')].map(li=>{const b=li.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,overflow:li.scrollWidth>li.clientWidth+1,bullet:getComputedStyle(li,':before').content};});
+   return {columns:getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length,listOverflow:el.scrollWidth>el.clientWidth+1,rects};
+  });
+  assert.equal(shape.columns,2,label+" two computed columns");
+  assert.equal(shape.listOverflow,false,label+" list overflow");
+  assert.ok(shape.rects.every(r=>!r.overflow&&r.bullet.includes('•')),label+" each readable bullet");
+  for(let i=0;i+1<shape.rects.length;i+=2){
+   const [a,b]=shape.rects.slice(i,i+2);
+   assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,label+" pair aligned on same row");
+   if(i+2<shape.rects.length)assert.ok(shape.rects[i+2].y>=Math.max(a.bottom,b.bottom),label+" next pair below");
+  }
+ }
  const coverIdentities=new Set();
  for(const [period,tab] of [['weekly','membershipWeekly'],['monthly','membershipMonthly'],['yearly','membershipYearly']]){
   await p.locator('#'+tab).click();assert.equal(await plans.count(),4);
@@ -52,6 +69,8 @@ try{for(const width of [320,360,390,768,1024,1440]){
    coverIdentities.add(art.markup+'|'+art.bg);
   }
   const cards=comparison.locator('.ary-membership-compare-card');assert.equal(await cards.count(),2);
+  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i);
+  for(const [i,id] of ['max','pro'].entries())await assertBenefitGrid(cards.nth(i).locator('ul'),catalog.plans.find(x=>x.id===id).periodBenefits[period],width+" "+period+" comparison "+id);
   for(const [i,id] of ['max','pro'].entries()){const plan=catalog.plans.find(x=>x.id===id);const c=cards.nth(i);assert.equal(await c.getAttribute('data-plan-id'),id);assert.equal(await c.locator('.ary-membership-compare-price').innerText(),money(plan[period+'Price']));assert.equal(await c.locator('.ary-membership-compare-duration').innerText(),'Akses '+duration(plan,period)+' hari');assert.deepEqual(await c.locator('li').allTextContents(),plan.periodBenefits[period]);}
   assert.ok(await p.locator('#membershipPlans').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'pricing grid must not horizontally scroll');
   assert.ok(await p.locator('#membership').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'membership panel overflow '+width);
