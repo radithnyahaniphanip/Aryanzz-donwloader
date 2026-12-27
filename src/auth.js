@@ -24,6 +24,7 @@ function reply(data, status = 200, headers = {}) {
 }
 const emailOf = value => String(value || "").trim().toLowerCase();
 const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const socialOnlyAlias = value => /^oauth-ary-[a-z0-9]{10}@guest\.aryanzz\.invalid$/i.test(String(value||""));
 const validDeviceHash = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 const validPassword = value => typeof value === "string" && value.length >= 12 && value.length <= 128 &&
   /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value);
@@ -964,7 +965,7 @@ async function startIdDeviceReset(request,env){
   const user=await env.AUTH_DB.prepare(
     "SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 AND u.id=?2 LIMIT 1"
   ).bind(lockHash,id).first();
-  if(!user||user.role==="guest"||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
+  if(!user||user.role==="guest"||socialOnlyAlias(user.email)||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
     return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"ID tidak cocok dengan akun tanpa email pada perangkat asal. Jika memiliki email terdaftar, gunakan reset melalui email."},403);
   if(await userBan(user.id,env))
     return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun diblokir. Hubungi dukungan untuk peninjauan."},403);
@@ -993,7 +994,7 @@ async function verifyIdDeviceReset(request,env){
   const user=await env.AUTH_DB.prepare(
     "SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 AND u.id=?2 LIMIT 1"
   ).bind(lockHash,id).first();
-  if(!user||user.role==="guest"||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
+  if(!user||user.role==="guest"||socialOnlyAlias(user.email)||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
     return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"ID dan perangkat asal tidak cocok."},403);
   if(await userBan(user.id,env))return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun diblokir."},403);
   const row=await env.AUTH_DB.prepare("SELECT code_hash,payload_json,expires_at FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset' LIMIT 1").bind(user.email).first();
@@ -1013,6 +1014,7 @@ async function verifyIdDeviceReset(request,env){
 }
 async function startDeviceReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
+  if(socialOnlyAlias(email))return reply({ok:false,code:"SOCIAL_ONLY_ACCOUNT",error:"Gunakan metode masuk sosial untuk akun ini."},403);
   if (!validEmail(email) || !validDeviceHash(deviceHash)) return reply({ ok: false, error: "Email atau identitas perangkat tidak valid." }, 400);
   if (limited(request, "device-reset-start", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak pemeriksaan. Tunggu beberapa menit." }, 429);
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(email).first();
@@ -1030,6 +1032,7 @@ async function startDeviceReset(request, env) {
 }
 async function verifyDeviceReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email), token = String(b?.token || "");
+  if(socialOnlyAlias(email))return reply({ok:false,code:"SOCIAL_ONLY_ACCOUNT",error:"Gunakan metode masuk sosial untuk akun ini."},403);
   const password = String(b?.password || ""), confirm = String(b?.passwordConfirm || "");
   if (!validEmail(email) || !/^[a-f0-9]{64}$/i.test(token)) return reply({ ok: false, error: "Sesi verifikasi tidak valid. Ulangi pemeriksaan perangkat." }, 400);
   if (!validPassword(password)) return reply({ ok: false, error: "Password baru minimal 12 karakter, memakai huruf besar, huruf kecil, angka, dan simbol." }, 400);
@@ -1053,6 +1056,7 @@ async function verifyDeviceReset(request, env) {
 }
 async function startReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email);
+  if(socialOnlyAlias(email))return reply({ok:false,code:"SOCIAL_ONLY_ACCOUNT",error:"Gunakan metode masuk sosial untuk akun ini."},403);
   if (!validEmail(email)) return reply({ ok: false, error: "Masukkan email yang valid." }, 400);
   if (limited(request, "reset-start", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak permintaan reset." }, 429);
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(email).first();
