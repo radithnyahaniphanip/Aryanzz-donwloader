@@ -96,7 +96,7 @@ try{
    block=false;await p.reload();if(!await p.locator("#allTools").isVisible())await p.locator('nav [data-nav="allTools"]').click({force:true});
    await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
    await p.locator("#toolSearch").fill("animasi tombol");await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
-   await p.locator("#toolGrid #aryEffectMenu").click();await p.waitForURL(origin+"/effects-animation");
+   await p.locator("#toolGrid #aryEffectMenu").click();await p.locator("#aryEffectFloatPanel").waitFor({state:"visible"});await p.goto(origin+"/effects-animation");
    await p.locator("#effectsGrid .effect-card").first().waitFor();
    assert.equal(await p.locator("#effectsGrid .effect-card").count(),100);
    console.log("PASS catalog layout and recovery",width,built?"built":"source",JSON.stringify(paths),JSON.stringify(visual));
@@ -116,6 +116,39 @@ try{
   assert.match(colors.panel,/linear-gradient/);assert.match(colors.card,/linear-gradient/);assert.notEqual(colors.active,"rgb(233, 190, 160)");assert.ok(!colors.card.includes("rgb(73, 65, 74)"),JSON.stringify(colors));
   console.log("PASS explicit custom Glass palette survives failed catalog CSS",JSON.stringify(colors));
  }finally{await custom.close()}
+ // Dragging/closing is not a simulated effect: use native touch or mouse,
+ // real keyboard movement, actual selected effect and ordinary navigation.
+ for(const [width,height,mobile] of [[320,780,true],[393,844,true],[1280,850,false]]){
+  const floating=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
+  try{
+   await onlyFixture(floating);const p=await floating.newPage();await p.goto(origin);
+   assert.equal(await p.locator("#aryEffectFloat").count(),0,"no unsolicited Home launcher");
+   await p.locator('nav [data-nav="allTools"]').click({force:true});
+   await p.locator("#toolGrid #aryEffectMenu").click();
+   const host=p.locator("#aryEffectFloat"),panel=p.locator("#aryEffectFloatPanel"),handle=p.locator("#aryEffectFloatHandle"),launcher=p.locator("#aryEffectFloatLauncher"),pick=p.locator("#aryEffectFloatCollection");
+   await panel.waitFor({state:"visible"});assert.equal(await host.count(),1);
+   assert.equal(await pick.locator("option").count(),101);
+   assert.equal(await p.locator("#aryEffectFloatWiggle").getAttribute("aria-pressed"),"false");
+   const safe=()=>p.evaluate(()=>{const r=document.querySelector("#aryEffectFloat").getBoundingClientRect(),n=document.querySelector("nav.nav").getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,nav:n.top,width:innerWidth,height:innerHeight}});
+   const initial=await safe();assert.ok(initial.x>=0&&initial.y>=0&&initial.right<=width+1&&initial.bottom<=initial.nav,JSON.stringify(initial));
+   const h=await handle.boundingBox(),sx=h.x+h.width/2,sy=h.y+h.height/2;
+   if(mobile){const cdp=await floating.newCDPSession(p);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:sx,y:sy}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:sx-42,y:sy-104}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach()}
+   else{await p.mouse.move(sx,sy);await p.mouse.down();await p.mouse.move(sx-72,sy-104,{steps:8});await p.mouse.up()}
+   const dragged=await safe();assert.ok(dragged.y<initial.y-30&&dragged.bottom<=dragged.nav,JSON.stringify({initial,dragged}));
+   await handle.focus();await handle.press("ArrowUp");assert.ok((await safe()).y<=dragged.y-8);
+   await p.locator("#aryEffectFloatWiggle").click();assert.equal(await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()?.id),98);
+   await p.locator("#aryEffectFloatHide").click();await launcher.waitFor({state:"visible"});assert.equal(await panel.isVisible(),false);
+   // The user can use the site, and reopen from the Home route without Alat.
+   await p.locator('nav [data-nav="home"]').click({force:true});await p.waitForFunction(()=>document.querySelector("#aryGlobalEffectLayer")?.dataset.effectId==="98");
+   await launcher.click();await panel.waitFor({state:"visible"});
+   await handle.focus();await handle.press("Escape");await launcher.waitFor({state:"visible"});
+   await p.reload();await launcher.waitFor({state:"visible"});await launcher.click();await panel.waitFor({state:"visible"});assert.equal(await pick.inputValue(),"98");
+   await pick.selectOption("21");assert.equal(await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()?.id),21);
+   await p.locator("#aryEffectFloatRemove").click();assert.equal(await host.isVisible(),false);assert.equal(await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()?.id),21);
+   await p.reload();assert.equal(await host.count(),0,"removed launcher stays removed");assert.equal(await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()?.id),21);
+   console.log("PASS opted-in floating collection",width,JSON.stringify({initial,dragged}));
+  }finally{await floating.close()}
+ }
  const studio=await context.newPage();await studio.goto(origin+"/effects-animation");
  await studio.locator("#effectsGrid .effect-card").first().waitFor();
  assert.equal(await studio.locator("#effectsGrid .effect-card").count(),100);
@@ -156,7 +189,9 @@ try{
  await catalog.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
  await catalog.reload();await catalog.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
  await catalog.locator("#toolGrid #aryEffectMenu").click();
- await catalog.waitForURL(origin+"/effects-animation");
+ await catalog.locator("#aryEffectFloatPanel").waitFor({state:"visible"});
+ await catalog.locator("#aryEffectFloatRemove").click();
+ await catalog.goto(origin+"/effects-animation");
  await catalog.locator("#effectsGrid .effect-card").first().waitFor();
  assert.equal(await catalog.locator("#effectsGrid .effect-card").count(),100);
  await catalog.close();
