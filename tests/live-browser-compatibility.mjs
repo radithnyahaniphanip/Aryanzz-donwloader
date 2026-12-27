@@ -1,3 +1,4 @@
+import {newEligibleContext} from "./live-age-qa-session.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -346,7 +347,7 @@ async function openHome(context, label) {
 }
 
 async function testDesktopSitePanels(browser,label,hasTouch){
- const context=await browser.newContext({
+ const context=await newEligibleContext(browser,{
   viewport:{width:980,height:800},
   isMobile:hasTouch,hasTouch,
   deviceScaleFactor:hasTouch?2:1,
@@ -563,7 +564,7 @@ async function testPwaAndStorage(page) {
 
 const browser = await chromium.launch({ headless: true });
 try {
-  const desktop = await browser.newContext({
+  const desktop = await newEligibleContext(browser,{
     viewport: { width: 1440, height: 960 },
     acceptDownloads: true,
     serviceWorkers: "allow"
@@ -574,7 +575,7 @@ try {
   await testInvalidMedia(desktopPage);
   await desktop.close();
 
-  const mobile = await browser.newContext({
+  const mobile = await newEligibleContext(browser,{
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     isMobile: true,
@@ -594,7 +595,7 @@ try {
   await testDesktopSitePanels(browser,"Desktop Browser 980px",false);
 
   // Additional narrow-screen QA for Android WebView sizes like the screenshot.
-  const narrowMobile = await browser.newContext({
+  const narrowMobile = await newEligibleContext(browser,{
     viewport: { width: 360, height: 780 },
     deviceScaleFactor: 2,
     isMobile: true,

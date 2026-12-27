@@ -757,3 +757,25 @@ html body #toolsArea #membership #membershipPlans .ary-membership-plan[data-plan
 @media(prefers-reduced-motion:reduce){
  #membership #membershipPlans .ary-membership-cover :is(.ary-cover-emblem,.ary-cover-contours){animation:none!important;transform:none!important}
 }
+
+/* Package benefits are two readable columns at every supported viewport. */
+html body #toolsArea#toolsArea #membership#membership .ary-membership-account[hidden]{display:none!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero{
+ display:flex;align-items:center;justify-content:space-between;flex-direction:row!important;gap:10px!important;
+ min-height:0!important;padding:15px 16px!important;background:linear-gradient(135deg,#665260,#564a56)!important;border:1px solid #9e838777!important
+}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero h2{margin:0!important;font-size:clamp(22px,5vw,33px)!important;color:#fff4ea!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero-actions{width:auto!important;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-current{max-width:130px;overflow-wrap:anywhere;color:#ffe2cc!important;background:#785e68!important}
+html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan ul{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px 12px!important;align-content:start!important;margin:0 0 15px!important;padding:0!important
+}
+html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan li{
+ min-width:0!important;min-height:0!important;font-size:clamp(12px,3vw,14px)!important;line-height:1.45!important;overflow-wrap:anywhere!important;padding-left:13px!important;color:#fff5ed!important
+}
+html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan li:before{
+ content:"•"!important;font-size:17px!important;line-height:1.1!important;width:10px!important;height:auto!important;background:transparent!important;color:var(--cover-edge,#ecc9ac)!important
+}
+html body #toolsArea#toolsArea #membership#membership :is(.ary-membership-cart,.ary-membership-checkout,.ary-membership-payment,.ary-membership-orders,#membershipReceipt,.ary-membership-comparison){
+ background:linear-gradient(140deg,#5e505b,#534955)!important;border-color:#9b838777!important
+}

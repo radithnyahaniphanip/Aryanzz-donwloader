@@ -418,10 +418,12 @@
     const membership = state.membership || { tier: "free", planName: "Free", status: "free" };
     const active = membershipActive();
     const tier = active ? String(membership.tier || "free").toUpperCase() : "FREE";
-    byId("membershipCurrentBadge").textContent = tier;
+    const badge=byId("membershipCurrentBadge");
+    badge.textContent=state.identityReady?(active?(membership.planName||tier):"Free"):"Memeriksa…";
+    badge.title=state.identityReady&&active?"Aktif sampai "+formatDate(membership.expiresAt):"";
     byId("membershipAccountTitle").textContent = active
       ? "Membership " + (membership.planName || tier) + " aktif"
-      : "Kamu menggunakan ARYANZZ Free";
+      : "";
     const recent=state.orders.find(order=>order.id===membership.sourceOrderId);
     const days=Number(membership.durationDays||recent?.durationDays||
       (membership.billingPeriod==="weekly"?7:membership.billingPeriod==="yearly"?365:30));
@@ -430,7 +432,7 @@
     byId("membershipAccountExpiry").textContent = active
       ? "Aktif sampai " + formatDate(membership.expiresAt) +
         (extended?" · Termasuk perpanjangan sebelumnya; setiap pembelian "+periodDuration(membership.billingPeriod,membership.tier,membership.durationDays||recent?.durationDays)+".":"")
-      : "Pilih paket untuk membuka fasilitas member.";
+      : "";
     renderFeatureLocks();
   }
 
@@ -1257,6 +1259,7 @@
     const result = await api("/api/membership/me", { method: "GET" });
     if (!result.response.ok || !result.data.ok) {
       state.identityReady = false;
+      renderAccount();
       return false;
     }
     state.identityReady = true;

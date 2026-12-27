@@ -655,7 +655,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="tool" data-panel="heart" data-category="utility"><div class="ico">◉</div><b>Camera Lab</b><small>Uji kamera, ambil foto, dan unduh PNG tanpa unggahan.</small><span class="v674-tool-category">UTILITY</span></button>
 
 <button class="tool" data-panel="members" data-category="personal"><div class="ico">♙</div><b>Anggota & Pengunjung</b><small>Lihat sesi aktif dan ringkasan kunjungan.</small><span class="v674-tool-category">PERSONAL</span></button>
-<button class="tool" data-panel="membership" data-category="personal"><div class="ico">♛</div><b>Membership ARYANZZ</b><small>Pilih paket Starter, Pro, Ultra, atau Max.</small><span class="v674-tool-category">MEMBERSHIP · QRIS &amp; E-WALLET</span></button>
+<button class="tool" data-panel="membership" data-category="personal"><div class="ico">♛</div><b>Paket ARYANZZ</b><small>Pilih paket Starter, Pro, Ultra, atau Max.</small><span class="v674-tool-category">MEMBERSHIP · QRIS &amp; E-WALLET</span></button>
 
 
 <button class="tool" data-panel="mediaStudio" data-membership-min="pro" data-category="media"><div class="ico">▣</div><b>Media Studio Pro</b><small>Pustaka media lokal, pemutar video, antrean unduhan, dan penyimpanan.</small><span class="v674-tool-category">MEDIA · PRO</span></button>
@@ -1454,9 +1454,9 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </div>
 <div class="panel card ary-membership-panel" id="membership" hidden>
   <div class="ary-membership-hero">
-    <div><span class="ary-membership-kicker">ARYANZZ · MEMBERSHIP</span><h2>Pilih level keanggotaanmu</h2></div>
+    <div><h2>Paket</h2></div>
     <div class="ary-membership-hero-actions">
-      <span class="ary-membership-current" id="membershipCurrentBadge">FREE</span>
+      <span class="ary-membership-current" id="membershipCurrentBadge">Memeriksa…</span>
       <button class="ary-membership-cart-toggle" id="membershipCartToggle" type="button" aria-expanded="false" aria-controls="membershipCart">♧ Keranjang <b id="membershipCartCount">0</b></button>
     </div>
   </div>
@@ -1466,9 +1466,8 @@ body #home>.v89-welcome .v89-welcome-mark img{
     <div class="ary-membership-cart-footer"><strong id="membershipCartTotal">Rp0</strong><div><button class="ary-membership-cart-clear" id="membershipCartClear" type="button">Kosongkan</button><button class="ary-membership-cart-checkout" id="membershipCartCheckout" type="button" disabled>Lanjut checkout →</button></div></div>
     <p class="ary-membership-cart-hint" id="membershipCartCheckoutHint" role="status" aria-live="polite" hidden></p>
   </section>
-  <div class="ary-membership-account">
-    <div><strong id="membershipAccountTitle">Kamu menggunakan ARYANZZ Free</strong><small id="membershipAccountExpiry">Pilih paket untuk membuka fasilitas member.</small></div>
-    <span class="ary-membership-plan-label">STATUS AKUN</span>
+  <div class="ary-membership-account" hidden>
+    <div><strong id="membershipAccountTitle"></strong><small id="membershipAccountExpiry"></small></div>
   </div>
   <div class="ary-membership-period" role="group" aria-label="Periode membership">
     <button class="active" id="membershipMonthly" type="button" aria-pressed="true">Bulanan</button>

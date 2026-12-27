@@ -396,23 +396,29 @@ function glassAccountScene(kind){
     const member=!!user&&!user.guest&&user.role!=="guest";
     shell.dataset.mode=member?"member":"guest";
     $("aryCompactName").textContent=member?String(user.fullName||"Pengguna ARYANZZ"):"Selamat datang";
-    $("aryCompactHandle").textContent=member?(user.username?"@"+user.username:storedEmail(user)||"Akun ARYANZZ"):"Masuk untuk menyambungkan akun dan membership.";
+    const avatar=$("aryCompactAvatar");if(avatar){const initials=String(user?.fullName||user?.username||"A").trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();avatar.textContent=initials||"A";avatar.hidden=!member;}
+    $("aryCompactHandle").textContent=member?(user.username?"@"+user.username:"Akun ARYANZZ"):"Masuk untuk menyambungkan akun dan paket.";
     $("aryAccountOpen").textContent="Masuk / Daftar";
     const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
     $("aryAccountOpen").hidden=member;
     $("aryAccountOpen").disabled=false;
     $("aryCompactMembership").hidden=!member;
     $("aryCompactSecurity").hidden=!member;
-    $("aryCompactMembershipStatus").textContent="Memeriksa membership…";
+    $("aryCompactEmail").textContent=member?(storedEmail(user)||"Belum ditambahkan"):"";
+    const age=Number(user?.age);
+    $("aryCompactAge").textContent=member&&Number.isInteger(age)&&age>=1&&age<=100?age+" tahun":"Belum ditambahkan";
+    $("aryCompactLogout").hidden=!member;
+    $("aryCompactMembershipStatus").textContent=member&&user.localOnly?"Belum tersinkron":"Memeriksa paket…";
     const epoch=++compactMembershipEpoch;
-    if(member)void refreshCompactMembership(epoch,user.id);
+    if(member&&!user.localOnly)void refreshCompactMembership(epoch,user.id);
   }
   async function refreshCompactMembership(epoch,userId){
     try{
       const data=await get("/api/membership/me");
       if(epoch!==compactMembershipEpoch||window.aryanzzAuthUser?.id!==userId)return;
-      const m=data.membership;
-      $("aryCompactMembershipStatus").textContent=m?.status==="active"?(m.planName||m.tier||"Aktif")+" · Aktif":m?.status==="expired"?"Paket berakhir":m?.status==="free"||m?.tier==="free"?"Free":"Status belum tersedia";
+      const m=data.user?.id===userId?data.membership:null;
+      const active=m?.status==="active"&&(m.expiresAt==null||Number(m.expiresAt)>Date.now());
+      $("aryCompactMembershipStatus").textContent=active?(m.planName||m.tier||"Aktif"):(m?.status==="free"||m?.status==="expired"||(m?.status==="active"&&!active))?"Free":"Status belum tersedia";
     }catch{if(epoch===compactMembershipEpoch)$("aryCompactMembershipStatus").textContent="Status belum tersedia";}
   }
   function installCompactProfile(profile){
@@ -421,12 +427,13 @@ function glassAccountScene(kind){
     if(!cover||!$("aryAccountOpen")||$("aryCompactProfile"))return;
     profile.classList.add("ary-profile-compact");
     const shell=document.createElement("section");shell.id="aryCompactProfile";shell.dataset.mode="guest";
-    shell.innerHTML='<header class="ary-compact-title"><h1>Profil</h1></header><div class="ary-compact-hero"><div class="ary-compact-art"></div><div class="ary-compact-identity"><h2 id="aryCompactName">Selamat datang</h2><p id="aryCompactHandle">Masuk untuk menyambungkan akun dan membership.</p><div id="aryCompactAccess"></div></div></div><div id="aryCompactMembership" class="ary-compact-membership" hidden><span class="ary-compact-gem" aria-hidden="true">✦</span><div><b>Membership</b><p id="aryCompactMembershipStatus" role="status">Memeriksa membership…</p></div><button type="button" id="aryCompactMembershipOpen" aria-label="Buka membership">Lihat paket ›</button></div><details id="aryCompactSecurity" class="ary-compact-security" hidden><summary>Keamanan & privasi</summary><div id="aryCompactSecurityBody"></div></details>';
+    shell.innerHTML='<header class="ary-compact-title"><h1>Profil</h1></header><div class="ary-compact-hero"><div class="ary-compact-art"></div><div id="aryCompactAvatar" class="ary-compact-avatar" aria-hidden="true" hidden>A</div><div class="ary-compact-identity"><h2 id="aryCompactName">Selamat datang</h2><p id="aryCompactHandle">Masuk untuk menyambungkan akun dan paket.</p><div id="aryCompactAccess"></div></div></div><section id="aryCompactMembership" class="ary-compact-account-rows" hidden aria-label="Informasi akun"><div class="ary-compact-row"><b>Email</b><span id="aryCompactEmail"></span></div><div class="ary-compact-row"><b>Usia</b><span id="aryCompactAge">Belum ditambahkan</span></div><div class="ary-compact-row"><b>Paket</b><span id="aryCompactMembershipStatus" role="status">Memeriksa paket…</span></div><button type="button" class="ary-compact-row ary-compact-action" id="aryCompactMembershipOpen" aria-label="Lihat paket">Lihat paket <span aria-hidden="true">›</span></button></section><details id="aryCompactSecurity" class="ary-compact-security" hidden><summary>Keamanan & privasi</summary><div id="aryCompactSecurityBody"></div></details><div id="aryCompactLogout" hidden></div>';
     // Only existing nodes move. All saved profile/device data remain untouched.
     shell.querySelector(".ary-compact-art").append(cover);
     shell.querySelector("#aryCompactAccess").append($("aryAccountOpen"));
     const security=shell.querySelector("#aryCompactSecurityBody");
-    for(const node of [$("aryLoginNameSetup"),profile.querySelector(".ary-account-danger-zone"),$("accountLogout")])if(node)security.append(node);
+    for(const node of [$("aryLoginNameSetup"),profile.querySelector(".ary-account-danger-zone")])if(node)security.append(node);
+    if($("accountLogout"))shell.querySelector("#aryCompactLogout").append($("accountLogout"));
     // The deletion dialog needs to sit outside the disclosure, but keep it in
     // the compact subtree so the original modal handlers continue to work.
     if($("aryAccountDeleteDialog"))shell.append($("aryAccountDeleteDialog"));
@@ -438,7 +445,7 @@ function glassAccountScene(kind){
       if(nav)nav.click();else location.href="/tools/membership";
     });
     window.addEventListener("aryanzz:membership-updated",()=>{
-      const user=window.aryanzzAuthUser;if(user&&!user.guest&&user.role!=="guest")void refreshCompactMembership(++compactMembershipEpoch,user.id);
+      const user=window.aryanzzAuthUser;if(user&&!user.localOnly&&!user.guest&&user.role!=="guest")void refreshCompactMembership(++compactMembershipEpoch,user.id);
     });
     window.addEventListener("aryanzz:auth-change",()=>paintCompactProfile(window.aryanzzAuthUser||null));
     paintCompactProfile(window.aryanzzAuthUser||null);
