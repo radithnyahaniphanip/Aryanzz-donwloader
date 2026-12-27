@@ -111,6 +111,7 @@ assert.equal(network,0);
 cookieJar.delete("__Host-aryanzz_social_flow"); // An in-flight pre-update legacy cookie still works.
 const first=await send("social/callback?code=test-code");assert.match(first.headers.get("location"),/social=success$/);
 const me=await send("me");assert.equal(me.body.user.id,id);assert.equal(me.body.user.email,profile.email);assert.equal(me.body.user.googleConnected,true);
+assert.equal(me.body.user.socialProvider,"google");assert.match(me.body.user.rememberedProfileKey,/^[a-f0-9]{64}$/);
 assert.match((await send("social/callback?code=test-code","GET",undefined,captured)).headers.get("location"),/social=expired$/);
 assert.equal(network,2);
 await send("logout","POST",{});await start();
@@ -198,7 +199,10 @@ for(const [provider,n] of [["gitlab",7],["twitch",8],["bitbucket",9]]){
  profile.identities[0].identity_data.email_verified=true;
  await start(jar,"login","",provider);
  assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=success$/);
- assert.equal((await send("me","GET",undefined,jar)).body.user.id,g.body.user.id);
+ const verifiedMe=(await send("me","GET",undefined,jar)).body.user;
+ assert.equal(verifiedMe.id,g.body.user.id);
+ assert.equal(verifiedMe.socialProvider,provider);assert.match(verifiedMe.rememberedProfileKey,/^[a-f0-9]{64}$/);
+ assert.notEqual(verifiedMe.rememberedProfileKey,me.body.user.rememberedProfileKey,"Different verified accounts must never share a remembered-profile key");
 }
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,8);
 // Failed callbacks always return to Profile and never establish an account.

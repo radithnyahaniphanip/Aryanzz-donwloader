@@ -214,6 +214,77 @@ try {
   assert.equal(await weakPage.locator("#aryProfileSocial button:visible").count(),0);
   await weakPage.locator("#arySheetClose").click();await weakContext.close();
   console.log("PASS weak-network sheet: CSS unavailable, membership 503, no provider configuration and no fake plan.");
+  // Two distinct server-authenticated profiles in the same browser. The
+  // provider callback is simulated, but the app's actual navigation, server
+  // session display, remembered-list storage, and reauth controls run normally.
+  const rememberContext=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const people={
+    google:{id:"ARY-REMEMBER01",fullName:"Akun Satu",email:"alice@sample.test",role:"member",age:25,socialProvider:"google",rememberedProfileKey:"a".repeat(64)},
+    gitlab:{id:"ARY-REMEMBER02",fullName:"Akun Dua",email:"bravo@fixture.test",role:"member",age:27,socialProvider:"gitlab",rememberedProfileKey:"b".repeat(64)}
+  };
+  let activeProvider="google",allowGoogle=true,rememberStarts=[],logoutGuest=false;
+  const activePerson=()=>logoutGuest?{id:"ARY-GUESTTEST1",fullName:"Guest fixture",role:"guest",guest:true}:people[activeProvider];
+  await rememberContext.route("**/api/auth/config",route=>route.fulfill({json:{ok:true,ready:true,registrationReady:true,socialProviders:{google:allowGoogle,gitlab:true,github:false,discord:false,azure:false,twitch:false,bitbucket:false}}}));
+  await rememberContext.route("**/api/auth/me",route=>route.fulfill({json:{ok:true,user:activePerson()}}));
+  await rememberContext.route("**/api/auth/guest/bootstrap",route=>route.fulfill({json:{ok:true,user:activePerson()}}));
+  await rememberContext.route("**/api/membership/me",route=>route.fulfill({json:{ok:true,user:{id:activePerson().id},membership:activeProvider==="google"?{status:"active",tier:"pro",planName:"Pro",expiresAt:Date.now()+30000}:{status:"free",tier:"free"}}}));
+  await rememberContext.route("**/api/auth/social/start",route=>{
+    const data=route.request().postDataJSON();
+    assert.equal(data.intent,"login");assert.ok(Object.hasOwn(people,data.provider));
+    rememberStarts.push(data.provider);
+    return route.fulfill({json:{ok:true,url:"https://pvyronpfhuirngqvmuhy.supabase.co/auth/v1/authorize?provider="+data.provider}});
+  });
+  await rememberContext.route("https://pvyronpfhuirngqvmuhy.supabase.co/**",route=>{
+    const provider=new URL(route.request().url()).searchParams.get("provider");assert.ok(Object.hasOwn(people,provider));activeProvider=provider;logoutGuest=false;
+    return route.fulfill({status:302,headers:{location:base+"/tools/my-profile?social=success"},body:""});
+  });
+  const rp=await rememberContext.newPage();
+  await rp.goto(base+"/tools/my-profile?social=success");
+  await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Satu"&&document.querySelector("#aryCompactMembershipStatus")?.textContent==="Pro");
+  await rp.locator("#aryCompactSwitch").click();
+  assert.equal(await rp.locator("#arySheetRemembered").isVisible(),false);
+  await rp.locator("#arySheetAdd").click();await rp.locator("#aryProfileSocial [data-social-provider=gitlab]").click();
+  await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Dua"&&document.querySelector("#aryCompactMembershipStatus")?.textContent==="Free");
+  for(const width of [320,393,1440]){
+    await rp.setViewportSize({width,height:852});
+    await rp.locator("#aryCompactSwitch").click();
+    assert.equal(await rp.locator("#arySheetName").innerText(),"Akun Dua");assert.equal(await rp.locator("#arySheetPackage").innerText(),"Free");
+    const saved=rp.locator(".ary-sheet-remembered-row");
+    assert.equal(await saved.count(),1);assert.equal(await saved.locator("b").innerText(),"Akun Satu");
+    assert.match(await saved.innerText(),/Masuk kembali · Google/);
+    assert.match(await saved.innerText(),/a•••@s•••\.test/);
+    assert.ok(!(await saved.innerText()).includes("Pro"),"Inactive rows never carry paid entitlement");
+    assert.equal(await rp.locator("#aryAccountSheet .ary-sheet-check").count(),1);
+    assert.ok(await rp.locator("#aryAccountSheet").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await rp.locator("#arySheetClose").click();await rp.waitForFunction(()=>!history.state?.aryProfileSheet);
+  }
+  const retained=await rp.evaluate(()=>JSON.parse(localStorage.getItem("aryanzz.profile.remembered.v1")));
+  assert.equal(retained.length,2);
+  assert.ok(retained.every(x=>Object.keys(x).sort().join(",")==="emailHint,key,name,provider"));
+  assert.ok(!JSON.stringify(retained).includes(people.google.email)&&!JSON.stringify(retained).includes(people.gitlab.email)&&!JSON.stringify(retained).includes(people.google.id)&&!JSON.stringify(retained).includes("Pro")&&!JSON.stringify(retained).includes("age"),"Only minimal masked local hints retained.");
+  await rp.reload();await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Dua");
+  allowGoogle=false;await rp.reload();await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Dua");
+  await rp.locator("#aryCompactSwitch").click();
+  assert.equal(await rp.locator(".ary-sheet-reauth").isDisabled(),true,"Disabled provider stays disabled on remembered row");assert.match(await rp.locator(".ary-sheet-reauth").innerText(),/belum tersedia/);
+  await rp.locator("#arySheetClose").click();await rp.waitForFunction(()=>!history.state?.aryProfileSheet);
+  assert.deepEqual(rememberStarts,["gitlab"]);
+  allowGoogle=true;await rp.reload();await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Dua");
+  await rp.locator("#aryCompactSwitch").click();await rp.locator(".ary-sheet-reauth").click();
+  await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Satu"&&document.querySelector("#aryCompactMembershipStatus")?.textContent==="Pro");
+  assert.deepEqual(rememberStarts,["gitlab","google"]);
+  await rp.locator("#aryCompactSwitch").click();
+  assert.equal(await rp.locator(".ary-sheet-remembered-row b").innerText(),"Akun Dua");
+  await rp.locator(".ary-sheet-forget").click();assert.equal(await rp.locator("#arySheetRemembered").isVisible(),false);
+  assert.equal(await rp.locator("#arySheetName").innerText(),"Akun Satu");assert.equal(await rp.locator("#arySheetPackage").innerText(),"Pro");
+  assert.deepEqual(rememberStarts,["gitlab","google"],"Forget sends no provider flow");
+  await rp.locator("#arySheetClose").click();await rp.waitForFunction(()=>!history.state?.aryProfileSheet);
+  await rp.reload();await rp.waitForFunction(()=>document.querySelector("#aryCompactName")?.textContent==="Akun Satu");
+  await rp.locator("#aryCompactSwitch").click();assert.equal(await rp.locator("#arySheetRemembered").isVisible(),false);
+  await rp.locator("#arySheetClose").click();await rp.waitForFunction(()=>!history.state?.aryProfileSheet);
+  logoutGuest=true;await rp.reload();await rp.waitForFunction(()=>document.querySelector("#aryCompactProfile")?.dataset.mode==="guest");
+  assert.equal(await rp.locator("#aryCompactSwitch").isVisible(),false);assert.equal(await rp.locator("#arySheetRemembered").isVisible(),false,"No account hints shown to ordinary guests");
+  console.log("PASS remembered profiles: two verified callbacks, browser reload, masked local hints only, inactive provider gating, provider reauthentication, current package isolation and local forget without server deletion.");
+  await rememberContext.close();
   const failContext=await browser.newContext({viewport:{width:320,height:852},isMobile:true,hasTouch:true});
   const failPage=await failContext.newPage();
   await failPage.goto(base+"/?social=provider");

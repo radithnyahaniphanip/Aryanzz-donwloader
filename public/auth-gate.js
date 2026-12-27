@@ -488,6 +488,70 @@ function glassAccountScene(kind){
   function setPackageStatus(value){
     for(const id of ["aryCompactMembershipStatus","arySheetPackage"]){const node=$(id);if(node)node.textContent=value;}
   }
+  const rememberedProfilesStorage="aryanzz.profile.remembered.v1";
+  const rememberedProviderNames=Object.freeze({google:"Google",github:"GitHub",discord:"Discord",azure:"Microsoft",gitlab:"GitLab",twitch:"Twitch",bitbucket:"Bitbucket",facebook:"Facebook"});
+  function safeRememberedName(value,provider){
+    const name=String(value||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,80);
+    // A provider may use an email as the display name. Do not retain it.
+    return name&&!/[^\s@]+@[^\s@]+/.test(name)?name:"Akun "+rememberedProviderNames[provider];
+  }
+  // A minimal masked hint distinguishes similarly named identities, without
+  // retaining the full login email (or local/device/account credentials).
+  function maskedRememberedEmail(value){
+    const match=String(value||"").match(/^([a-z0-9])[^@]*@([a-z0-9])[^@]*\.([a-z]{2,12})$/i);
+    return match?match[1]+"•••@"+match[2]+"•••."+match[3].toLowerCase():"";
+  }
+  function validMaskedRememberedEmail(value){return /^[a-z0-9]•••@[a-z0-9]•••\.[a-z]{2,12}$/i.test(String(value||""))?String(value):"";}
+  function readRememberedProfiles(){
+    try{
+      const raw=JSON.parse(localStorage.getItem(rememberedProfilesStorage)||"[]");
+      if(!Array.isArray(raw))return [];
+      const seen=new Set(),out=[];
+      for(const row of raw){
+        if(!row||!Object.hasOwn(rememberedProviderNames,row.provider)||!/^([a-f0-9]{64})$/.test(row.key||"")||seen.has(row.key))continue;
+        seen.add(row.key);
+        out.push({key:row.key,name:safeRememberedName(row.name,row.provider),provider:row.provider,emailHint:validMaskedRememberedEmail(row.emailHint)});
+        if(out.length===4)break;
+      }
+      return out;
+    }catch{return [];}
+  }
+  function writeRememberedProfiles(rows){
+    try{localStorage.setItem(rememberedProfilesStorage,JSON.stringify(rows.slice(0,4)));}catch{}
+  }
+  function rememberVerifiedProfile(user){
+    // The authenticated server response adds this hint only for a live
+    // member session and linked provider. Local/guest responses without
+    // the server hint never add a remembered entry.
+    if(!verifiedMember(user)||!/^([a-f0-9]{64})$/.test(user.rememberedProfileKey||"")||!Object.hasOwn(rememberedProviderNames,user.socialProvider))return;
+    const row={key:user.rememberedProfileKey,name:safeRememberedName(user.fullName||user.username,user.socialProvider),provider:user.socialProvider,emailHint:maskedRememberedEmail(user.email)};
+    const before=readRememberedProfiles(),after=[row,...before.filter(x=>x.key!==row.key)].slice(0,4);
+    if(JSON.stringify(before)!==JSON.stringify(after))writeRememberedProfiles(after);
+  }
+  function renderRememberedProfiles(user){
+    const wrap=$("arySheetRemembered"),list=$("arySheetRememberedList");if(!wrap||!list)return;
+    list.replaceChildren();
+    const verified=verifiedMember(user),key=String(user?.rememberedProfileKey||"");
+    const others=verified?readRememberedProfiles().filter(row=>row.key!==key):[];
+    wrap.hidden=!others.length;
+    if(!others.length)return;
+    for(const row of others){
+      const providerName=rememberedProviderNames[row.provider],available=config?.socialProviders?.[row.provider]===true;
+      const item=document.createElement("div");item.className="ary-sheet-remembered-row";
+      const reauth=document.createElement("button");reauth.type="button";reauth.className="ary-sheet-reauth";reauth.dataset.socialProvider=row.provider;reauth.dataset.profileSocial="true";reauth.disabled=!available;
+      reauth.setAttribute("aria-label","Masuk kembali untuk "+row.name+" melalui "+providerName);
+      const avatar=document.createElement("span");avatar.className="ary-sheet-remembered-avatar";avatar.setAttribute("aria-hidden","true");avatar.textContent=row.name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>Array.from(x)[0]).join("").toUpperCase()||"A";
+      const copy=document.createElement("span");copy.className="ary-sheet-remembered-copy";
+      const label=document.createElement("b");label.textContent=row.name;
+      const hint=document.createElement("small");hint.textContent=available?"Masuk kembali · "+providerName:"Metode masuk belum tersedia · "+providerName;
+      copy.append(label);if(row.emailHint){const email=document.createElement("small");email.textContent=row.emailHint;copy.append(email);}
+      copy.append(hint);reauth.append(avatar,copy);
+      reauth.addEventListener("click",()=>{if(config?.socialProviders?.[row.provider]===true){profileNewSlotRequested=false;void beginGoogle(reauth);}});
+      const forget=document.createElement("button");forget.type="button";forget.className="ary-sheet-forget";forget.textContent="×";forget.title="Lupakan dari daftar perangkat ini (akun tidak dihapus)";forget.setAttribute("aria-label","Lupakan "+row.name+" dari daftar perangkat");
+      forget.addEventListener("click",()=>{if(socialStartPending)return;writeRememberedProfiles(readRememberedProfiles().filter(x=>x.key!==row.key));renderRememberedProfiles(window.aryanzzAuthUser||null);const status=$("arySheetStatus");status.dataset.kind="info";status.setAttribute("role","status");status.textContent="Akun dilupakan di perangkat ini, bukan dihapus dari server.";});
+      item.append(reauth,forget);list.append(item);
+    }
+  }
   function paintAccountSheet(user){
     if(!$("arySheetCurrent"))return;
     const verified=verifiedMember(user);
@@ -495,6 +559,7 @@ function glassAccountScene(kind){
     $("arySheetName").textContent=verified?String(user.fullName||user.username||"Pengguna ARYANZZ"):"";
     $("arySheetAvatar").textContent=verified?$("aryCompactAvatar")?.textContent||"A":"";
     $("arySheetPackage").textContent=verified?$("aryCompactMembershipStatus")?.textContent||"Memeriksa paket…":"";
+    renderRememberedProfiles(user);
   }
   function showSheetStep(step){
     profileSwitchActive=step==="providers";
@@ -534,7 +599,7 @@ function glassAccountScene(kind){
   }
   function installSheet(shell){
     const sheet=document.createElement("dialog");sheet.id="aryAccountSheet";sheet.setAttribute("aria-labelledby","arySheetTitle");
-    sheet.innerHTML='<div class="ary-sheet-handle" aria-hidden="true"></div><header class="ary-sheet-header"><button type="button" id="arySheetBack" aria-label="Kembali ke pilihan akun" hidden>‹</button><h2 id="arySheetTitle">Ganti akun</h2><button type="button" id="arySheetClose" aria-label="Tutup pilihan akun">×</button></header><section id="arySheetAccount"><div id="arySheetCurrent" class="ary-sheet-current" hidden><span id="arySheetAvatar" aria-hidden="true"></span><div><b id="arySheetName"></b><small id="arySheetPackage" role="status"></small></div><span class="ary-sheet-check" aria-label="Akun aktif">✓</span></div><button type="button" id="arySheetAdd"><span aria-hidden="true">＋</span>Tambahkan akun <span aria-hidden="true">›</span></button><p id="aryCompactSwitchHint">Maksimal 3 akun tambahan per browser. Pilih akun sosial untuk masuk kembali ke akun lain.</p></section><section id="arySheetProviderPanel" hidden><div id="arySheetProviders"></div><p id="arySheetUnavailable" role="status" hidden>Metode masuk belum tersedia. Coba lagi saat jaringan stabil.</p></section><p id="arySheetStatus" role="alert"></p>';
+    sheet.innerHTML='<div class="ary-sheet-handle" aria-hidden="true"></div><header class="ary-sheet-header"><button type="button" id="arySheetBack" aria-label="Kembali ke pilihan akun" hidden>‹</button><h2 id="arySheetTitle">Ganti akun</h2><button type="button" id="arySheetClose" aria-label="Tutup pilihan akun">×</button></header><section id="arySheetAccount"><div id="arySheetCurrent" class="ary-sheet-current" hidden><span id="arySheetAvatar" aria-hidden="true"></span><div><b id="arySheetName"></b><small id="arySheetPackage" role="status"></small></div><span class="ary-sheet-check" aria-label="Akun aktif">✓</span></div><section id="arySheetRemembered" aria-label="Akun yang pernah masuk di browser ini" hidden><h3>Akun di perangkat ini</h3><div id="arySheetRememberedList"></div><p>Pilih akun yang benar pada halaman penyedia masuk.</p></section><button type="button" id="arySheetAdd"><span aria-hidden="true">＋</span>Tambahkan akun <span aria-hidden="true">›</span></button><p id="aryCompactSwitchHint">Maksimal 3 akun tambahan per browser. Pilih akun sosial untuk masuk kembali ke akun lain.</p></section><section id="arySheetProviderPanel" hidden><div id="arySheetProviders"></div><p id="arySheetUnavailable" role="status" hidden>Metode masuk belum tersedia. Coba lagi saat jaringan stabil.</p></section><p id="arySheetStatus" role="alert"></p>';
     shell.append(sheet);
     const style=document.createElement("style");style.id="aryAccountSheetStyle";style.textContent=`
       #aryAccountSheet{position:fixed!important;inset:auto 0 0!important;margin:0 auto!important;width:min(100%,480px)!important;max-width:100%!important;max-height:min(88vh,690px)!important;max-height:min(88dvh,690px)!important;overflow:auto!important;box-sizing:border-box!important;padding:12px 18px max(22px,env(safe-area-inset-bottom))!important;border:1px solid #bda2aa9c!important;border-radius:26px 26px 0 0!important;background:linear-gradient(145deg,#63545f,#433b45 86%)!important;color:#faf4ed!important;box-shadow:0 -8px 68px #26202675!important;overscroll-behavior:contain;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:14px!important}
@@ -553,11 +618,26 @@ function glassAccountScene(kind){
       #arySheetPackage{color:#e9d9d3;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
       #arySheetAvatar{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,#af8f99,#785d70);color:#fff4ea;font-size:20px;font-weight:700;border:1px solid #e3c4be75}
       #aryAccountSheet .ary-sheet-check{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#e9bea0;color:#392b29;font-weight:800;font-size:16px}
+      #arySheetRemembered{margin:14px 0 6px;min-width:0}
+      #arySheetRemembered h3{font-size:12px;color:#efded7;margin:0 0 8px;font-weight:650}
+      #arySheetRememberedList{display:grid;gap:7px}
+      #arySheetRemembered p{margin:8px 0 0;font-size:11px;line-height:1.45;color:#e9d9d3;overflow-wrap:anywhere}
+      .ary-sheet-remembered-row{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:6px;align-items:center;border:1px solid #c7adb055;border-radius:15px;background:#d8b9bc0f;padding:8px;min-width:0}
+      .ary-sheet-reauth{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:10px;min-width:0;width:100%;background:transparent;border:0;padding:4px;text-align:left;color:#faf4ed;cursor:pointer}
+      .ary-sheet-reauth:disabled{opacity:.65;cursor:default}
+      .ary-sheet-remembered-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-size:16px;font-weight:750;color:#fff3e9;background:linear-gradient(140deg,#8d7888,#6e5a68);border:1px solid #e3c4be4c}
+      .ary-sheet-remembered-copy{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+      .ary-sheet-remembered-copy b{font:650 14px/1.3 system-ui,sans-serif;color:#fff1e7}
+      .ary-sheet-remembered-copy small{font:400 11px/1.4 system-ui,sans-serif;color:#ebd7d2}
+      .ary-sheet-forget{width:34px;height:36px;border-radius:11px;background:#ead4ce10;border:1px solid #bda2aa45;color:#ebd5ce;font-size:20px;cursor:pointer}
+      @media(max-width:360px){.ary-sheet-reauth{grid-template-columns:36px minmax(0,1fr);gap:7px}.ary-sheet-remembered-avatar{width:36px;height:36px;font-size:14px}}
+
       #arySheetAdd{display:grid;grid-template-columns:26px minmax(0,1fr) 20px;align-items:center;gap:9px;text-align:left;width:100%;min-height:50px;margin:12px 0 9px;padding:10px 12px!important;border:1px solid #e2c0ad66;border-radius:15px;background:linear-gradient(130deg,#e9bea035,#d1b0be15);color:#fff0e4;font:650 14px system-ui,sans-serif;cursor:pointer}
       #arySheetAdd span:last-child{text-align:right;font-size:24px;line-height:1}
       #aryCompactSwitchHint,#arySheetUnavailable,#arySheetStatus{font-size:12px;line-height:1.45;margin:10px 0 0;color:#e9d9d3;overflow-wrap:anywhere}
       #arySheetStatus:empty{display:none!important}
       #arySheetStatus:not(:empty){padding:10px 12px;border-radius:12px;border:1px solid #e7a7a970;background:#d7868622;color:#ffe1dc}
+      #arySheetStatus[data-kind="info"]{border-color:#cbb6b25c;background:#cbb6b218;color:#f1e0d3}
       #aryAccountSheet button:focus-visible{outline:2px solid #ffe0c5!important;outline-offset:2px}
       #aryAccountSheet button:active:not(:disabled){transform:scale(.985)}
       @keyframes arySheetRise{from{opacity:.5;transform:translateY(18px)}to{opacity:1;transform:none}}
@@ -577,6 +657,7 @@ function glassAccountScene(kind){
     sheet.addEventListener("click",event=>{if(event.target!==sheet)return;const r=sheet.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeSheet();});
     window.addEventListener("popstate",()=>{if(sheetOpen()&&!history.state?.aryProfileSheet)closeSheet({fromHistory:true});});
     window.addEventListener("pageshow",event=>{if(event.persisted&&sheetOpen())closeSheet({navigating:true,restoreFocus:false});});
+    window.addEventListener("storage",event=>{if(event.key===rememberedProfilesStorage&&sheetOpen())renderRememberedProfiles(window.aryanzzAuthUser||null);});
   }
   function paintCompactProfile(user){
     const shell=$("aryCompactProfile");if(!shell)return;
@@ -588,7 +669,7 @@ function glassAccountScene(kind){
     $("aryAccountOpen").textContent="Pulihkan paket lama";
     if(sheetOpen()&&(!verifiedMember(user)||String(user.id)!==sheetOwner))closeSheet({restoreFocus:false});
     for(const id of ["aryCompactAdd","aryCompactSwitch"]){const action=$(id);if(action)action.hidden=!verifiedMember(user);}
-    updateProfileSocial(user);paintAccountSheet(user);
+    rememberVerifiedProfile(user);updateProfileSocial(user);paintAccountSheet(user);
     const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
     updateLegacyRecoveryAccess(user);
     $("aryCompactMembership").hidden=!member;
@@ -1286,7 +1367,7 @@ function glassAccountScene(kind){
     if(socialStartPending||!config?.socialProviders?.[provider])return;
     if(pendingSocialLink){paintPendingSocialLink(false);clearPendingSocialUrl();}
     clearSocialNotice();
-    if(sheetOpen())$("arySheetStatus").textContent="";
+    if(sheetOpen()){const sheetStatus=$("arySheetStatus");sheetStatus.textContent="";delete sheetStatus.dataset.kind;sheetStatus.setAttribute("role","alert");}
     socialStartPending=true;
     socialStartControls=[...document.querySelectorAll("[data-social-provider],[data-social-link]")].map(node=>[node,node.disabled]);
     if(!socialStartControls.some(([node])=>node===button))socialStartControls.push([button,button.disabled]);
