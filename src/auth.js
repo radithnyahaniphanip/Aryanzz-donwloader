@@ -460,18 +460,29 @@ function isSwitchLimit(error){return String(error?.message||"").includes(SWITCH_
 // exceed the quota, and a failing statement rolls its new identity back.
 async function ensureSwitchLedger(db,lockHash){
  const rootExpr="COALESCE((SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=NEW.lock_hash),NEW.lock_hash)";
- const insertLock="INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT "+rootExpr+",NEW.user_id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+rootExpr+") THEN 1 ELSE 0 END WHERE EXISTS(SELECT 1 FROM auth_users WHERE id=NEW.user_id AND role='member');";
+ const insertLock="INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT "+rootExpr+",NEW.user_id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_counters WHERE root_hash="+rootExpr+" AND started=1) THEN 1 ELSE 0 END WHERE EXISTS(SELECT 1 FROM auth_users WHERE id=NEW.user_id AND role='member');";
  const promoteRoot="COALESCE(l.root_hash,d.lock_hash)";
- const existing=await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='auth_switch_member_promote'").first();
+ const existing=await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='auth_switch_counter_charge'").first();
  if(!existing)await db.batch([
    db.prepare("CREATE TABLE IF NOT EXISTS auth_device_slot_lineage (slot_hash TEXT PRIMARY KEY,root_hash TEXT NOT NULL,created_at INTEGER NOT NULL)"),
    db.prepare("CREATE INDEX IF NOT EXISTS auth_device_slot_root_idx ON auth_device_slot_lineage(root_hash)"),
    db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_roots(root_hash TEXT PRIMARY KEY)"),
    db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_members(root_hash TEXT NOT NULL,user_id TEXT NOT NULL,charged INTEGER NOT NULL CHECK(charged IN (0,1)),PRIMARY KEY(root_hash,user_id))"),
-   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_limit BEFORE INSERT ON auth_switch_members WHEN NEW.charged=1 AND NOT EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash=NEW.root_hash AND user_id=NEW.user_id) AND (SELECT COALESCE(SUM(charged),0) FROM auth_switch_members WHERE root_hash=NEW.root_hash)>=3 BEGIN SELECT RAISE(ABORT,'DEVICE_ACCOUNT_SWITCH_LIMIT'); END"),
+   // A root counter contains no account identifier. Account deletion erases
+   // auth_switch_members, but never resets this recognition-based limit.
+   db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_counters(root_hash TEXT PRIMARY KEY,charged INTEGER NOT NULL CHECK(charged>=0),started INTEGER NOT NULL CHECK(started IN (0,1)))"),
+   // Existing 8894 deployments already have the ledger. Backfill only
+   // surviving rows: do not invent history erased before this upgrade.
+   db.prepare("INSERT INTO auth_switch_counters(root_hash,charged,started) SELECT root_hash,SUM(charged),1 FROM auth_switch_members GROUP BY root_hash ON CONFLICT(root_hash) DO UPDATE SET charged=MAX(auth_switch_counters.charged,excluded.charged),started=1"),
+   db.prepare("DROP TRIGGER IF EXISTS auth_switch_limit"),
+   db.prepare("DROP TRIGGER IF EXISTS auth_switch_lock_insert"),
+   db.prepare("DROP TRIGGER IF EXISTS auth_switch_lock_change"),
+   db.prepare("DROP TRIGGER IF EXISTS auth_switch_member_promote"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_limit BEFORE INSERT ON auth_switch_members WHEN NEW.charged=1 AND NOT EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash=NEW.root_hash AND user_id=NEW.user_id) AND COALESCE((SELECT charged FROM auth_switch_counters WHERE root_hash=NEW.root_hash),0)>=3 BEGIN SELECT RAISE(ABORT,'DEVICE_ACCOUNT_SWITCH_LIMIT'); END"),
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_counter_charge AFTER INSERT ON auth_switch_members BEGIN INSERT INTO auth_switch_counters(root_hash,charged,started) VALUES(NEW.root_hash,NEW.charged,1) ON CONFLICT(root_hash) DO UPDATE SET charged=auth_switch_counters.charged+excluded.charged,started=1; END"),
    db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_lock_insert AFTER INSERT ON auth_device_lock_accounts BEGIN "+insertLock+" END"),
    db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_lock_change AFTER UPDATE OF user_id ON auth_device_lock_accounts WHEN OLD.user_id<>NEW.user_id BEGIN "+insertLock+" END"),
-   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_member_promote AFTER UPDATE OF role ON auth_users WHEN NEW.role='member' AND OLD.role='guest' BEGIN INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT DISTINCT "+promoteRoot+",NEW.id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+promoteRoot+") THEN 1 ELSE 0 END FROM auth_device_lock_accounts d LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=d.lock_hash WHERE d.user_id=NEW.id; END")
+   db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_member_promote AFTER UPDATE OF role ON auth_users WHEN NEW.role='member' AND OLD.role='guest' BEGIN INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT DISTINCT "+promoteRoot+",NEW.id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_counters WHERE root_hash="+promoteRoot+" AND started=1) THEN 1 ELSE 0 END FROM auth_device_lock_accounts d LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=d.lock_hash WHERE d.user_id=NEW.id; END")
  ]);
  if(!lockHash)return null;
  const row=await db.prepare("SELECT COALESCE(l.root_hash,?1) AS root_hash,r.root_hash AS initialized FROM (SELECT 1) x LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=?1 LEFT JOIN auth_switch_roots r ON r.root_hash=COALESCE(l.root_hash,?1)").bind(lockHash).first();
@@ -489,7 +500,7 @@ async function switchAllowance(request,env,target=""){
  const lock=deviceLockTokenFrom(request);
  if(!lock)return true;
  const db=env.AUTH_DB,root=await ensureSwitchLedger(db,await digest(lock.toLowerCase()));
- const state=await db.prepare("SELECT COALESCE(SUM(charged),0) AS n,MAX(CASE WHEN user_id=?2 THEN 1 ELSE 0 END) AS known FROM auth_switch_members WHERE root_hash=?1").bind(root,target).first();
+ const state=await db.prepare("SELECT COALESCE((SELECT charged FROM auth_switch_counters WHERE root_hash=?1),0) AS n,EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash=?1 AND user_id=?2) AS known").bind(root,target).first();
  return Number(state?.n||0)<ACCOUNT_SWITCH_LIMIT||Number(state?.known||0)===1;
 }
 async function newSignupGuest(request,env,verifiedTarget=""){
@@ -1536,7 +1547,7 @@ export async function handleAuthRequest(request, env) {
       message: loginReady ? (registrationReady?"Pendaftaran langsung dengan ID ARYANZZ dan password siap, tanpa OTP, nomor HP atau email.":"Login online siap. Pendaftaran akun baru dimatikan.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
-  if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
+  if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env,()=>ensureSwitchLedger(env.AUTH_DB,null));
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
   if (path === "/api/auth/guest/claim" && request.method === "POST") {
     if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")
