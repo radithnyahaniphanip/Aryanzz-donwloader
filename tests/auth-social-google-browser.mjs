@@ -95,10 +95,16 @@ try {
    assert.equal(await page.locator("#aryRegisterForm [data-ary-google]").isVisible(),false);
    assert(await signin.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
-  await page.locator("#aryLoginForm [data-ary-google]").click();
-  await page.waitForFunction(()=>document.querySelector("#aryLoginForm [data-social-provider=discord]")?.disabled===true);
-  await page.locator("#aryLoginForm [data-social-provider=discord]").dispatchEvent("click");
-  await page.locator("#aryRegisterForm [data-social-provider=github]").dispatchEvent("click");
+  await page.evaluate(()=>window.ARYANZZAccount.close());
+  await page.goto(`http://127.0.0.1:${server.address().port}/tools/my-profile`);
+  await page.locator("#aryProfileSocial").waitFor();
+  assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"Opening Profile never forces a signup modal");
+  assert.equal(await page.locator("#aryProfileSocial button:visible").count(),3);
+  assert.equal(await page.locator("#aryAccountOpen").innerText(),"Pulihkan akun lama");
+  await page.locator("#aryProfileSocial [data-social-provider=google]").click();
+  await page.waitForFunction(()=>document.querySelector("#aryProfileSocial [data-social-provider=discord]")?.disabled===true);
+  await page.locator("#aryProfileSocial [data-social-provider=discord]").dispatchEvent("click");
+  await page.locator("#aryProfileSocial [data-social-provider=github]").dispatchEvent("click");
   releaseStart();
   await page.getByRole("heading",{name:"Google test destination"}).waitFor();
   assert.equal(started,1);
