@@ -90,7 +90,45 @@ try {
   await page.setViewportSize({width:393,height:852});
   if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/profile-guest.png"});
   await page.locator("#aryAccountOpen").tap();assert.equal(await page.locator("#aryAuthTabs").isVisible(),false,"Old-account recovery hides signup/login tabs");
-  await page.evaluate(()=>window.ARYANZZAccount.close());
+  assert.equal(await page.locator("#aryAuthTitle").innerText(),"Pulihkan akun lama");
+  assert.equal(await page.locator("#aryRecoveryGlyph").isVisible(),true);
+  assert.equal(await page.locator(".ary-auth-aside .g-sculpture").isVisible(),false);
+  assert.equal(await page.locator(".ary-auth-brand b").isVisible(),false);
+  assert.equal(await page.locator("#aryLoginIdentifier").isVisible(),true);
+  assert.equal(await page.locator("#aryLoginPassword").getAttribute("type"),"password");
+  assert.equal(await page.locator("#aryForgotPassword").isVisible(),true);
+  for(const width of [320,360,390,1440]){
+    await page.setViewportSize({width,height:852});
+    await page.waitForFunction(()=>document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.target?.closest("#aryAuthGate")).length===0);
+    const layout=await page.locator("#aryAuthGate .ary-auth-shell").evaluate(el=>{
+      const r=el.getBoundingClientRect(),glyph=el.querySelector("#aryRecoveryGlyph").getBoundingClientRect(),close=el.querySelector("#aryAuthClose").getBoundingClientRect();
+      return {fits:r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1,centered:Math.abs(r.x+r.width/2-innerWidth/2)<2,visualCentered:Math.abs(glyph.x+glyph.width/2-r.x-r.width/2)<2,accessibleClose:close.width>=38&&close.height>=38&&close.right<=r.right};
+    });
+    assert.deepEqual(layout,{fits:true,centered:true,visualCentered:true,accessibleClose:true},"Recovery centered and fits "+width);
+  }
+  await page.setViewportSize({width:320,height:852});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await page.locator("#aryAuthGate .ary-auth-shell").evaluate(el=>getComputedStyle(el).animationName),"none");
+  assert.equal(await page.locator("#aryRecoveryGlyph").evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.locator("#aryLoginPassword").fill("PasswordFixture!2026");
+  await page.locator("#aryLoginEye").tap();assert.equal(await page.locator("#aryLoginPassword").getAttribute("type"),"text");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#aryAuthGate").isVisible(),false);
+  assert.equal(await page.locator("#aryAccountOpen").evaluate(el=>document.activeElement===el),true);
+  await page.locator("#aryAccountOpen").tap();
+  assert.equal(await page.locator("#aryLoginPassword").inputValue(),"");
+  assert.equal(await page.locator("#aryLoginPassword").getAttribute("type"),"password");
+  await page.locator("#aryForgotPassword").tap();
+  assert.equal(await page.locator("#aryResetStartForm").isVisible(),true);
+  assert.equal(await page.locator("#aryAuthTitle").innerText(),"Atur ulang password");
+  assert.equal(await page.locator("#aryResetEmail").isVisible(),true);
+  assert.equal(await page.locator("#aryResetEmailHint").isVisible(),true);
+  await page.locator("#aryBackToLogin").tap();
+  assert.equal(await page.locator("#aryAuthTitle").innerText(),"Pulihkan akun lama");
+  await page.locator("#aryAuthClose").tap();
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.setViewportSize({width:393,height:852});
+  console.log("PASS compact Recovery centered at 320/360/390/1440, keyboard close/restore, reduced motion, password conceal/clear and reset navigation.");
   await page.evaluate(()=>window.ARYANZZAccount.open("register"));
   await page.waitForFunction(() => /^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value));
   const paint = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
