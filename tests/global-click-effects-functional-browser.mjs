@@ -3,6 +3,7 @@ import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import path from "node:path";
+import {inlineReleaseTheme} from "../scripts/inline-release-theme.mjs";
 const root=fileURLToPath(new URL("../public/",import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
 const MIME={".js":"text/javascript",".css":"text/css",".html":"text/html",".json":"application/json",".svg":"image/svg+xml",".webp":"image/webp",".woff2":"font/woff2",".wav":"audio/wav"};
@@ -20,7 +21,7 @@ const server=createServer(async(req,res)=>{try{
  const name=p==="/"||p.startsWith("/tools")?"index.html":p==="/effects-animation"?"effects-animation.html":p==="/panduan"?"panduan.html":p.slice(1);
  const file=path.resolve(root,name);if(!file.startsWith(root))throw Error("invalid fixture path");
  const b=await readFile(file);res.setHeader("content-type",MIME[path.extname(file)]||"application/octet-stream");
- res.end(name.endsWith(".html")?b.toString().replaceAll("__ARYANZZ_VERSION__","2.0.8900"):b);
+ res.end(name.endsWith(".html")?(url.searchParams.get("qaBuilt")==="1"?inlineReleaseTheme(b.toString(),root):b.toString()).replaceAll("__ARYANZZ_VERSION__","2.0.8900"):b);
 }catch{res.statusCode=404;res.end("not found")}});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
@@ -36,39 +37,68 @@ try{
  // cover stylesheet and the normal final palette never arrive. The inline
  // shell must still render a usable warm catalog; then restore assets and
  // verify search/navigate without stale fallback or a reload loop.
- for(const width of [320,360,390]){
-  const cold=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+ const coldCases=[
+  {width:320,paths:["/workspace-tools.css","/tool-model-covers.css","/ary-neutral-surfaces.css"],built:false},
+  {width:360,paths:["/workspace-tools.css"],built:true},
+  {width:360,paths:["/tool-scene-motion.css"],built:true},
+  {width:360,paths:["/tool-model-covers.css"],built:true},
+  {width:360,paths:["/workspace-tools.css","/tool-scene-motion.css"],built:true},
+  {width:390,paths:[],built:true}
+ ];
+ for(const {width,paths,built} of coldCases){
+  const cold=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:"block"});
   try{
    let block=true;const failed=new Set();
+   // A delayed Android intersection observer must never hide the heading or
+   // cards indefinitely; leave the real reveal classes pending on this page.
+   await cold.addInitScript(()=>{
+    const Native=window.IntersectionObserver;
+    if(Native)window.IntersectionObserver=class extends Native{
+     constructor(cb,opts){super((entries,observer)=>{
+      const ready=entries.filter(entry=>!entry.target.closest("#allTools"));
+      if(ready.length)cb(ready,observer);
+     },opts)}
+    }
+   });
    await cold.route("**/*",r=>{
     const u=new URL(r.request().url());
     if(!r.request().url().startsWith(origin)&&!r.request().url().startsWith("blob:"))return r.abort();
-    if(block&&["/workspace-tools.css","/tool-model-covers.css","/ary-neutral-surfaces.css"].includes(u.pathname)){failed.add(u.pathname);return r.abort("failed")}
+    if(block&&paths.includes(u.pathname)){failed.add(u.pathname);return r.abort("failed")}
     return r.continue();
    });
-   const p=await cold.newPage();await p.goto(origin);
+   const p=await cold.newPage();await p.goto(origin+(built?"/?qaBuilt=1":"/"));
    await p.locator('nav [data-nav="allTools"]').click({force:true});
    await p.locator("#allTools").waitFor({state:"visible"});
    await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+   await p.locator("#toolGrid>.tool.ary-guide-hub-card .ary-tool-cover[data-semantic-detail]").waitFor({state:"visible"});
    const visual=await p.evaluate(()=>{
     const q=s=>document.querySelector(s),box=s=>q(s).getBoundingClientRect(),css=s=>getComputedStyle(q(s));
-    return {iconWidth:box(".ary-catalog-search>svg").width,iconHeight:box(".ary-catalog-search>svg").height,searchHeight:box(".ary-catalog-search").height,searchBackground:css(".ary-catalog-search").backgroundColor,iconColor:css(".ary-catalog-search>svg").color,activeColor:css('[data-tool-filter="all"]').backgroundColor,heading:css(".v674-tools-head h2").color,cardBackground:css("#toolGrid>.tool").backgroundImage,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+    const grid=box("#toolGrid"),effect=box("#aryEffectMenu"),search=box(".ary-catalog-search"),head=box(".v674-tools-head"),title=box(".v674-tools-head h2"),card=box("#toolGrid>.tool"),cover=box(".ary-guide-hub-card .ary-tool-cover"),micro=box(".ary-guide-hub-card .ary-scene-micro");
+    const others=[...document.querySelectorAll("#toolGrid>.tool")].slice(0,2).map(el=>({x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,w:el.getBoundingClientRect().width}));
+    const contained=micro.left>=cover.left-1&&micro.right<=cover.right+1&&micro.top>=cover.top-1&&micro.bottom<=cover.bottom+1;
+    return {iconWidth:box(".ary-catalog-search>svg").width,iconHeight:box(".ary-catalog-search>svg").height,searchHeight:search.height,searchBackground:css(".ary-catalog-search").backgroundColor,iconColor:css(".ary-catalog-search>svg").color,activeColor:css('[data-tool-filter="all"]').backgroundColor,heading:css(".v674-tools-head h2").color,headingOpacity:css(".v674-tools-head").opacity,headingHeight:head.height,headingTop:head.top,searchTop:search.top,headingGap:search.top-title.bottom,cardBackground:css("#toolGrid>.tool").backgroundImage,coverBackground:css(".ary-guide-hub-card .ary-tool-cover").backgroundImage,oldArt:css(".ary-guide-hub-card .ary-tool-cover>svg:not(.ary-scene-micro)").display,contained,tracks:css("#toolGrid").gridTemplateColumns.split(/\s+/).length,gridWidth:grid.width,effectWidth:effect.width,searchWidth:search.width,firstCardWidth:card.width,others,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
    });
-   assert.ok(failed.has("/workspace-tools.css")&&failed.has("/ary-neutral-surfaces.css"),"fixture blocked exact CSS paths");
+   assert.ok(paths.every(path=>failed.has(path)),JSON.stringify([...failed]));
    assert.ok(visual.iconWidth===22&&visual.iconHeight===22&&visual.searchHeight<65,JSON.stringify(visual));
    assert.equal(visual.searchBackground,"rgb(61, 57, 65)");
    assert.equal(visual.iconColor,"rgb(233, 190, 160)");
    assert.equal(visual.activeColor,"rgb(233, 190, 160)");
    assert.equal(visual.heading,"rgb(247, 212, 189)");
+   assert.equal(visual.headingOpacity,"1");
+   assert.ok(visual.headingTop>=-1&&visual.headingHeight<100&&visual.headingGap<65&&visual.searchTop<160,JSON.stringify(visual));
    assert.ok(visual.cardBackground.includes("rgb(73, 65, 74)")&&visual.scrollWidth<=visual.viewport+1,JSON.stringify(visual));
+   assert.ok(visual.tracks===2&&visual.effectWidth>=visual.gridWidth-2&&visual.gridWidth>=visual.searchWidth-2,JSON.stringify(visual));
+   assert.ok(Math.abs(visual.others[0].y-visual.others[1].y)<2&&visual.others[1].x>visual.others[0].x&&visual.firstCardWidth>=visual.gridWidth*.45,JSON.stringify(visual));
+   assert.ok(visual.contained&&visual.oldArt==="none"&&visual.coverBackground.includes("rgb(143, 119, 92)"),JSON.stringify(visual));
    await p.locator("#toolSearch").fill("efek");await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
    await p.locator('[data-tool-filter="creative"]').click();assert.equal(await p.locator("#toolEmpty").isVisible(),false);
    block=false;await p.reload();if(!await p.locator("#allTools").isVisible())await p.locator('nav [data-nav="allTools"]').click({force:true});
    await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
    await p.locator("#toolSearch").fill("animasi tombol");await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
    await p.locator("#toolGrid #aryEffectMenu").click();await p.waitForURL(origin+"/effects-animation");
+   await p.locator("#effectsGrid .effect-card").first().waitFor();
    assert.equal(await p.locator("#effectsGrid .effect-card").count(),100);
-   console.log("PASS cold/failed CSS fallback and restored catalog",width,JSON.stringify(visual));
+   console.log("PASS catalog layout and recovery",width,built?"built":"source",JSON.stringify(paths),JSON.stringify(visual));
   }finally{await cold.close()}
  }
  const studio=await context.newPage();await studio.goto(origin+"/effects-animation");
