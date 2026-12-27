@@ -22,7 +22,7 @@ const selectedPlatform=()=>window.aryanzzSelectedPlatform?.()||"all";
 const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;next.disabled=false;current=null;seenItems.clear();};
 function activate(shouldActivate=true){
  if(shouldActivate){
-  if(!modeOn){reset();document.dispatchEvent(new Event("aryanzz:platform-change"));document.dispatchEvent(new Event("aryanzz:playlist-mode"));setStatus("Cari playlist melalui tautan atau judul.");}
+  if(!modeOn){reset();document.dispatchEvent(new Event("aryanzz:playlist-mode"));setStatus("Cari playlist melalui tautan atau judul.");}
   modeOn=true;
   window.ARYANZZPlaylistMode=true;
   document.body.dataset.aryanzzMediaMode="playlist";
