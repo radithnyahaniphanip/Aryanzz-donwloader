@@ -160,3 +160,89 @@
 #aryNotifications #aryNotifCheckUpdate{min-height:44px;margin:5px 0 0;flex:1 0 100%;white-space:normal}
 #aryNotifications #aryNotifCheckState:empty{display:none}
 #aryNotifications #aryNotifCheckUpdate:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Security workspace: warm premium glass, compact at 320px, and clear
+   semantic status. No animated threat counters or decorative scan loops. */
+html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel{
+ --prv-text:#fff4ec;--prv-muted:#e6d4c9;--prv-accent:#f2c8ac;--prv-line:rgba(235,195,175,.28);
+ color:var(--prv-text)!important;max-width:1000px;min-width:0;
+ background:linear-gradient(145deg,rgba(77,64,75,.62),rgba(48,43,53,.74))!important;
+ border:1px solid var(--prv-line)!important;border-radius:25px!important;
+ padding:clamp(12px,3vw,26px)!important;box-sizing:border-box;
+}
+html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel *{box-sizing:border-box;min-width:0}
+#privacy#privacy .ary-privacy-heading{margin:0 0 16px;padding:0}
+#privacy#privacy .ary-privacy-heading-identity,.ary-privacy-section-title{display:flex;align-items:center;gap:12px;min-width:0}
+#privacy#privacy .ary-privacy-heading h2{font-size:clamp(23px,4vw,32px);line-height:1.12;margin:0;color:var(--prv-text)}
+#privacy#privacy .ary-privacy-heading p{color:var(--prv-muted);margin:6px 0 0;font-size:13px;opacity:1}
+#privacy#privacy .ary-privacy-icon{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--prv-line);border-radius:15px;background:linear-gradient(145deg,#f1c5aa35,#c7a4b51c);color:var(--prv-accent)}
+#privacy#privacy .ary-privacy-heading .ary-privacy-icon{flex-basis:52px;width:52px;height:52px;border-radius:19px;box-shadow:inset 0 1px 0 #fff1}
+#privacy#privacy .ary-privacy-icon svg{width:23px;height:23px}
+#privacy#privacy .ary-privacy-heading .ary-privacy-icon svg{width:28px;height:28px}
+html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel .ary-privacy-setting{
+ margin:0;padding:17px;border:1px solid var(--prv-line)!important;border-radius:19px;
+ background:linear-gradient(145deg,rgba(107,85,96,.62),rgba(66,57,68,.88))!important;
+ box-shadow:inset 0 1px 0 #ffffff10,0 8px 24px #211b261c;color:var(--prv-text)!important;
+}
+#privacy#privacy .ary-privacy-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#privacy#privacy .ary-privacy-setting h3{color:var(--prv-text);font-size:16px;line-height:1.35;margin:0}
+#privacy#privacy .ary-privacy-setting p{font-size:13px;line-height:1.6;color:var(--prv-muted)!important;opacity:1;margin:10px 0}
+#privacy#privacy .ary-privacy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#privacy#privacy .ary-privacy-notifications{grid-column:1/-1}
+#privacy#privacy .ary-privacy-actions{display:flex;flex-wrap:wrap;gap:8px}
+html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel .tag{
+ min-height:44px!important;font-size:12px!important;margin:0!important;padding:10px 13px!important;
+ border:1px solid var(--prv-line)!important;border-radius:13px!important;
+ background:linear-gradient(145deg,#e8b89a29,#a88a9d24)!important;color:var(--prv-text)!important;
+ text-align:center;white-space:normal;max-width:100%;font-weight:750;
+ transition:background .18s ease,transform .18s ease;
+}
+#privacy#privacy .ary-privacy-notif-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#privacy#privacy .ary-privacy-notif-trigger svg{width:19px;height:19px}
+#privacy#privacy .tag:active{transform:scale(.97)}
+#privacy#privacy .tag:disabled{opacity:.65;cursor:wait}
+#privacy#privacy .ary-privacy-metrics{gap:8px;margin:14px 0 9px}
+html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel .ary-privacy-metrics>div{
+ display:grid;gap:6px;align-content:start;padding:13px 12px;border-radius:14px;border:1px solid var(--prv-line)!important;
+ background:rgba(44,38,48,.42)!important;
+}
+#privacy#privacy .ary-privacy-metrics small{margin:0;line-height:1.3;font-size:11px;color:var(--prv-muted)!important}
+#privacy#privacy .ary-privacy-metrics b{font-size:13px;line-height:1.35;color:var(--prv-text)!important;overflow-wrap:anywhere}
+#privacy#privacy .ary-privacy-metrics>div[data-tone="good"] b{color:#b9efd9!important}
+#privacy#privacy .ary-privacy-metrics>div[data-tone="warn"] b{color:#ffdb9e!important}
+#privacy#privacy .ary-privacy-metrics>div[data-tone="good"]{box-shadow:inset 3px 0 #84cdb0}
+#privacy#privacy .ary-privacy-metrics>div[data-tone="warn"]{box-shadow:inset 3px 0 #dcad71}
+#privacy#privacy .ary-privacy-safety{border-top:1px solid var(--prv-line);margin-top:14px;padding-top:10px;color:var(--prv-muted);font-size:13px;line-height:1.6}
+#privacy#privacy .ary-privacy-safety summary{cursor:pointer;color:var(--prv-accent)!important;font-weight:750;padding:7px 0}
+#privacy#privacy .ary-privacy-safety ul{margin:7px 0 0;padding-inline-start:20px;display:grid;gap:5px}
+#privacy#privacy .ary-privacy-toggle{justify-content:space-between;padding:11px 12px;border:1px solid var(--prv-line);border-radius:13px;margin-top:12px;font-size:14px;font-weight:700;background:#2c26342b}
+#privacy#privacy .ary-privacy-toggle input{flex:0 0 46px;width:46px;height:26px;appearance:none;-webkit-appearance:none;border:1px solid #ab8e9b;border-radius:30px;background:#4a424c;position:relative;cursor:pointer;transition:background .2s ease}
+#privacy#privacy .ary-privacy-toggle input:before{content:"";position:absolute;left:3px;top:3px; width:18px;height:18px;border-radius:50%;background:#fff5ed;transition:transform .2s ease}
+#privacy#privacy .ary-privacy-toggle input:checked{background:#9f6f57;border-color:#f0c09f}
+#privacy#privacy .ary-privacy-toggle input:checked:before{transform:translateX(20px)}
+#privacy#privacy .ary-privacy-status{min-height:0;margin:10px 0 0;line-height:1.5;font-weight:700;color:#b9efd9}
+#privacy#privacy .ary-privacy-status:empty{display:none}
+#privacy#privacy .ary-privacy-status[data-tone="warn"]{color:#ffdb9e}
+#privacy#privacy :is(.tag,input,summary):focus-visible{outline:2px solid #f8d4ad!important;outline-offset:3px}
+#privacy#privacy:not([hidden]) .ary-privacy-heading-identity{animation:prvEnter .28s ease-out both}
+@keyframes prvEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:600px){
+ #privacy#privacy .ary-privacy-grid{grid-template-columns:minmax(0,1fr)}
+ #privacy#privacy .ary-privacy-metrics{grid-template-columns:minmax(0,1fr)}
+ html body #toolsArea#toolsArea #privacy#privacy.ary-privacy-panel .ary-privacy-metrics>div{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);align-items:center;padding:11px 12px}
+ #privacy#privacy .ary-privacy-heading-row{align-items:flex-start}
+ #privacy#privacy .ary-privacy-notif-trigger{min-width:0}
+ #privacy#privacy .ary-privacy-setting{padding:14px}
+}
+@media(max-width:360px){#privacy#privacy .ary-privacy-heading-identity{gap:8px}#privacy#privacy .ary-privacy-heading .ary-privacy-icon{flex-basis:42px;width:42px;height:42px}}
+@media(prefers-reduced-motion:reduce){#privacy#privacy *,#privacy#privacy *:before{animation:none!important;transition:none!important}}
+html[data-ary-ui="glass"] body #aryNotifications#aryNotifications.ary-notifications-panel{
+ background:linear-gradient(155deg,rgba(82,68,80,.98),rgba(54,47,59,.98))!important;
+ border-color:#e6bda85c!important;color:#fff3ea!important;
+}
+html[data-ary-ui="glass"] body #aryNotifications#aryNotifications :is(.ary-notif-item,.ary-notif-overview>div,.ary-notif-build){
+ background:linear-gradient(145deg,rgba(110,85,98,.6),rgba(64,54,67,.86))!important;border-color:#e4bfa54a!important;
+}
+html[data-ary-ui="glass"] body #aryNotifications#aryNotifications .ary-notif-actions button.active{
+ background:linear-gradient(135deg,#a4765e,#805f76)!important;color:#fff8ee!important;border-color:#e4bfa57d!important;
+}
