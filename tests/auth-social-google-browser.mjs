@@ -71,9 +71,9 @@ let browser;
 try {
   browser = await chromium.launch({executablePath:process.env.ARYANZZ_TAP_CHROME||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
   const context = await browser.newContext({viewport:{width:393,height:852}, isMobile:true, hasTouch:true});
-  let started=0;await context.route("**/*", async route=>{
+  let started=0,releaseStart;const startHold=new Promise(resolve=>{releaseStart=resolve});await context.route("**/*", async route=>{
  const u=new URL(route.request().url());
- if(u.pathname==="/api/auth/social/start"){assert.equal(route.request().method(),"POST");assert.deepEqual(route.request().postDataJSON(),{provider:"google",intent:"login"});started++;return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,url:"https://pvyronpfhuirngqvmuhy.supabase.co/auth/v1/authorize?provider=google"})});}
+ if(u.pathname==="/api/auth/social/start"){assert.equal(route.request().method(),"POST");assert.deepEqual(route.request().postDataJSON(),{provider:"google",intent:"login"});started++;await startHold;return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,url:"https://pvyronpfhuirngqvmuhy.supabase.co/auth/v1/authorize?provider=google"})});}
  if(u.hostname==="pvyronpfhuirngqvmuhy.supabase.co")return route.fulfill({status:200,contentType:"text/html",body:"<h1>Google test destination</h1>"});
  return u.hostname==="127.0.0.1"?route.continue():route.abort();
  });
@@ -96,6 +96,10 @@ try {
    assert(await signin.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
   await page.locator("#aryLoginForm [data-ary-google]").click();
+  await page.waitForFunction(()=>document.querySelector("#aryLoginForm [data-social-provider=discord]")?.disabled===true);
+  await page.locator("#aryLoginForm [data-social-provider=discord]").dispatchEvent("click");
+  await page.locator("#aryRegisterForm [data-social-provider=github]").dispatchEvent("click");
+  releaseStart();
   await page.getByRole("heading",{name:"Google test destination"}).waitFor();
   assert.equal(started,1);
   // The redirect server and provider are deliberately mocked. Exercise the
@@ -122,10 +126,10 @@ try {
   assert.equal(new URL(failPage.url()).search,"");
   assert.equal(await failPage.locator("#aryCompactProfile").getAttribute("data-mode"),"guest");
   await failPage.goto(base+"/tools/my-profile?social=success");
-  await failPage.getByText("Sesi akun belum berhasil dipulihkan. Coba masuk kembali melalui profil.",{exact:true}).last().waitFor();
+  await failPage.getByText("Browser tidak membawa sesi awal yang cocok. Buka ARYANZZ di tab Chrome yang sama, lalu mulai masuk kembali dari Profil. Jangan pindah aplikasi atau mode Samaran.",{exact:true}).last().waitFor();
   assert.equal(await failPage.locator("#aryCompactProfile").getAttribute("data-mode"),"guest");
   assert.equal(await failPage.locator("#arySocialResult").getAttribute("role"),"alert");
   await failContext.close();
   console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
-  console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; provider mocked.");
+  console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; concurrent social-provider clicks blocked; provider mocked.");
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
