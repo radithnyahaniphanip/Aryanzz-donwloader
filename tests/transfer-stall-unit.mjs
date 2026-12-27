@@ -17,3 +17,34 @@ const bytes=new Uint8Array([1,2,3]);
 assert.equal((await fresh({read:()=>Promise.resolve({done:false,value:bytes})},20)).value,bytes);
 assert.equal((await fresh({read:()=>Promise.resolve({done:true})},20)).done,true);
 console.log('PASS idle timeout, cancel while stalled, normal chunks and EOF');
+
+const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+const internals=read+slice("  function boundedResumeOperation(","  function openDownloadResumeDb")+
+  slice("  async function fetchWithHeaderTimeout(","  async function fetchYoutubeTrackRanges")+
+  slice("  async function fetchYoutubeTrack(item","  async function muxYoutubeMp4");
+const mockBytes=Uint8Array.of(1,2,3,4,5,6,7,8),calls=[],progress=[];
+const make=(mockFetch,ctrl=null)=>new Function("activeDownloadController","fetch","browserHybridMediaUrl","formatDownloadSize","updateDownloadProgress","setTimeout","clearTimeout","fetchYoutubeTrackRanges",internals+"\nreturn {boundedResumeOperation,fetchWithHeaderTimeout,fetchYoutubeTrack};")(
+  ctrl,async(input,init)=>{calls.push(input);return mockFetch(input,init)},url=>new URL(url),String,
+  (_b,_p,_m,x)=>progress.push(x.received),
+  (fn,ms)=>setTimeout(fn,ms===25000?20:ms===30000?25:ms),clearTimeout,
+  ()=>{throw Error("Unexpected range path")});
+const expectHeaders={headers:{"content-type":"video/mp4","content-length":"8"}};
+const run=f=>f.fetchYoutubeTrack({mode:"video",url:"https://fixture.invalid/owned.mp4",ext:"mp4",height:240},
+  {title:"Authorized fixture",url:"https://fixture.invalid/owned"},100,{},{},{},"Tahap 1/3",0,38,1,{totalBytes:8});
+const never=()=>new Promise(()=>{});
+assert.equal(await make(never).boundedResumeOperation(never,"fallback",null,15),"fallback");
+const storageCtrl=new AbortController(),storage=make(never,storageCtrl).boundedResumeOperation(never,"cancelled",storageCtrl.signal,2000);
+storageCtrl.abort();assert.equal(await storage,"cancelled");
+assert.deepEqual(await run(make(()=>new Response(mockBytes,expectHeaders))),mockBytes);
+assert.deepEqual(progress,[0,8]);assert.equal(calls.length,1);
+await assert.rejects(run(make(()=>new Response(mockBytes.subarray(0,4),expectHeaders))),e=>e.code==="MEDIA_VALIDATION_FAILED");
+await assert.rejects(run(make(()=>new Response(new ReadableStream({start(c){c.enqueue(mockBytes.subarray(0,2))}}),expectHeaders))),e=>e.code==="TRANSFER_IDLE_TIMEOUT");
+let slowCalls=0;
+await assert.rejects(run(make((_u,i)=>new Promise((_resolve,reject)=>{slowCalls++;i.signal.addEventListener("abort",()=>reject(i.signal.reason))}))),e=>e.code==="TRANSFER_HEADER_TIMEOUT");
+assert.equal(slowCalls,1,"A source header stall must not queue another transfer behind it.");
+const cancelCtrl=new AbortController();
+let ready=false;
+const pending=run(make(()=>new Response(new ReadableStream({start(){ready=true}}),expectHeaders),cancelCtrl));
+while(!ready)await new Promise(r=>setTimeout(r,1));
+cancelCtrl.abort();await assert.rejects(pending,e=>e.name==="AbortError");
+console.log("PASS adaptive cache fallback, exact bytes, truncated track, stalled body/header and prompt cancellation.");
