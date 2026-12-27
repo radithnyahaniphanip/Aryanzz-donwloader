@@ -8,7 +8,11 @@ const hex=value=>Array.from(new Uint8Array(value),n=>n.toString(16).padStart(2,"
 const cookie=(request,name)=>String(request.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(name+"="))?.slice(name.length+1)||"";
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow",...headers}});
 const denied=()=>json({ok:false,code:"AGE_INELIGIBLE",error:"Akses hanya untuk usia yang memenuhi syarat. Hubungi dukungan jika terjadi kesalahan."},403);
-export const ageGateEnabled=env=>String(env.ARYANZZ_AGE_GATE||"").toLowerCase()==="enabled";
+// Reuse the existing deployment origin to stay within Workers Free's 64 variables.
+const LIVE_ORIGINS=new Set(["https://aryanzz-donwloader.aryanz.workers.dev","https://aryanzz-backup.aryanz.workers.dev"]);
+export const ageGateEnabled=env=>env.ARYANZZ_AGE_GATE!==undefined
+ ?String(env.ARYANZZ_AGE_GATE).toLowerCase()==="enabled"
+ :LIVE_ORIGINS.has(String(env.ARYANZZ_PUBLIC_ORIGIN||""));
 function configured(env){return env.AUTH_DB?.prepare&&String(env.AUTH_SESSION_SECRET||"").length>=32}
 async function key(env){return crypto.subtle.importKey("raw",bytes(env.AUTH_SESSION_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"])}
 async function verifyCookie(request,env){

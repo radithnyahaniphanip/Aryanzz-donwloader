@@ -39,8 +39,6 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
-# Minimum access age for Downloader: self-declared, server-enforced.
-ARYANZZ_AGE_GATE = "enabled"
 # Public client key for the existing Shiro Supabase Auth project; no service-role or OAuth secret.
 AUTH_SOCIAL_GOOGLE_ENABLED = "true"
 AUTH_SOCIAL_GITHUB_ENABLED = "true"

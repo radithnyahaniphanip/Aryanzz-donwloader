@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {ageGateEnabled} from "../src/age-gate.js";
 const origin=new URL(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").origin;
-if(!/ARYANZZ_AGE_GATE\s*=\s*"enabled"/.test(readFileSync("wrangler.toml","utf8"))){console.log("Age policy not enabled; skipped.");process.exit(0);}
+if(!ageGateEnabled({ARYANZZ_PUBLIC_ORIGIN:origin})){console.log("Age policy not enabled; skipped.");process.exit(0);}
 const req=(path,init={})=>fetch(origin+path,{cache:"no-store",signal:AbortSignal.timeout(20000),redirect:"manual",...init});
 const blocked=await req("/tools/my-profile");assert.equal(blocked.status,428);const html=await blocked.text();assert.equal((html.match(/<option value="\d+"/g)||[]).length,100);
 const declare=age=>req("/api/age/declare",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({age})});
