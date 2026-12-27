@@ -371,7 +371,11 @@ self.addEventListener("fetch",e=>{
    // timeout, serve only the previously installed release (not arbitrary HTML).
    // Private /api routes are excluded above and never cached by this handler.
    e.respondWith((async()=>{
-    const installed=await getReleaseProof().then(proof=>{
+    // Account/checkout navigation must display a fresh server response. Never
+    // substitute an old cached guest/profile shell after an OAuth callback.
+    const accountNavigation=/^\/tools\/(?:my-profile|profile|membership-aryanzz)\/?$/i.test(u.pathname)
+      ||["social","code","error","error_description"].some(name=>u.searchParams.has(name));
+    const installed=accountNavigation?null:await getReleaseProof().then(proof=>{
      // The public guide documents already have verified manifest entries.
      // A failed navigation must not display the unrelated app shell under their URL.
      const canonical=u.pathname.replace(/\.html$/,"");
