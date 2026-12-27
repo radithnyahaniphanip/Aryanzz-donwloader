@@ -3324,7 +3324,18 @@ function socialNetworkPlan(selected=0){
       const audioPreview=(info.formats||[]).find(item=>
         item?.mode==="audio"&&item?.previewUrl&&item?.verified===true
       );
-      if(audioPreview||requestedMediaMode==="audio"){
+      const directAudio=(info.formats||[]).find(item=>info.directMedia===true&&item?.mode==="audio"&&item.verified===true&&item.url);
+      if(directAudio){
+        const player=make("audio","v737-media-preview");
+        const note=make("small","muted","");note.setAttribute("role","status");
+        player.controls=true;player.preload="metadata";
+        player.style.cssText="display:block;width:100%;max-width:100%;margin:12px 0";
+        player.setAttribute("aria-label","Putar audio asli di ARYANZZ");
+        player.src="/api/direct-file?preview=1&url="+encodeURIComponent(directAudio.url);
+        player.addEventListener("canplay",()=>{note.textContent="Audio siap diputar.";});
+        player.addEventListener("error",()=>{note.textContent="Browser belum dapat memutar format ini. Unduhan asli dapat diperiksa terpisah.";});
+        box.append(player,note);
+      }else if(audioPreview||requestedMediaMode==="audio"){
         const playerHost=make("div","ary-youtube-audio-player");
         const playerSource=audioPreview?.previewUrl||url.href;
         const mounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,playerSource,{
@@ -3419,7 +3430,12 @@ function socialNetworkPlan(selected=0){
           const previewSourceFor=(candidate,direct=false)=>{
             const source=safeUrl(direct?candidate?.url:(candidate?.previewUrl||candidate?.downloadUrl||(info.directMedia===true&&candidate?.verified===true?candidate?.url:null)));
             if(!source)return null;
-            if(direct||info.directMedia===true)return source.protocol==="https:"?source:null;
+            if(info.directMedia===true){
+              if(candidate?.verified!==true||source.protocol!=="https:")return null;
+              if(direct)return source;
+              return new URL("/api/direct-file?preview=1&url="+encodeURIComponent(source.href),location.origin);
+            }
+            if(direct)return source.protocol==="https:"?source:null;
             if(source.origin!==location.origin||source.pathname!=="/api/social-file")return null;
             source.searchParams.set("preview","1");
             return source;

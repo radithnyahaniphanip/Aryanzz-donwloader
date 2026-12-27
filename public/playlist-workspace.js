@@ -248,6 +248,18 @@ async function resolvePlaylist(url,page=1,pageToken=""){
 }
 async function findPlaylists(term){
  reset();const id=++requestId;
+ const catalog=window.ARYANZZVerifiedOpenMedia;
+ const openRows=selectedPlatform()==="all"?catalog?.collection(term)||[]:[];
+ if(openRows.length){
+  catalog.mount(items,null,openRows,row=>{
+   activate(false);linkTab?.click();window.aryanzzAutoSelectPlatform?.("all");
+   const input=$("url"),analyze=$("analyze");if(!input||!analyze)return;
+   input.value=row.url;input.dispatchEvent(new Event("input",{bubbles:true}));
+   window.ARYANZZMediaIntent={url:row.url,mode:row.kind};window.ARYANZZ_REQUESTED_MEDIA_MODE=row.kind;analyze.click();
+  },{playlist:true});
+  setStatus(openRows.length+" rekaman asli yang dapat diperiksa dan diputar di ARYANZZ.");
+  return;
+ }
  const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
  const provider=chosen==="spotify"?"Spotify":"YouTube";
  setStatus("Mencari playlist…",false,true);
