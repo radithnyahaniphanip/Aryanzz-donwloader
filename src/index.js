@@ -2242,10 +2242,17 @@ function extractPublicImageUrls(html,baseUrl){
   }
   return found.slice(0,12);
 }
+// A static public Flickr JPG is already a file, not a post page. Only
+// the official static CDN path qualifies; ordinary flickr.com posts keep
+// their existing metadata pipeline and original-image validation.
+function officialStaticImageFile(input){
+  return input?.protocol==="https:"&&/^(?:live|farm[0-9]+)\.staticflickr\.com$/i.test(input.hostname)&&
+    /^\/[0-9]+\/[0-9]+_[0-9a-f]+(?:_[a-z0-9]+)?\.(?:jpg|jpeg|png|webp)$/i.test(input.pathname);
+}
 async function imagePostMetadata(rawUrl,requestUrl){
   const input=safePublicMediaUrl(rawUrl);
   if(!input)return {ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."};
-  if(!isPlatformLink(input.href)){
+  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
     let title=input.pathname.split("/").pop()||"Gambar";try{title=decodeURIComponent(title)}catch{}
     return {ok:true,title,platform:"Direct image",images:[{...imageProxyLinks(input.href,"",requestUrl,title,0),title,platform:"Direct image",sourceUrl:""}]};
   }
@@ -2280,7 +2287,7 @@ async function imageExtractV81(request){
   const parsedInput=(()=>{try{const u=new URL(raw);if(u.protocol==="http:"&&isPlatformLink(u.href))u.protocol="https:";return safePublicMediaUrl(u.href)}catch{return null}})();
   const input=parsedInput;
   if(!input)return json({ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."},400);
-  if(!isPlatformLink(input.href)){
+  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
     const direct=await imagePostMetadata(input.href,request.url);
     return direct.ok?json(direct):json(direct,502);
   }
