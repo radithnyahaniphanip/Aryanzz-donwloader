@@ -22,7 +22,7 @@ const d1={
   };
  }
 };
-const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
 const cookieJar=new Map(),origin="https://aryanzz-donwloader.aryanz.workers.dev";
 function captureCookies(response){
  for(const raw of response.headers.getSetCookie?.()||[]){
@@ -43,10 +43,10 @@ async function send(path,method="GET",body,jar=cookieJar){
  return {status:res.status,body:res.status===303?null:await res.json(),headers:res.headers};
 }
 let profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000001",email:"google@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"google@example.test",email_verified:true,full_name:"Google QA"}}]};
-let challenge="",network=0,facebookActive=false;
+let challenge="",network=0,facebookActive=false,statusUnavailable=false;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url);
- if(u.pathname==="/auth/v1/settings")return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true}});
+ if(u.pathname==="/auth/v1/settings"){if(statusUnavailable)throw Error("simulated upstream unavailable");return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true}});}
  network++;
  assert.equal(u.origin,"https://pvyronpfhuirngqvmuhy.supabase.co");
  if(u.pathname==="/auth/v1/token"){
@@ -137,6 +137,9 @@ for(const [provider,n] of [["discord",5],["azure",6]]){
  assert.equal((await send("me","GET",undefined,jar)).body.user.id,g.body.user.id);
 }
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,5);
+statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
+const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
+console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
 console.log("PASS Discord and Microsoft mock OAuth with verified email, requested scopes, and distinct original guest accounts.");
 console.log("PASS GitHub and Facebook mocked provider activation, provider binding, same-subject cross-provider login and independent accounts.");
 console.log("PASS Google PKCE mocked provider: verified signup, original guest ID, replay/cross-device rejection, account collision, second-device login, password-confirmed legacy linking and separate account IDs.");

@@ -1000,15 +1000,22 @@ let providerStatusCache=null;
 async function socialStatuses(env){
  const out=Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,false]));
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p)))return out;
+ // The public settings endpoint can be temporarily unreachable from an edge
+ // region. Keep only explicitly verified providers available in that case.
+ // An actual response from Supabase always overrides this fallback, including
+ // deliberate deactivation. Unconfigured providers never appear as ready.
+ const confirmed=new Set(String(env.AUTH_SOCIAL_CONFIRMED_PROVIDERS||"").split(",").map(p=>p.trim()));
+ const fallback=()=>Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,socialReady(env,p)&&confirmed.has(p)]));
  try{
    const now=Date.now();let current=providerStatusCache;
    if(!current||current.expires<=now){
-     const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/settings",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY},signal:AbortSignal.timeout(5000),redirect:"error"});
-     if(!r.ok)return out;
-     const data=await r.json();current={external:data.external||{},expires:now+90000};providerStatusCache=current;
+     const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/settings",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,accept:"application/json"},signal:AbortSignal.timeout(3500),redirect:"follow"});
+     if(!r.ok)return fallback();
+     const data=await r.json();if(!data.external||typeof data.external!=="object")return fallback();
+     current={external:data.external,expires:now+90000};providerStatusCache=current;
    }
    for(const p of SOCIAL_PROVIDERS)out[p]=socialReady(env,p)&&current.external[p]===true;
- }catch{}
+ }catch{return fallback();}
  return out;
 }
 function socialCookie(value,age){return SOCIAL_COOKIE+"="+value+"; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age="+age;}
