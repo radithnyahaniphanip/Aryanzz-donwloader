@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
-import {readFileSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import path from "node:path";
@@ -48,7 +47,7 @@ try{
    assert.equal(geom.support.length,3);assert.equal(geom.guide.length,3);assert.equal(geom.icons.length,6);
    for(const row of [...geom.support,...geom.guide]){assert.ok(row.w>=120&&row.h>=60&&row.h<=140,JSON.stringify(row));assert.ok(row.x>=0&&row.right<=width+1,JSON.stringify(row));assert.equal(row.color,"rgb(250, 244, 237)");assert.ok(parseFloat(row.font)>=13);}
    for(const icon of geom.icons)assert.ok(icon.w>=20&&icon.w<=25&&icon.h>=20&&icon.h<=25,JSON.stringify(icon));
-   assertNoOverflow("Beranda support and guide");
+   await assertNoOverflow("Beranda support and guide");
    assert.equal(await p.locator("#aryanzzMusicShortcut").getAttribute("href"),"/youtube-app.html");
    assert.match(await p.locator("#aryanzzMusicShortcut").getAttribute("aria-label"),/sedang dalam perbaikan/i);
    await p.locator('#home [data-panel="about"]').click();await p.locator("#about.active").waitFor();
