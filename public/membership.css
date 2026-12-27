@@ -861,3 +861,10 @@ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary
   width:100%!important;min-width:0!important;padding:9px 5px!important
  }
 }
+
+/* Cold script failure can leave the long "Memeriksa…" status visible.
+   Wrap the hero group, never break the Paket title into two words. */
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero{flex-wrap:wrap!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero h2{flex-shrink:0!important;white-space:nowrap!important;overflow-wrap:normal!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-hero-actions{max-width:100%!important;min-width:0!important}
+html body #toolsArea#toolsArea #membership#membership .ary-membership-orders p{color:var(--member-muted)!important}
