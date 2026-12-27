@@ -128,9 +128,17 @@ try {
   await page.evaluate(()=>window.aryanzzGuestReady);
   await page.locator("#aryAccountOpen").tap();
   await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
-  await noticed(/Masuk dengan nama pengguna dan password akunmu/);
-  await page.locator("#aryLoginForm").waitFor();
-  assert.equal(await page.locator("#aryRegisterForm").isVisible(),false);
+  await noticed(/Daftar akun baru di perangkat ini/);
+  assert.equal(await page.locator("#aryRegisterForm").isVisible(),true,"Previously registered browser must not force the Login tab");
+  assert.equal(await page.locator("#aryLoginForm").isVisible(),false);
+  const secondPass="BrowserSecondQA!2026";
+  for(const [node,value] of [["aryRegName","Isolated Second QA"],["aryRegUsername","qa.second"],["aryRegPassword",secondPass],["aryRegPasswordConfirm",secondPass]])await page.locator("#"+node).fill(value);
+  await page.locator("#aryRegisterSubmit").tap();await auth("member");
+  const secondId=await page.evaluate(()=>window.aryanzzAuthUser.id);assert.notEqual(secondId,id);
+  assert.equal(db.prepare("SELECT role FROM auth_users WHERE id=?").get(id).role,"member","Old registered account remains intact.");
+  await page.locator("#aryCompactSecurity summary").tap();await page.locator("#accountLogout").tap();
+  await page.waitForFunction(()=>!window.aryanzzAuthUser||window.aryanzzAuthUser.role!=="member");
+  await page.evaluate(()=>window.ARYANZZAccount.open("login"));
   assert.equal(await page.locator("#aryLoginIdentifier").inputValue(),"");
   await page.locator("#aryForgotPassword").tap();
   await page.locator("#aryResetStartForm").waitFor();
@@ -140,10 +148,11 @@ try {
   await page.locator("#aryLoginSubmit").tap();
   await auth("member");
   assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
-  assert.equal(trail.filter(row=>row.path.endsWith("/claim")).length,1);
+  assert.equal(trail.filter(row=>row.path.endsWith("/claim")).length,2);
+  assert(trail.some(row=>row.path.endsWith("/guest/new")&&row.status===200));
   assert(trail.some(row=>row.code==="ACCOUNT_LOGIN_REQUIRED"&&row.status===401));
   assert(trail.some(row=>row.path.endsWith("/login")&&row.status===200));
-  console.log("PASS 393px touch Chromium with isolated D1: auto ID, one signup, HttpOnly/Secure session, logout, bound Daftar → Masuk/reset, actual login with same ID");
+  console.log("PASS 393px touch Chromium with isolated D1: auto ID, one signup, HttpOnly/Secure session, logout, new registration remains on Daftar, fresh account, preserved old ID, password account switch");
 } finally {
   await browser?.close();
   server.closeAllConnections();

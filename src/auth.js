@@ -246,12 +246,15 @@ export async function moderationGate(request,env){
   // Both bans are independent. Checking them in parallel saves a D1
   // round-trip on every returning visitor's HTML navigation while still
   // enforcing both checks before any page or protected API response.
-  const [lockOwner,deviceBanned]=await Promise.all([
+  const [lockOwner,deviceBanned,lineageBan]=await Promise.all([
     env.AUTH_DB.prepare("SELECT d.user_id FROM auth_device_lock_accounts d JOIN auth_user_bans b ON b.user_id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(deviceHash).first(),
-    isDeviceBanned(deviceHash,env)
+    isDeviceBanned(deviceHash,env),
+    (async()=>{try{
+      return await env.AUTH_DB.prepare("SELECT d.user_id FROM auth_device_slot_lineage current JOIN auth_device_slot_lineage sibling ON sibling.root_hash=current.root_hash JOIN auth_device_lock_accounts d ON d.lock_hash=sibling.slot_hash LEFT JOIN auth_user_bans b ON b.user_id=d.user_id LEFT JOIN auth_banned_devices bd ON bd.user_id=d.user_id WHERE current.slot_hash=?1 AND (b.user_id IS NOT NULL OR bd.user_id IS NOT NULL) LIMIT 1").bind(deviceHash).first();
+    }catch(error){if(/no such table/i.test(String(error?.message||"")))return null;throw error;}})()
   ]);
-  if(!lockOwner&&!deviceBanned)return null;
-  const blockedId=String(lockOwner?.user_id||"");
+  if(!lockOwner&&!deviceBanned&&!lineageBan)return null;
+  const blockedId=String(lockOwner?.user_id||lineageBan?.user_id||"");
   const url=new URL(request.url);
   if(url.pathname.startsWith("/api/"))return reply({ok:false,code:"DEVICE_BANNED",userId:blockedId,error:"ID kamu telah di-banned. Silakan hubungi dukungan WhatsApp 082110767071. ID: "+blockedId},403);
   if(request.method!=="GET"&&request.method!=="HEAD")return reply({ok:false,code:"DEVICE_BANNED",userId:blockedId,error:"ID kamu telah di-banned. Hubungi dukungan WhatsApp 082110767071."},403);
@@ -427,6 +430,60 @@ async function guestBootstrap(request,env){
   headers.append("set-cookie",DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000");
   if(!activeSession)headers.append("set-cookie",COOKIE+"="+sessionToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+Math.floor(SESSION_TTL/1000));
   return reply({ok:true,guest,publicAccess:true,user:{...publicUserData,age:ageEligibility.age},restoredAt:restored},200,headers);
+}
+
+/* Explicit new-account onboarding on a previously registered browser.
+ * A new server-issued account slot preserves the old account and payments.
+ * The slot lineage remains moderation-linked so this cannot evade a ban.
+ */
+async function newSignupGuest(request,env){
+ const origin=request.headers.get("origin"),here=new URL(request.url).origin;
+ if(origin!==here)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
+ const b=await bodyOf(request);
+ if(b?.confirm!==true)return reply({ok:false,error:"Konfirmasi pembuatan akun baru diperlukan."},400);
+ if(!ready(env)||String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran belum tersedia."},503);
+ if(limited(request,"new-signup-slot",30,600000))return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Terlalu banyak permintaan. Coba lagi nanti."},429);
+ const previous=deviceLockTokenFrom(request);
+ if(!previous)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Muat ulang halaman sebelum membuat akun."},401);
+ const oldHash=await digest(previous.toLowerCase()),db=env.AUTH_DB,now=Date.now();
+ const old=await db.prepare("SELECT u.id,u.role,u.email FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(oldHash).first();
+ if(!old||old.role==="guest")return guestBootstrap(request,env);
+ if(old.role!=="member"||await userBan(old.id,env)||await isDeviceBanned(oldHash,env))return reply({ok:false,code:"DEVICE_BANNED",error:"Perangkat diblokir atau bukan akun biasa."},403);
+ await db.prepare("CREATE TABLE IF NOT EXISTS auth_device_slot_lineage (slot_hash TEXT PRIMARY KEY,root_hash TEXT NOT NULL,created_at INTEGER NOT NULL)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS auth_device_slot_root_idx ON auth_device_slot_lineage(root_hash)").run();
+ const mapped=await db.prepare("SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=?1").bind(oldHash).first();
+ const root=mapped?.root_hash||oldHash;
+ await db.prepare("INSERT OR IGNORE INTO auth_device_slot_lineage(slot_hash,root_hash,created_at) VALUES(?1,?2,?3)").bind(oldHash,root,now).run();
+ const ban=await db.prepare("SELECT d.user_id FROM auth_device_slot_lineage l JOIN auth_device_lock_accounts d ON d.lock_hash=l.slot_hash LEFT JOIN auth_user_bans b ON b.user_id=d.user_id LEFT JOIN auth_banned_devices bd ON bd.user_id=d.user_id WHERE l.root_hash=?1 AND (b.user_id IS NOT NULL OR bd.user_id IS NOT NULL) LIMIT 1").bind(root).first();
+ if(ban)return reply({ok:false,code:"DEVICE_BANNED",error:"Perangkat terkait akun yang diblokir."},403);
+ const count=await db.prepare("SELECT COUNT(*) AS n FROM auth_device_slot_lineage WHERE root_hash=?1 AND slot_hash<>root_hash AND created_at>?2").bind(root,now-86400000).first();
+ if(Number(count?.n||0)>=8)return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Batas pembuatan akun baru di perangkat ini tercapai. Coba besok."},429);
+ const lock=randomHex(32),hash=await digest(lock);
+ await db.prepare("INSERT INTO auth_device_slot_lineage(slot_hash,root_hash,created_at) VALUES(?1,?2,?3)").bind(hash,root,now).run();
+ // Start a distinct guest with a fresh device/session cookie. Do not carry
+ // the old account's credentials, checkout, or session into the new slot.
+ const headers=new Headers(request.headers),cookies=(headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x&&!x.startsWith(COOKIE+"=")&&!x.startsWith(DEVICE_LOCK_COOKIE+"=")&&!x.startsWith(SOCIAL_COOKIE+"=")&&!x.startsWith(SOCIAL_HOST_COOKIE+"=")&&!x.startsWith(SOCIAL_LINK_COOKIE+"="));
+ cookies.push(DEVICE_LOCK_COOKIE+"="+lock);headers.set("cookie",cookies.join("; "));headers.delete("content-type");headers.delete("content-length");
+ const response=await guestBootstrap(new Request(here+"/api/auth/guest/bootstrap",{method:"GET",headers}),env);
+ if(response.ok){for(const cookie of socialCookies("",0))response.headers.append("set-cookie",cookie);response.headers.append("set-cookie",pendingSocialCookie("",0));}
+ return response;
+}
+
+// After proof of the *target* account (password+CAPTCHA or a mapped
+// verified OAuth identity), switch to a new account slot on the same
+// moderation lineage. Never transfer the old slot's package or session.
+async function switchVerifiedAccountSlot(request,env){
+ const headers=new Headers(request.headers),here=new URL(request.url).origin;
+ headers.set("origin",here);headers.set("content-type","application/json");headers.delete("content-length");
+ const result=await newSignupGuest(new Request(here+"/api/auth/guest/new",{method:"POST",headers,body:JSON.stringify({confirm:true})}),env);
+ if(!result.ok)return {response:result};
+ const raw=result.headers.getSetCookie?.()||[];
+ const lockCookie=raw.find(c=>c.startsWith(DEVICE_LOCK_COOKIE+"="));
+ const lock=lockCookie?.split(";")[0].slice(DEVICE_LOCK_COOKIE.length+1)||"";
+ if(!/^[a-f0-9]{64}$/.test(lock)||lock===deviceLockTokenFrom(request))return {response:primaryAccountNotice()};
+ const cookies=(headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x&&!x.startsWith(COOKIE+"=")&&!x.startsWith(DEVICE_LOCK_COOKIE+"=")&&!x.startsWith(SOCIAL_LINK_COOKIE+"="));
+ cookies.push(DEVICE_LOCK_COOKIE+"="+lock);headers.set("cookie",cookies.join("; "));headers.delete("content-type");
+ return {request:new Request(here+"/api/auth/me",{headers}),deviceHash:await digest(lock),lockCookie};
 }
 
 /* ID-first signup. Promote only the currently authenticated guest tied to the
@@ -768,8 +825,10 @@ async function validateLoginTurnstile(request,env,token){
  return null;
 }
 async function login(request, env) {
-  const b = await bodyOf(request), identifier = String(b?.identifier || "").trim().slice(0, 254), password = String(b?.password || ""), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
-  if (!identifier || !password || password.length > 128) return reply({ ok: false, error: "Masukkan nama pengguna atau email dan password." }, 400);
+  const b = await bodyOf(request), identifier = String(b?.identifier || "").trim().slice(0, 254), password = String(b?.password || "");
+  let deviceHash=await effectiveDeviceHash(request,b?.deviceHash,env),accountRequest=request,newDeviceCookie="";
+  const linking=b?.linkSocial===true;
+  if ((!identifier&&!linking) || !password || password.length > 128) return reply({ ok: false, error: linking?"Masukkan password akun ARYANZZ lama.":"Masukkan nama pengguna atau email dan password." }, 400);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Akses ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
   if (limited(request, "login", 6, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
@@ -777,7 +836,13 @@ async function login(request, env) {
   if(turnstileError)return turnstileError;
   const phone=normalizeIdPhone(identifier);
   let user;
-  if(phone){
+  if(linking){
+    const token=pendingSocialToken(request);
+    if(!token||!deviceLockTokenFrom(request))return reply({ok:false,code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial kedaluwarsa. Mulai lagi dari tombol masuk sosial."},409);
+    await socialSchema(env.AUTH_DB);
+    user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.password_salt,u.password_hash,u.password_iterations,u.role,u.created_at FROM auth_social_pending_links p JOIN auth_users u ON u.id=p.user_id WHERE p.link_hash=?1 AND p.device_hash=?2 AND p.expires_at>?3 AND u.role='member' LIMIT 1").bind(await digest(token),deviceHash,Date.now()).first();
+    if(!user)return reply({ok:false,code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial kedaluwarsa. Mulai lagi dari tombol masuk sosial."},409);
+  }else if(phone){
     await ensureVerifiedPhonesTable(env.AUTH_DB);
     user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.password_salt,u.password_hash,u.password_iterations,u.role,u.created_at FROM auth_verified_phones p JOIN auth_users u ON u.id=p.user_id WHERE p.phone_e164=?1 LIMIT 1").bind(phone).first();
   }else{
@@ -799,13 +864,28 @@ async function login(request, env) {
   if(!(await accountAgeEligibility(request,env,user)).ok)return accountAgeDenied();
   const primary = await primaryDeviceOwner(deviceHash, env);
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
-  if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)) return primaryAccountNotice();
+  if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)){
+    if(linking)return primaryAccountNotice();
+    const switched=await switchVerifiedAccountSlot(request,env);
+    if(switched.response)return switched.response;
+    accountRequest=switched.request;deviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;
+  }
   if (!(await claimPrimaryDevice(user.id, deviceHash, env))) return primaryAccountNotice();
-  if(!(await bindVerifiedLoginDevice(user.id,request,env)))return primaryAccountNotice();
+  if(!(await bindVerifiedLoginDevice(user.id,accountRequest,env)))return primaryAccountNotice();
   await rememberTrustedDevice(user.id, deviceHash, env);
   const lastModeration=await env.AUTH_DB.prepare("SELECT action,created_at FROM auth_moderation_events WHERE user_id=?1 ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
   const restored=lastModeration?.action==="unban"&&Date.now()-Number(lastModeration.created_at||0)<30*24*60*60*1000;
-  return createSession(user, env, restored?{restored:true,message:"Akunmu dipulihkan. Selamat datang kembali di ARYANZZ."}:{}, request);
+  if(b?.linkSocial===true){
+    const linked=await finishPendingSocialLink(request,env,user,deviceHash);
+    if(!linked.ok)return reply({ok:false,code:linked.code,error:linked.error},409);
+    const session=await createSession(user,env,{linkedSocial:true,message:"Akun sosial berhasil terhubung. Akun dan Paket tetap sama."},request);
+    session.headers.append("set-cookie",pendingSocialCookie("",0));
+    return session;
+  }
+  const session=await createSession(user, env, restored?{restored:true,message:"Akunmu dipulihkan. Selamat datang kembali di ARYANZZ."}:{}, accountRequest);
+  if(newDeviceCookie)session.headers.append("set-cookie",newDeviceCookie);
+  if(pendingSocialToken(request))session.headers.append("set-cookie",pendingSocialCookie("",0));
+  return session;
 }
 async function startLegacy(request, env) {
   const b = await bodyOf(request), old = b?.legacy || {};
@@ -1006,6 +1086,7 @@ async function verifyReset(request, env) {
 }
 
 const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_HOST_COOKIE="__Host-aryanzz_social_flow", SOCIAL_TTL=600000;
+const SOCIAL_LINK_COOKIE="__Host-aryanzz_social_link";
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
 const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure"];
@@ -1065,9 +1146,41 @@ async function matchingSocialSession(request,env,attempt,now){
  .bind(attempt.session_hash,currentHash,now,attempt.device_hash).first();
  return !!same;
 }
-function socialRedirect(result,session=null){
+function pendingSocialCookie(value,seconds=0){
+ return SOCIAL_LINK_COOKIE+"="+value+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+seconds;
+}
+function pendingSocialToken(request){
+ const value=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(SOCIAL_LINK_COOKIE+"="))?.slice(SOCIAL_LINK_COOKIE.length+1)||"";
+ return /^[a-f0-9]{64}$/.test(value)?value:"";
+}
+async function issuePendingSocialLink(db,owner,deviceHash,provider,identity,now){
+ const token=randomHex(32),hash=await digest(token);
+ await db.prepare("DELETE FROM auth_social_pending_links WHERE expires_at<=?1 OR device_hash=?2").bind(now,deviceHash).run();
+ await db.prepare("INSERT INTO auth_social_pending_links(link_hash,user_id,device_hash,provider,subject,email,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7)").bind(hash,owner.id,deviceHash,provider,identity.subject,identity.email,now+SOCIAL_TTL).run();
+ return socialRedirect("link_required",null,pendingSocialCookie(token,SOCIAL_TTL/1000));
+}
+async function finishPendingSocialLink(request,env,user,deviceHash){
+ const token=pendingSocialToken(request);
+ if(!token||!deviceLockTokenFrom(request)||user.role!=="member")return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial sudah kedaluwarsa. Mulai lagi dari tombol Google, GitHub, atau Discord."};
+ const db=env.AUTH_DB,hash=await digest(token),now=Date.now();
+ await socialSchema(db);
+ const row=await db.prepare("SELECT * FROM auth_social_pending_links WHERE link_hash=?1 AND user_id=?2 AND device_hash=?3 AND expires_at>?4").bind(hash,user.id,deviceHash,now).first();
+ if(!row||!socialReady(env,row.provider))return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial tidak cocok atau kedaluwarsa. Mulai lagi dari tombol masuk sosial."};
+ const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(row.email,user.id).first();
+ const attached=await db.prepare("SELECT subject,user_id FROM auth_social_identities WHERE subject=?1 OR user_id=?2 LIMIT 1").bind(row.subject,user.id).first();
+ if(conflict||(attached&&(attached.subject!==row.subject||attached.user_id!==user.id)))return {code:"SOCIAL_LINK_CONFLICT",error:"Akun sosial ini sudah terhubung ke akun lain. Gunakan akun yang benar."};
+ const consumed=await db.prepare("DELETE FROM auth_social_pending_links WHERE link_hash=?1 AND user_id=?2 AND device_hash=?3 AND expires_at>?4 RETURNING link_hash").bind(hash,user.id,deviceHash,now).first();
+ if(consumed?.link_hash!==hash)return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial sudah digunakan atau kedaluwarsa."};
+ if(!attached){
+   try{await db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(row.provider,row.subject,user.id,now).run();}
+   catch{return {code:"SOCIAL_LINK_CONFLICT",error:"Akun sosial gagal dihubungkan karena identitas sudah digunakan."};}
+ }
+ return {ok:true};
+}
+function socialRedirect(result,session=null,pendingCookie=null){
  const headers=new Headers({"location":SOCIAL_ORIGIN+"/tools/my-profile?social="+result,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex,nofollow"});
  for(const cookie of socialCookies("",0))headers.append("set-cookie",cookie);
+ if(pendingCookie)headers.append("set-cookie",pendingCookie);
  if(session){for(const cookie of session.headers.getSetCookie?.()||[session.headers.get("set-cookie")])if(cookie)headers.append("set-cookie",cookie);}
  return new Response(null,{status:303,headers});
 }
@@ -1076,6 +1189,7 @@ async function socialSchema(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_flows (flow_hash TEXT PRIMARY KEY,verifier TEXT NOT NULL,device_hash TEXT NOT NULL,session_hash TEXT NOT NULL,link_id TEXT NOT NULL DEFAULT '',expires_at INTEGER NOT NULL)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_flow_providers (flow_hash TEXT PRIMARY KEY,provider TEXT NOT NULL,FOREIGN KEY(flow_hash) REFERENCES auth_social_flows(flow_hash) ON DELETE CASCADE)").run();
  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS auth_social_subject_unique ON auth_social_identities(subject)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_pending_links (link_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,device_hash TEXT NOT NULL,provider TEXT NOT NULL,subject TEXT NOT NULL,email TEXT NOT NULL,expires_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
 }
 async function socialStart(request,env){
  if(request.headers.get("origin")!==new URL(request.url).origin||new URL(request.url).origin!==SOCIAL_ORIGIN)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
@@ -1102,6 +1216,7 @@ async function socialStart(request,env){
  url.search=new URLSearchParams({provider,redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",...(provider==="google"?{prompt:"select_account"}:provider==="azure"?{scopes:"email"}:provider==="discord"?{scopes:"identify email"}:{})}).toString();
  const headers=new Headers({"referrer-policy":"no-referrer"});
  for(const cookie of socialCookies(flow,SOCIAL_TTL/1000))headers.append("set-cookie",cookie);
+ headers.append("set-cookie",pendingSocialCookie("",0));
  return reply({ok:true,url:url.href},200,headers);
 }
 // Log only bounded, non-identifying categories; never print OAuth codes,
@@ -1202,8 +1317,26 @@ async function socialCallback(request,env,setStage=()=>{}){
  let user=mapped;
  if(!user){
    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return socialRedirect("unavailable");
-   const guest=await guestForRegistration(request,env);
-   if(!guest)return socialStateFailure("session","guest_session_missing");
+   let guest=await guestForRegistration(request,env);
+   if(!guest){
+     // The real provider has already verified the identity, state and device.
+     // A logged-out member is not a missing browser session. Recover only the
+     // device's own guest; for a member, require its password once before
+     // linking. Do not silently create another account or merge by email.
+     const owner=await db.prepare("SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(deviceHash).first();
+     if(!owner)return socialStateFailure("session","guest_session_missing");
+     if((primary&&primary.user_id!==owner.id)||(trusted&&trusted.user_id!==owner.id))return socialRedirect("device");
+     if(!(await accountAgeEligibility(request,env,owner)).ok)return socialRedirect("age");
+     if(await userBan(owner.id,env))return socialRedirect("device");
+     if(owner.role==="member"){
+       const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(google.email,owner.id).first();
+       const connected=await db.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(owner.id).first();
+       if(conflict||connected)return socialRedirect("linked");
+       return issuePendingSocialLink(db,owner,deviceHash,provider,google,now);
+     }
+     if(owner.role!=="guest")return socialRedirect("device");
+     guest=owner;
+   }
    if(!(await accountAgeEligibility(request,env,guest)).ok)return socialRedirect("age");
    if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return socialRedirect("device");
    const exists=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
@@ -1225,12 +1358,20 @@ async function socialCallback(request,env,setStage=()=>{}){
    if(!user)return socialRedirect("unavailable");
  }
  if(!(await accountAgeEligibility(request,env,user)).ok)return socialRedirect("age");
- if(await userBan(user.id,env)||(primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))return socialRedirect("device");
- if(!(await claimPrimaryDevice(user.id,deviceHash,env))||!(await bindVerifiedLoginDevice(user.id,request,env)))return socialRedirect("device");
- await rememberTrustedDevice(user.id,deviceHash,env);
+ if(await userBan(user.id,env))return socialRedirect("device");
+ let accountRequest=request,accountDeviceHash=deviceHash,newDeviceCookie="";
+ if((primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id)){
+   if(!mapped)return socialRedirect("device");
+   const switched=await switchVerifiedAccountSlot(request,env);
+   if(switched.response)return socialRedirect("device");
+   accountRequest=switched.request;accountDeviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;
+ }
+ if(!(await claimPrimaryDevice(user.id,accountDeviceHash,env))||!(await bindVerifiedLoginDevice(user.id,accountRequest,env)))return socialRedirect("device");
+ await rememberTrustedDevice(user.id,accountDeviceHash,env);
  setStage("member_session");
- const session=await createSession(user,env,{},request);
+ const session=await createSession(user,env,{},accountRequest);
  if(!session.ok)return socialRedirect("age");
+ if(newDeviceCookie)session.headers.append("set-cookie",newDeviceCookie);
  return socialRedirect("success",session);
 }
 
@@ -1282,6 +1423,7 @@ export async function handleAuthRequest(request, env) {
   if(path==="/api/auth/admin/ban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"ban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/unban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"unban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/visitors"&&request.method==="GET")return moderationReady?adminVisitorReport(request,env):reply({ok:false,code:"ADMIN_STATS_UNAVAILABLE",error:"Dashboard Admin membutuhkan sesi dan database D1."},503);
+  if(path==="/api/auth/guest/new"&&request.method==="POST")return newSignupGuest(request,env);
   if(path==="/api/auth/guest/bootstrap"&&request.method==="GET")return guestBootstrap(request,env);
   if(path==="/api/auth/visitor-device"&&request.method==="POST")return visitorDeviceConsent(request,env);
   if (!ready(env)) return reply({ ok: false, code: "AUTH_NOT_CONFIGURED", error: "Layanan akun online belum dikonfigurasi. Login akun lokal dinonaktifkan sampai perlindungan akun server siap." }, 503);

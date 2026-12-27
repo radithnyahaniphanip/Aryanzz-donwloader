@@ -130,6 +130,23 @@ try {
   assert.equal(await failPage.locator("#aryCompactProfile").getAttribute("data-mode"),"guest");
   assert.equal(await failPage.locator("#arySocialResult").getAttribute("role"),"alert");
   await failContext.close();
+  const linkContext=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  let linked=false;
+  await linkContext.route("**/api/auth/me",r=>linked?r.fulfill({json:{ok:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Linked Browser QA",username:"linkedqa",googleConnected:true}}}):r.fulfill({status:401,json:{ok:false,code:"NOT_AUTHENTICATED"}}));
+  await linkContext.route("**/api/auth/login",r=>{
+    const body=r.request().postDataJSON();assert.equal(body.linkSocial,true);assert.equal(body.identifier,"");assert.equal(body.password,"OldPassword!2026");
+    linked=true;return r.fulfill({json:{ok:true,linkedSocial:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Linked Browser QA",username:"linkedqa"}}});
+  });
+  const linkPage=await linkContext.newPage();await linkPage.goto(base+"/tools/my-profile?social=link_required");
+  await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
+  assert.equal(await linkPage.locator("#aryLoginIdentifier").isVisible(),false);
+  assert.equal(await linkPage.locator("#aryLoginPassword").isVisible(),true);
+  await linkPage.reload();await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
+  await linkPage.locator("#aryLoginPassword").fill("OldPassword!2026");await linkPage.locator("#aryLoginSubmit").click();
+  await linkPage.waitForFunction(()=>window.aryanzzAuthUser?.id==="ARY-ABCDEFG123");
+  assert.equal(new URL(linkPage.url()).search,"");assert.equal(await linkPage.locator("#aryAuthGate").isVisible(),false);
+  await linkContext.close();
+  console.log("PASS password-only pending social link UI, reload and explicit submission.");
   console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
   console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; concurrent social-provider clicks blocked; provider mocked.");
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
