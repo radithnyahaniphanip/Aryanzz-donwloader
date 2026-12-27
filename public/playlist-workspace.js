@@ -5,7 +5,7 @@ if(!tab||!panel||!form)return;
 const linkTab=$("downloadLinkMode"),titleTab=$("downloadTitleMode");
 const query=$("playlistQuery"),status=$("playlistStatus"),searchResults=$("playlistSearchResults");
 const items=$("playlistItems"),next=$("playlistNext");
-let current=null,controller=null,requestId=0,modeOn=false;
+let current=null,controller=null,openController=null,requestId=0,modeOn=false;
 const seenItems=new Set();
 const element=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const setStatus=(message,warning=false,pending=false)=>{status.textContent=message;status.classList.toggle("warning",warning);status.classList.toggle("ary-quiet-loading",pending);panel.dataset.pending=String(pending);};
@@ -19,7 +19,7 @@ const sourceOf=(value)=>{
  return null;
 };
 const selectedPlatform=()=>window.aryanzzSelectedPlatform?.()||"all";
-const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;next.disabled=false;current=null;seenItems.clear();};
+const reset=()=>{requestId++;controller?.abort();controller=null;openController?.abort();openController=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;next.disabled=false;current=null;seenItems.clear();};
 function activate(shouldActivate=true){
  if(shouldActivate){
   if(!modeOn){reset();document.dispatchEvent(new Event("aryanzz:playlist-mode"));setStatus("Cari playlist melalui tautan atau judul.");}
@@ -259,6 +259,20 @@ async function findPlaylists(term){
   },{playlist:true});
   setStatus(openRows.length+" rekaman asli yang dapat diperiksa dan diputar di ARYANZZ.");
   return;
+ }
+ if(selectedPlatform()==="all"&&catalog?.discover){
+  const ctl=new AbortController();openController=ctl;
+  void catalog.discover(term,"playlist",ctl.signal).then(groups=>{
+   if(id!==requestId||!modeOn||ctl.signal.aborted)return;
+   for(const group of groups.slice(0,3)){
+    catalog.mount(items,null,group.items,row=>{
+     activate(false);linkTab?.click();window.aryanzzAutoSelectPlatform?.("all");
+     const input=$("url"),analyze=$("analyze");if(!input||!analyze)return;
+     input.value=row.url;input.dispatchEvent(new Event("input",{bubbles:true}));
+     window.ARYANZZMediaIntent={url:row.url,mode:row.kind};window.ARYANZZ_REQUESTED_MEDIA_MODE=row.kind;analyze.click();
+    },{playlist:true,heading:group.title+(group.partial?" · sebagian bab":" · Buku audio LibriVox"),discovery:true});
+   }
+  });
  }
  const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
  const provider=chosen==="spotify"?"Spotify":"YouTube";

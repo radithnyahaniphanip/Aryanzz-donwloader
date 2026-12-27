@@ -1,3 +1,4 @@
+import { discoverOpenMedia } from "./open-media-discovery.js";
 import { searchCuratedVideos, getCuratedVideoFile } from "./curated-open-video.js";
 import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
@@ -7038,6 +7039,7 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
+  if(url.pathname==="/api/open-media/discover")return discoverOpenMedia(request);
   if(url.pathname==="/api/open-video/search")return searchCuratedVideos(request);
   if(url.pathname==="/api/open-video/file")return getCuratedVideoFile(request);
   if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
@@ -7118,6 +7120,7 @@ const SECURITY_EVENTS={blockedOrigin:0,rateLimited:0,oversizedRequest:0,blockedM
 const SECURITY_LIMITS=[
   {match:/^\/api\/open-video\/file$/,limit:6},
   {match:/^\/api\/open-video\/search$/,limit:30},
+  {match:/^\/api\/open-media\/discover$/,limit:20},
   {match:/^\/api\/open-audio\/file$/,limit:6},
   {match:/^\/api\/open-audio\/search$/,limit:30},
   {match:/^\/api\/(?:social\/search|social\/image-search|image\/search|search)$/,limit:30},
@@ -7224,10 +7227,11 @@ async function securityFetch(request,env){
     }
     return securityHeaders(response,requestId,url.pathname);
   }catch(error){
-    const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");
-    const rawDetail=String(error?.message||"");
-    const detail=(secret?rawDetail.replaceAll(secret,"[redacted]"):rawDetail).slice(0,160);
-    console.error("[ARYANZZ_SECURITY] worker_exception",requestId,error instanceof Error?error.name:"unknown",detail);
+    // Request URLs, personal data and provider credentials can appear in
+    // arbitrary exception messages. Log only the request ID and a fixed class.
+    const allowedErrorNames=new Set(["Error","TypeError","RangeError","SyntaxError","AbortError","TimeoutError","NetworkError"]);
+    const errorClass=error instanceof Error&&allowedErrorNames.has(error.name)?error.name:"unknown";
+    console.error("[ARYANZZ_SECURITY] worker_exception",requestId,errorClass);
     return securityError("Layanan sementara tidak tersedia. Coba lagi nanti.",500,requestId);
   }
 }
