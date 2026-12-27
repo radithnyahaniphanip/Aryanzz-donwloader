@@ -62,6 +62,8 @@ jobs:
           echo "CHROMIUM_PATH=$(node --input-type=module -e "import chromium from '$RUNNER_TEMP/member-qa/node_modules/@sparticuz/chromium/build/index.js';process.stdout.write(await chromium.executablePath())")" >> "$GITHUB_ENV"
       - name: Test pricing, comparator and checkout UI without orders
         run: node tests/membership-tool-offer-browser.mjs
+      - name: Verify cold profile and Paket with failed/delayed stylesheet and payment APIs
+        run: node tests/package-cold-browser.mjs
       - name: Upload fixture-only membership previews
         if: always()
         uses: actions/upload-artifact@v4
