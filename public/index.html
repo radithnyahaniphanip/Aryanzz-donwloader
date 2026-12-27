@@ -1164,7 +1164,11 @@ html body #toolsArea#toolsArea #allTools#allTools.panel #toolGrid>.tool .v674-to
 html body #toolsArea#toolsArea #allTools#allTools.panel :is(#toolGrid,#aryLabCatalogGrid) [hidden],html body #toolsArea#toolsArea #allTools#allTools.panel :is(#aryToolSearchClear,#toolEmpty,#aryLabCatalog)[hidden]{display:none!important}
 html body #toolsArea#toolsArea #allTools#allTools.panel #toolEmpty{padding:14px;color:#ded5d0!important;background:#454048!important;border:1px solid #89747f66!important;border-radius:14px}
 html body #toolsArea#toolsArea #allTools#allTools.panel :is(button,a[href],input):focus-visible{outline:2px solid #e9bea0!important;outline-offset:2px}
-html[data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allTools.panel #toolGrid>.tool{background:linear-gradient(145deg,var(--ary-glass-raised,#49414a),var(--ary-glass-surface,#454048))!important}
+/* Explicit current-generation palettes must override the default transparent
+   catalog surface even when the optional catalog stylesheet fails. */
+html[data-ary-ui="glass"][data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allTools.panel{background:var(--ary-glass-panel,linear-gradient(135deg,var(--ary-surface,#454048),var(--ary-bg,#38343b)))!important}
+html[data-ary-ui="glass"][data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allTools.panel #toolGrid>.tool{background:linear-gradient(145deg,var(--ary-glass-raised,var(--ary-surface,#49414a)),var(--ary-glass-surface,var(--ary-surface,#454048)))!important}
+html[data-ary-ui="glass"][data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allTools.panel #toolFilters :is(button.active,[aria-pressed="true"]){background:var(--ary-glass-accent,var(--ary-accent,#e9bea0))!important;border-color:var(--ary-glass-accent,var(--ary-accent,#e9bea0))!important}
 @media(max-width:900px){html body #toolsArea#toolsArea #allTools#allTools.panel #toolGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:620px){
  html body #toolsArea#toolsArea #allTools#allTools.panel #toolGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
