@@ -82,7 +82,7 @@ try{
   await page.locator('#titleSearchBtn').click();
   const imageCard=page.locator('.aryanzz-inline-image-card');
   await imageCard.waitFor();
-  assert.equal(await imageCard.locator('img').evaluate(img=>img.complete&&img.naturalWidth===16),true);
+  await page.waitForFunction(()=>{const img=document.querySelector('.aryanzz-inline-image-card img');return img?.complete&&img.naturalWidth===16;});
   const imageDownload=page.waitForEvent('download',{timeout:10000});
   await imageCard.getByRole('link',{name:'↓ Unduh gambar'}).click();
   const savedImage=await imageDownload;assert.equal(await savedImage.failure(),null);
