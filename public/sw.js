@@ -375,7 +375,7 @@ self.addEventListener("fetch",e=>{
     // substitute an old cached guest/profile shell after an OAuth callback.
     const accountNavigation=/^\/tools\/(?:my-profile|profile|membership-aryanzz)\/?$/i.test(u.pathname)
       ||["social","code","error","error_description"].some(name=>u.searchParams.has(name));
-    const effectsNavigation=/^\\/effects-animation(?:\\.html)?\\/?$/i.test(u.pathname);
+    const effectsNavigation=/^\/effects-animation(?:\.html)?\/?$/i.test(u.pathname);
     const installed=accountNavigation||effectsNavigation?null:await getReleaseProof().then(proof=>{
      // The public guide documents already have verified manifest entries.
      // A failed navigation must not display the unrelated app shell under their URL.
