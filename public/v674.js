@@ -464,6 +464,9 @@ function safeImageProxy(raw){
 try{const url=new URL(raw,location.origin);return url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url.href:""}catch{return ""}
 }
 function inspectSearchResultInDownloader(item,platform,mode="video"){
+ return openSearchMedia(item,platform,mode,false);
+}
+function openSearchMedia(item,platform,mode,save){
  const input=$("url"),analyze=$("analyze");
  if(!input||!analyze||!item?.url)return false;
  let source;try{source=new URL(item.url)}catch{return false}
@@ -475,6 +478,7 @@ function inspectSearchResultInDownloader(item,platform,mode="video"){
  input.dispatchEvent(new Event("input",{bubbles:true}));
  if(mode==="audio"||mode==="video"){
   window.ARYANZZMediaIntent={url:source.href,mode};
+  if(save)window.ARYANZZMediaIntent.save=true;
   window.ARYANZZ_REQUESTED_MEDIA_MODE=mode;
  }else{
   delete window.ARYANZZMediaIntent;
@@ -681,6 +685,7 @@ if(searchType?.value==="audio"){
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";
  action.textContent=downloadAllowed?"⬇ Download MP3":canCreateSourceMp3?"⬇ Periksa MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
+ if(needsSourceCheck&&targetPlatform==="youtube")action.textContent="↓ Unduh MP3";
  action.disabled=!downloadAllowed&&!needsSourceCheck;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
@@ -702,7 +707,9 @@ if(searchType?.value==="audio"){
   },action,feedback,192);
  });
  else if(needsSourceCheck)action.addEventListener("click",()=>{
-  if(!inspectSearchResultInDownloader(item,targetPlatform,"audio"))
+  const started=targetPlatform==="youtube"?openSearchMedia(item,targetPlatform,"audio",true)
+    :inspectSearchResultInDownloader(item,targetPlatform,"audio");
+  if(!started)
    feedback.textContent="Tautan audio tidak valid atau pemeriksa media belum tersedia.";
  });
  actions.append(playHost,action);
@@ -719,9 +726,16 @@ if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.pr
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa MP3 asli":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
-pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,"video"));
+pick.addEventListener("click",()=>searchType?.value==="audio"?inspectSearchResultInDownloader(item,item.platform,"audio"):inspectSearchResultInDownloader(item,item.platform,"video"));
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+if(sourceKey==="youtube"&&item.url){
+ for(const [mode,label] of [["video","↓ Unduh MP4"],["audio","↓ Unduh MP3"]]){
+  const button=document.createElement("button");button.type="button";button.className="tag";button.textContent=label;
+  button.addEventListener("click",()=>openSearchMedia(item,sourceKey,mode,true));
+  info.append(button);
+ }
+}
 const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
 if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
  const direct=document.createElement("button");direct.type="button";

@@ -397,7 +397,7 @@ function apply(){
  items.forEach(card=>{
   const categoryMatch=category==="all"||card.dataset.category===category;
   const searchText=[card.querySelector("b")?.textContent,card.querySelector("small")?.textContent,card.dataset.category,card.dataset.searchAliases].join(" ").toLowerCase();
-  const searchMatch=!query||searchText.includes(query);
+  const searchMatch=!query||searchText.includes(query)||(card===effectsEntry&&query.split(/[^a-z0-9]+/).filter(word=>word&&word!=="dan"&&word!=="and").every(word=>searchText.includes(word)));
   const show=categoryMatch&&searchMatch;
   card.hidden=!show;
   // The featured Glass link has a legacy display:flex!important rule.

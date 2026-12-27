@@ -1049,7 +1049,7 @@
     try{
       const response=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(12000)});
       const check=await response.json().catch(()=>({}));
-      if(response.ok&&check.ok)return {target,totalBytes:Number(check.totalBytes)||0,status:Number(check.status)||0,resolvedUrl:check.resolvedUrl||"",resolvedInstance:check.resolvedInstance||"",resolvedProvider:check.resolvedProvider||""};
+      if(response.ok&&check.ok&&check.signatureValid===true)return {ok:true,signatureValid:true,target,totalBytes:Number(check.totalBytes)||0,status:Number(check.status)||0,resolvedUrl:check.resolvedUrl||"",resolvedInstance:check.resolvedInstance||"",resolvedProvider:check.resolvedProvider||""};
     }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
     // Adaptive tracks use the same phone-network fallback as progressive MP4.
     try{
@@ -1061,7 +1061,7 @@
       const prefix=new Uint8Array(await browserProbe.arrayBuffer());
       if(!directMediaSignatureMatches(prefix,item.ext))return null;
       const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
-      return {target:browserTarget,totalBytes:Number(totalMatch?.[1])||0,status:206,resolvedUrl:direct.href,resolvedInstance:instance,resolvedProvider:"browser",browserStream:true,browserTarget,signatureValid:true};
+      return {ok:true,target:browserTarget,totalBytes:Number(totalMatch?.[1])||0,status:206,resolvedUrl:direct.href,resolvedInstance:instance,resolvedProvider:"browser",browserStream:true,browserTarget,signatureValid:true};
     }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
     return null;
   }
@@ -1106,7 +1106,11 @@
     let response;
     progressText.textContent=label+" · menunggu respons sumber…";
     progressMeta.textContent="0 byte diterima · batas tunggu respons 30 detik.";
-    try{
+    if(probeResult?.ok&&probeResult.signatureValid){
+      // Reuse the endpoint that returned verified bytes without an extra CORS round trip.
+      response=await fetchWithHeaderTimeout(transferTarget,{cache:"no-store"},30000);
+      if(!response.ok){void response.body?.cancel().catch(()=>{});throw new Error(label+" tidak bisa diambil (HTTP "+response.status+").");}
+    }else try{
       response=await fetchWithHeaderTimeout(direct.href,{mode:"cors",credentials:"omit",cache:"no-store"},30000);
       if(!response.ok){void response.body?.cancel().catch(()=>{});throw new Error("HTTP "+response.status);}
     }catch(error){
@@ -2149,7 +2153,7 @@ function socialNetworkPlan(selected=0){
         const filenameBase=safeFilename(info.outputName||info.title||"aryanzz-media").replace(/\.[a-z0-9]{2,5}$/i,"");
         const filename=filenameBase+"."+check.extension;
         const downloadUrl=new URL(ready.href);downloadUrl.searchParams.set("filename",filenameBase);
-        if(size)downloadUrl.searchParams.set("expected",String(size));
+        if(Number(check.bytes)>0)downloadUrl.searchParams.set("expected",String(check.bytes));
         const container=bar.parentElement?.parentElement,reportedSize=Number(check.bytes)||0;
         const sizeExact=reportedSize>0;
         const nativeHandoff=reason=>{
@@ -2530,7 +2534,7 @@ function socialNetworkPlan(selected=0){
     // Capture playlist intent before network resolution: this also determines
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=window.ARYANZZMediaIntent;
-    const chatDownloadIntent=window.ARYANZZChatDownloadIntent;
+    const chatDownloadIntent=pendingIntent?.save===true?pendingIntent:window.ARYANZZChatDownloadIntent;
     const chatDownloadMode=chatDownloadIntent?.url===url.href&&["video","audio"].includes(chatDownloadIntent.mode)
       ?chatDownloadIntent.mode:null;
     if(chatDownloadIntent)delete window.ARYANZZChatDownloadIntent;
@@ -2541,7 +2545,7 @@ function socialNetworkPlan(selected=0){
     const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
       ?pendingIntent.mode:null;
     const requestedMediaMode=playlistMediaMode;
-    if(playlistMediaMode){
+    if(pendingIntent){
       delete window.ARYANZZMediaIntent;
       delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
     }
@@ -2806,15 +2810,17 @@ function socialNetworkPlan(selected=0){
         intro.textContent="Memeriksa file TikTok…";
         let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[],analysisSignal);
         if(runId!==analysisRunId)return;
-        if(!formats.some(item=>item.mode==="video")&&checkedTikTokPage.origin==="https://www.tiktok.com"){
+        if(!formats.some(item=>item.mode==="video")&&["tiktok.com","m.tiktok.com","www.tiktok.com"].includes(checkedTikTokPage.hostname)){
+          const canonical=new URL(checkedTikTokPage.pathname,"https://www.tiktok.com");
+          canonical.search="";canonical.hash="";
           intro.textContent="Mencoba sumber lain…";
           try{
-            const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},40000,analysisSignal);
+            const alternate=await postJson("/api/platform/info",{url:canonical.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},40000,analysisSignal);
             const verified=alternate.verifiedAlternates===true&&Array.isArray(alternate.formats)
-              ?alternate.formats.filter(item=>item.mode==="video"&&item.verified===true&&item.mimeType==="video/mp4"&&item.downloadUrl):[];
+              ?alternate.formats.filter(item=>item.verified===true&&item.downloadUrl&&((item.mode==="video"&&item.mimeType==="video/mp4")||(item.mode==="audio"&&item.mimeType?.startsWith("audio/")))):[];
             if(verified.length){
               info={...info,...alternate};
-              formats=[...verified,...formats.filter(item=>item.mode==="audio")];
+              formats=[...verified,...formats.filter(item=>item.mode==="audio"&&!verified.some(other=>other.downloadUrl===item.downloadUrl))];
             }
           }catch{}
           if(runId!==analysisRunId)return;
@@ -3952,12 +3958,12 @@ function socialNetworkPlan(selected=0){
         if(chatDownloadMode==="audio"&&audioFormat.querySelector('option[value="mp3"]'))
           audioFormat.value="mp3";
         mode.dispatchEvent(new Event("change"));
-        const supported=mode.value===chatDownloadMode&&
+        const supported=mode.value===chatDownloadMode&&(mode.value!=="audio"||audioFormat.value==="mp3")&&
          !mode.selectedOptions[0]?.disabled&&!start.disabled;
         if(supported){
           setTimeout(()=>{
             if(runId===analysisRunId&&start.isConnected&&!start.disabled&&
-              mode.value===chatDownloadMode)start.click();
+              mode.value===chatDownloadMode&&(mode.value!=="audio"||audioFormat.value==="mp3"))start.click();
           },0);
         }else{
           progressMeta.textContent=chatDownloadMode==="audio"?

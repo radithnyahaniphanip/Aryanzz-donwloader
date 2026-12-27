@@ -70,7 +70,7 @@ function openAudio(item){
  }
  handoff(item,"audio");
 }
-function handoff(item,kind){
+function handoff(item,kind,save=false){
  const dest=String(item.url||"");
  if(!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(dest)){
   setStatus("Sumber item ini tidak bisa diperiksa dengan pengunduh saat ini.",true);return;
@@ -87,6 +87,7 @@ function handoff(item,kind){
  input.value=dest;input.dispatchEvent(new Event("input",{bubbles:true}));
  const requested=kind==="audio"?"audio":"video";
  window.ARYANZZMediaIntent={url:dest,mode:requested};
+ if(save)window.ARYANZZMediaIntent.save=true;
  window.ARYANZZ_REQUESTED_MEDIA_MODE=requested;
  analyze.click();
  const result=$("downloadResult");result?.scrollIntoView?.({behavior:"smooth",block:"start"});
@@ -173,6 +174,19 @@ function renderItems(data,append=false){
   const title=element("b","",item.title||"Item playlist");
   const artist=element("small","muted",item.artist||data.platform||"");
   const actions=element("div","ary-playlist-actions");
+  if(item.platform==="youtube"){
+   for(const [kind,enabled,label] of [["video",item.canInspectMp4,"↓ MP4"],["audio",item.canInspectAudio,"↓ MP3"]]){
+    if(!enabled)continue;
+    const save=element("button","tag",label);save.type="button";
+    save.setAttribute("aria-label","Unduh "+label.slice(2)+" · "+title.textContent);
+    save.addEventListener("click",()=>handoff(item,kind,true));actions.append(save);
+   }
+   if(/^https:\/\/i[0-9]*\.ytimg\.com\//.test(art)){
+    const picture=element("a","tag","↓ Gambar");
+    picture.href="/api/youtube/hybrid/thumbnail?"+new URLSearchParams({url:art,title:title.textContent});
+    picture.download="thumbnail.jpg";actions.append(picture);
+   }
+  }
   if(item.canInspectMp4){
    const video=element("button","tag","Periksa MP4");video.type="button";
    video.addEventListener("click",()=>handoff(item,"video"));actions.append(video);

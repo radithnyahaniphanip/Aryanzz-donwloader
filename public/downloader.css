@@ -428,3 +428,31 @@ body[data-motion="off"] .youtube-result .progress-fill{animation:none!important;
 #downloadResult .ary-link-loading-detail{margin:4px 0 0}
 #downloadResult .ary-download-progress-label{margin:6px 0}
 #downloadResult .download-progress-meta:not(:empty){padding:6px 8px;line-height:1.4}
+
+/* Keep media controls on the same warm glass surface as the home screen. */
+html body #home #downloadResult {
+  --media-line: #ad939c88;
+  --media-accent: #f5c6a4;
+  border-color: var(--media-line) !important;
+  background: #51465066 !important;
+  box-shadow: none !important;
+}
+html body #home #downloadResult :is(.youtube-provider-state,.youtube-quality-hint,.youtube-note,.download-progress-meta,.ary-link-kind-result,.youtube-result select,.youtube-result input) {
+  color:#fff3eb !important;
+  background:#473e48 !important;
+  border-color:var(--media-line) !important;
+  box-shadow:none !important;
+}
+html body #home #downloadResult :is(.youtube-provider-state,.youtube-quality-hint,.youtube-note) {
+  border-left-color:var(--media-accent) !important;
+}
+html body #home #downloadResult :is(.youtube-thumb-download,.youtube-ready-link,[data-aryanzz-retry-download],.progress-fill) {
+  color:#392a26 !important;
+  background:linear-gradient(115deg,#ffdbc0,#e9b593) !important;
+  border-color:#f5cfb3 !important;
+  box-shadow:none !important;
+}
+html body #home #downloadResult :is(option,optgroup,.progress-track) {
+  color:#fff4ed !important;
+  background:#372f39 !important;
+}

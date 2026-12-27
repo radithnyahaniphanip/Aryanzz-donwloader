@@ -3226,6 +3226,8 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
       if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
       if(options.verifiedAlternates){
         const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
+        const audio=normalized.formats.find(i=>i.mode==="audio"&&i.downloadUrl);
+        if(audio)candidates.push(audio);
         const checked=await Promise.all(candidates.map(async item=>{
           try{
             const probe=new URL(item.downloadUrl);
@@ -3233,12 +3235,13 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
             probe.searchParams.set("probe","1");
             const response=await socialMediaFile(new Request(probe.href));
             const proof=await response.json();
-            return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
+            return response.ok&&proof.valid===true&&proof.signature==="valid"&&
+              (item.mode==="video"?proof.mimeType==="video/mp4":proof.mimeType?.startsWith("audio/"))
               ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
           }catch{return null;}
         }));
         normalized.formats=checked.filter(Boolean);
-        if(!normalized.formats.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
+        if(!normalized.formats.some(item=>item.mode==="video"))throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
       }
       return normalized;
     }).catch(error=>{

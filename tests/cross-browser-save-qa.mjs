@@ -14,6 +14,7 @@ const titleHelper=title.slice(title.indexOf("function mediaAbortSignal("),title.
 assert.match(playlist,/window\.ARYANZZMediaIntent=\{url:dest,mode:requested\}/);
 assert.match(playlist,/analyze\.click\(\)/);
 const clips={
+ png:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64"),
  mp4:execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=s=320x240:r=8","-f","lavfi","-i","sine=frequency=440","-t","1","-c:v","libx264","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]),
  mp3:execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","sine=frequency=440:duration=1","-b:a","192k","-f","mp3","pipe:1"])
 };
@@ -22,7 +23,7 @@ const server=createServer((req,res)=>{
  const route=new URL(req.url,"http://localhost").pathname;
  const ext=route.split(".").at(-1);
  if(route.startsWith("/fixture.")&&clips[ext]){
-  const file=clips[ext];res.writeHead(200,{"content-type":ext==="mp4"?"video/mp4":"audio/mpeg","content-length":file.length,"content-disposition":"attachment; filename=fixture."+ext});return res.end(file);
+  const file=clips[ext];res.writeHead(200,{"content-type":ext==="mp4"?"video/mp4":ext==="png"?"image/png":"audio/mpeg","content-length":file.length,"content-disposition":"attachment; filename=fixture."+ext});return res.end(file);
  }
  res.writeHead(200,{"content-type":"text/html"});res.end('<!doctype html><body><div id="result"></div><button id="prepare">Prepare authorized fixture</button><script>'+helper+titleHelper+'</script></body>');
 });
@@ -32,7 +33,7 @@ const browser=await browserType.launch({headless:true,...(engine==="chromium"?{e
 try{
  const ctx=await browser.newContext({acceptDownloads:true});
  try{
-  for(const ext of ["mp4","mp3"]){
+  for(const ext of ["mp4","mp3","png"]){
    for(const route of ["link","title","blob"]){
     const page=await ctx.newPage(),downloads=[];
     page.on("download",d=>downloads.push(d));

@@ -65,3 +65,18 @@ const pending=run(make(()=>new Response(new ReadableStream({start(){ready=true}}
 while(!ready)await new Promise(r=>setTimeout(r,1));
 cancelCtrl.abort();await assert.rejects(pending,e=>e.name==="AbortError");
 console.log("PASS adaptive cache fallback, exact bytes, truncated track, stalled body/header and prompt cancellation.");
+
+// A successful preflight must survive the boundary between selection and transfer.
+const item={mode:"video",url:"https://fixture.invalid/owned.mp4",ext:"mp4",height:240};
+const checkTrack=runInNewContext(slice("  async function probeYoutubeTrack(","  async function fetchYoutubeTrack(")+"\nprobeYoutubeTrack",{
+ browserHybridMediaUrl:url=>new URL(url),downloadTimeoutSignal:()=>undefined,
+ fetch:async()=>Response.json({ok:true,status:206,signatureValid:true,totalBytes:8})
+});
+const proof=await checkTrack(item,{});
+assert.equal(proof.ok,true);assert.equal(proof.signatureValid,true);
+let parts=0;
+const transfer=new Function("browserHybridMediaUrl","fetchYoutubeTrackRanges","activeDownloadController",internals+"\nreturn fetchYoutubeTrack;")(
+ url=>new URL(url),(target,size)=>{assert.match(target,/^\/api\/youtube\/hybrid\/file\?/);assert.equal(size,8);parts++;return mockBytes},null);
+assert.deepEqual(await transfer(item,{},100,{},{},{},"Video",0,38,1,proof),mockBytes);
+assert.equal(parts,1);
+console.log("PASS verified 206 probe reaches ranged track transfer");

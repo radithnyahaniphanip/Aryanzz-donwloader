@@ -114,7 +114,7 @@ function fileResponse(result,expectedType) {
   const response = result.response;
   if (![200,206].includes(response.status)) return forwardJson(result);
   const upstreamType = String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  if (upstreamType !== expectedType) {
+  if (!response.body || response.headers.get("content-length")==="0" || upstreamType !== expectedType) {
     response.body?.cancel().catch(()=>{});
     return json({ok:false,error:"Backend tidak mengirim file "+expectedType+" yang valid."},502);
   }
@@ -128,6 +128,8 @@ function fileResponse(result,expectedType) {
     const value = response.headers.get(name);
     if (value) headers.set(name,value);
   }
+  if(!/^attachment(?:;|$)/i.test(headers.get("content-disposition")||""))
+    headers.set("content-disposition","attachment");
   return new Response(response.body,{status:response.status,headers});
 }
 

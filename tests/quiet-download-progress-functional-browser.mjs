@@ -13,15 +13,28 @@ const mime={".js":"text/javascript",".css":"text/css",".html":"text/html",".json
 let pendingLink=null,pendingSearch=null,pendingPlaylist=null,pendingTransfer=null,failLink=false,embedOnly=false,youtubeOnlySearch=false,serverAudioFixture=false,serverMetadataFixture=false;
 const deferred=()=>{let release;const wait=new Promise(r=>release=r);return{wait,release}};
 const json=(res,value,status=200)=>{res.writeHead(status,{"content-type":"application/json"});res.end(JSON.stringify(value));};
-let origin;
+let origin,quick=false;
+const audio=execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","anullsrc=r=44100:cl=mono","-t","1","-f","mp3","pipe:1"]);
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,"http://localhost");req.resume();
  if(u.pathname==="/api/auth/config")return json(res,{ok:true,ready:true,registrationReady:true});
  if(u.pathname==="/api/auth/me"||u.pathname==="/api/auth/guest/bootstrap")return json(res,{ok:true,user:{id:"ARY-TEST123456",role:"guest",guest:true,fullName:"Fixture"}});
  if(u.pathname==="/api/social/search"||u.pathname==="/api/search"){await pendingSearch?.wait;if(youtubeOnlySearch)return json(res,{ok:true,results:[{url:"https://www.youtube.com/watch?v=ABCDEFGHIJK",title:"Fixture clock",duration:243,platform:"youtube",mediaMode:"video",searchOnly:true},{url:"https://www.youtube.com/watch?v=LMNOPQRSTUV",title:"Unknown duration",duration:null,platform:"youtube",mediaMode:"video",searchOnly:true}]});return json(res,{ok:true,results:[{url:post,title:"Fixture video",platform:"tiktok",mediaMode:"video",searchOnly:true}]});}
  if(u.pathname==="/api/playlist/search"){await pendingPlaylist?.wait;return json(res,{ok:true,items:[{url:playlist,title:"Fixture playlist"}]});}
- if(u.pathname==="/api/playlist/resolve"){await pendingPlaylist?.wait;return json(res,{ok:true,title:"Fixture playlist",url:playlist,platform:"youtube",items:[{url:"https://www.youtube.com/watch?v=ABCDEFGHIJK",id:"ABCDEFGHIJK",title:"Fixture item",platform:"youtube",canInspectMp4:true}],hasMore:false});}
+ if(u.pathname==="/api/playlist/resolve"){await pendingPlaylist?.wait;return json(res,{ok:true,title:"Fixture playlist",url:playlist,platform:"youtube",items:[{url:"https://www.youtube.com/watch?v=ABCDEFGHIJK",id:"ABCDEFGHIJK",title:"Fixture item",platform:"youtube",canInspectMp4:true,canInspectAudio:true,thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg"}],hasMore:false});}
  if(u.pathname==="/api/youtube/hybrid/info")return json(res,{ok:true,providerReady:false,title:"Fixture audio",formats:[],serverMp3Available:true,serverMp4Heights:[720]});
+ if(u.pathname==="/api/info"&&quick){
+   const job=origin+"/api/youtube/server/";
+   return json(res,{ok:true,title:"Fixture",thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg",type:"video",providerReady:true,providerName:"Self-hosted yt-dlp",backend:"railway-ytdlp-scrapr-bridge",formats:[
+    {mode:"video",height:720,ext:"mp4",serverJobUrl:job+"mp4/jobs"},
+    {mode:"audio",ext:"mp3",serverJobUrl:job+"audio/jobs"}]});
+ }
+ if(u.pathname.startsWith("/api/youtube/server/")){
+   if(req.method==="POST")return json(res,{id:"12345678-1234-1234-1234-123456789012",status:"ready",fileReady:true});
+   const isAudio=u.pathname.includes("/audio/");
+   res.writeHead(200,{"content-type":isAudio?"audio/mpeg":"video/mp4","content-disposition":"attachment"});
+   return res.end(isAudio?audio:video);
+ }
  if(u.pathname==="/api/info"&&(serverAudioFixture||serverMetadataFixture)){
    const source="https://www.youtube.com/watch?v=ABCDEFGHIJK";
    const download=origin+"/api/download?url="+encodeURIComponent(source)+"&mode=audio";
@@ -84,8 +97,25 @@ try{
  pendingPlaylist.release();await page.getByRole("button",{name:"Lihat semua item"}).waitFor();pendingPlaylist=deferred();await page.getByRole("button",{name:"Lihat semua item"}).click();
  await page.locator("#playlistStatus.ary-quiet-loading").waitFor();assert.equal(await page.locator("#playlistStatus").innerText(),"Memeriksa playlist…");pendingPlaylist.release();await page.getByRole("button",{name:"Periksa MP4"}).waitFor();assert.equal(await page.locator("#playlistStatus").getAttribute("class").then(x=>x.includes("ary-quiet-loading")),false);
  console.log("PASS playlist title and URL resolution, visible actual result and MP4 action.");
+
+ quick=true;
+
+ const checkDownload=async(button,bytes)=>{
+  const [saved]=await Promise.all([page.waitForEvent("download",{timeout:15000}),button.click({timeout:9000})]);
+  assert.deepEqual(readFileSync(await saved.path()),bytes);
+  console.log("Saved",saved.suggestedFilename());
+ };
+ await checkDownload(page.getByRole("button",{name:/Unduh MP4 · Fixture/}),video);
+ const colors=await page.locator(".youtube-thumb-download,.youtube-provider-state").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).background));
+ assert.match(colors[0],/255, 219, 192/);assert.match(colors[1],/71, 62, 72/);
+ youtubeOnlySearch=true;pendingSearch=null;
+ await page.locator("#downloadTitleMode").click();await page.evaluate(()=>window.aryanzzAutoSelectPlatform("all"));
+ await page.locator("#titleSearch").fill("Fixture clock");await page.locator("#titleSearchBtn").click();
+ await checkDownload(page.locator("#titleSearchResults button").filter({hasText:"Unduh MP3"}).first(),audio);
+ assert.equal(downloads,3);
+ quick=false;youtubeOnlySearch=false;
  // Failed check never shows download success or a stuck spinner.
- await page.locator("#downloadLinkMode").click();await page.evaluate(()=>window.aryanzzAutoSelectPlatform("tiktok"));failLink=true;pendingLink=deferred();await page.locator("#url").fill(post);await page.locator("#analyze").click();await page.locator(".ary-link-loading-title").waitFor();pendingLink.release();await page.waitForFunction(()=>!document.querySelector(".ary-link-loading-title")&&!document.querySelector("#analyze").disabled);assert.equal(await page.locator("#downloadResult .youtube-start").count(),0);assert.equal(downloads,1);
+ await page.locator("#downloadLinkMode").click();await page.evaluate(()=>window.aryanzzAutoSelectPlatform("tiktok"));failLink=true;pendingLink=deferred();await page.locator("#url").fill(post);await page.locator("#analyze").click();await page.locator(".ary-link-loading-title").waitFor();pendingLink.release();await page.waitForFunction(()=>!document.querySelector(".ary-link-loading-title")&&!document.querySelector("#analyze").disabled);assert.equal(await page.locator("#downloadResult .youtube-start").count(),0);assert.equal(downloads,3);
  console.log("PASS failed inspection leaves no download or stuck spinner.");
  // Metadata-only result has a quiet bounded status, not a black foreign iframe.
  embedOnly=true;failLink=false;pendingLink=null;

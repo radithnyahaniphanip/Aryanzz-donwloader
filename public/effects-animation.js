@@ -17,6 +17,9 @@ const EFFECTS=FAMILIES.flatMap((f,fi)=>f.items.map(([name,path,shape],vi)=>({id:
 
 const EFFECT_BY_ID=new Map(EFFECTS.map(e=>[e.id,e]));
 const PREF="aryanzz.button-effect.v1",MOTION_KEY="aryanzz.motion.enabled.v3",VISUAL_KEY="aryanzz:visual-effects:v1";
+// Explicit opt-in applies only to user-triggered button feedback.
+const tapOverride="aryanzz.tap-motion.opt-in";
+function optedIn(){try{return localStorage.getItem(tapOverride)==="1"}catch{return false}}
 const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
 const readStored=()=>{try{const v=JSON.parse(localStorage.getItem(PREF)||"null");if(EFFECT_BY_ID.has(v?.id))return {id:v.id,intensity:Math.max(1,Math.min(3,Math.round(Number(v.intensity)||2)))};}catch{}return null};
 let selection=readStored(),persisted=true;
@@ -25,7 +28,9 @@ function setSelection(id,intensity=2){
  try{if(selection)localStorage.setItem(PREF,JSON.stringify(selection));else localStorage.removeItem(PREF);persisted=true}catch{persisted=false}
 }
 function allowMotion(){
- if(reduced.matches||document.hidden||document.body?.dataset.motion==="off")return false;
+ if(document.hidden)return false;
+ if(optedIn())return true;
+ if(reduced.matches||document.body?.dataset.motion==="off")return false;
  try{return localStorage.getItem(VISUAL_KEY)!=="reduced"&&localStorage.getItem(MOTION_KEY)!=="0"}catch{return true}
 }
 const center=el=>[el.clientWidth/2,el.clientHeight/2],rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
@@ -154,7 +159,16 @@ window.addEventListener("storage",event=>{
  if(event.key===PREF||event.key===null){selection=readStored();cancelEffects();if(typeof updateStudio==="function")updateStudio();}
  if(!allowMotion())cancelEffects();
 });
-document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelEffects()});
+function syncEffect(){
+ selection=readStored();
+ if(!allowMotion())cancelEffects();
+ if(stage&&layer&&target&&$('#effectsGrid')&&selection){
+  $('#intensity').value=String(selection.intensity);
+  choose(EFFECT_BY_ID.get(selection.id));
+ }else updateStudio();
+}
+window.addEventListener("pageshow",e=>{if(e.persisted)syncEffect()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelEffects();else syncEffect()});
 window.addEventListener("pagehide",cancelEffects);
 reduced.addEventListener?.("change",()=>{if(!allowMotion())cancelEffects();if(typeof updateStudio==="function")updateStudio()});
 window.ARYANZZClickEffects=Object.freeze({catalogSize:EFFECTS.length,getSelection:()=>selection?{...selection}:null});
@@ -168,10 +182,19 @@ const saveFav=()=>{try{localStorage.setItem("aryanzz-effects-favorites-v1",JSON.
 function updateStudio(){
  if(!stage||!layer||!target||!$('#effectsGrid'))return;
  const motion=allowMotion();document.body.classList.toggle("no-motion",!motion);
- const toggle=$('#motionToggle');toggle.setAttribute("aria-pressed",String(motion));toggle.setAttribute("aria-label",motion?"Nonaktifkan animasi":"Aktifkan animasi");toggle.title=reduced.matches?"Animasi dibatasi perangkat":motion?"Animasi aktif":"Animasi nonaktif";toggle.disabled=reduced.matches;
+ const toggle=$('#motionToggle');toggle.setAttribute("aria-pressed",String(motion));toggle.setAttribute("aria-label",motion?"Nonaktifkan animasi":"Aktifkan animasi");toggle.title=reduced.matches?"Animasi dibatasi perangkat":motion?"Animasi aktif":"Animasi nonaktif";toggle.disabled=false;
+ toggle.title=motion?"Nonaktifkan animasi":"Aktifkan efek sentuhan";
+ let enable=$('#enableTapEffect');
+ if(!enable){
+  enable=document.createElement("button");enable.id="enableTapEffect";enable.type="button";
+  enable.className="secondary";enable.textContent="Aktifkan efek sentuhan";
+  enable.addEventListener("click",()=>toggle.click());
+  $('#globalEffectStatus')?.after(enable);
+ }
+ enable.hidden=motion;
  if(!motion){layer.getAnimations?.({subtree:true}).forEach(a=>a.cancel());owned.get(target)?.cancel();layer.replaceChildren();target.textContent="Sentuh aku"}
  const status=$('#globalEffectStatus'),off=$('#clearGlobalEffect');
- if(status){status.textContent=selection?(EFFECT_BY_ID.get(selection.id).name+" · "+(!motion?"dipilih, animasi dibatasi perangkat":persisted?"aktif di semua tombol ARYANZZ":"aktif hanya di sesi ini")):"Belum ada efek tombol yang dipilih."}
+ if(status){status.textContent=selection?(EFFECT_BY_ID.get(selection.id).name+" · "+(!motion?(reduced.matches?"gerakan dikurangi perangkat. Aktifkan untuk efek sentuhan saja.":"animasi nonaktif"):persisted?"aktif di semua tombol ARYANZZ":"aktif hanya di sesi ini")):"Belum ada efek tombol yang dipilih."}
  if(off)off.disabled=!selection;
 }
 function runPreview(fx,x,y){
@@ -204,7 +227,17 @@ $('#random').addEventListener("click",()=>{const v=EFFECTS.filter(e=>e.id!==acti
 $('#replay').addEventListener("click",()=>runPreview(active,...center(stage)));
 $('#intensity').addEventListener("change",()=>{if(selection)setSelection(selection.id,Number($('#intensity').value));updateStudio()});
 $('#clearGlobalEffect')?.addEventListener("click",()=>{setSelection(null);cancelEffects();updateStudio()});
-$('#motionToggle').addEventListener("click",()=>{if(reduced.matches)return;const motion=!allowMotion()&&!reduced.matches;try{localStorage.setItem(VISUAL_KEY,motion?"full":"reduced");localStorage.setItem(MOTION_KEY,motion?"1":"0")}catch{}if(!motion)cancelEffects();updateStudio()});
+$('#motionToggle').addEventListener("click",()=>{const motion=!allowMotion();
+ try{
+  if(motion&&reduced.matches)localStorage.setItem(tapOverride,"1");
+  else{
+   localStorage.removeItem(tapOverride);
+   localStorage.setItem(VISUAL_KEY,motion?"full":"reduced");
+   localStorage.setItem(MOTION_KEY,motion?"1":"0");
+  }
+ }catch{}
+ if(!motion)cancelEffects();updateStudio();
+ if(motion)runPreview(active,...center(stage))});
 stage.addEventListener("click",e=>{const r=stage.getBoundingClientRect(),[x,y]=e.detail===0?center(stage):[e.clientX-r.left,e.clientY-r.top];runPreview(active,x,y)});
 choose(active);renderEffects();
 })();
