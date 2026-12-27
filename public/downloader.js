@@ -3937,6 +3937,7 @@ function socialNetworkPlan(selected=0){
         }
       }
     } catch (error) {
+      if(runId!==analysisRunId)return;
       mediaKinds?.report({info:{},photos:0,route:mediaKinds.routeHint?.(url.href)});
       showError(out,error,url.href);
       if(fast&&runId===analysisRunId){
