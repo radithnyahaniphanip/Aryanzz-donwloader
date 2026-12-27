@@ -101,6 +101,20 @@ try{
    console.log("PASS catalog layout and recovery",width,built?"built":"source",JSON.stringify(paths),JSON.stringify(visual));
   }finally{await cold.close()}
  }
+ // An explicit Color Studio preference must survive the critical stylesheet,
+ // not silently revert to the default transparent catalog under weak network.
+ const custom=await browser.newContext({viewport:{width:360,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+ try{
+  await custom.addInitScript(()=>localStorage.setItem("aryanzz.theme-studio.glass.v2",JSON.stringify({accent:"#edb7bd",background:"#46323a",surface:"#624650",explicit:true})));
+  await custom.route("**/*",r=>{const u=new URL(r.request().url());if(!r.request().url().startsWith(origin)&&!r.request().url().startsWith("blob:"))return r.abort();if(u.pathname==="/workspace-tools.css")return r.abort("failed");return r.continue()});
+  const p=await custom.newPage();await p.goto(origin+"/?qaBuilt=1");
+  await p.locator('nav [data-nav="allTools"]').click({force:true});
+  await p.locator("#toolGrid #aryEffectMenu").waitFor({state:"visible"});
+  assert.equal(await p.locator("html").getAttribute("data-ary-glass-palette"),"custom");
+  const colors=await p.evaluate(()=>({panel:getComputedStyle(document.querySelector("#allTools")).backgroundImage,card:getComputedStyle(document.querySelector("#toolGrid>.tool")).backgroundImage,active:getComputedStyle(document.querySelector('[data-tool-filter="all"]')).backgroundColor}));
+  assert.match(colors.panel,/linear-gradient/);assert.match(colors.card,/linear-gradient/);assert.notEqual(colors.active,"rgb(233, 190, 160)");assert.ok(!colors.card.includes("rgb(73, 65, 74)"),JSON.stringify(colors));
+  console.log("PASS explicit custom Glass palette survives failed catalog CSS",JSON.stringify(colors));
+ }finally{await custom.close()}
  const studio=await context.newPage();await studio.goto(origin+"/effects-animation");
  await studio.locator("#effectsGrid .effect-card").first().waitFor();
  assert.equal(await studio.locator("#effectsGrid .effect-card").count(),100);
