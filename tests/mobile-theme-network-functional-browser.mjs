@@ -32,6 +32,10 @@ try {
       if(path==="/api/security/status")d={ok:true,security:{active:true,events:{}}};
       res.writeHead(200,{"content-type":"application/json"});return res.end(JSON.stringify(d));
     }
+    if(path==="/release.json"&&!baseline){
+      res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});
+      return res.end(JSON.stringify({buildId:"2.0.9999"}));
+    }
     if(path==="/ary-neutral-surfaces.css"||path==="/arya-glass-bento.css"){
       if(failTheme){rejectCount++;res.writeHead(503,{"content-type":"text/plain","cache-control":"no-store"});return res.end("simulated weak-network CSS error");}
     }
@@ -78,6 +82,10 @@ try {
       let v=await styles(p);
       assert.equal(v.body,"rgb(56, 52, 59)",width+" body");
       assert.equal(v.nav,"rgb(233, 190, 160)",width+" nav");
+      await p.waitForFunction(()=>document.querySelector("#homeReleaseVersion")?.dataset.latestBuildId==="2.0.9999");
+      assert.equal(await p.locator("#homeReleaseVersion").getAttribute("data-build-id"),"2.0.9788","Server version must not impersonate the active document");
+      assert.match(await p.locator("#homeReleaseVersion").getAttribute("aria-label"),/Build aktif 2\.0\.9788/);
+
       assert.equal(v.heroText,"rgb(250, 244, 237)",width+" title");
       assert.match(v.hero,/rgb\(85, 70, 79\)/,width+" hero");
       assert.equal(rejectCount,priorRejects,"No theme dependency request after build");
