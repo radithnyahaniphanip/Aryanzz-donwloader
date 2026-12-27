@@ -2242,10 +2242,17 @@ function extractPublicImageUrls(html,baseUrl){
   }
   return found.slice(0,12);
 }
+// A static public Flickr JPG is already a file, not a post page. Only
+// the official static CDN path qualifies; ordinary flickr.com posts keep
+// their existing metadata pipeline and original-image validation.
+function officialStaticImageFile(input){
+  return input?.protocol==="https:"&&/^(?:live|farm[0-9]+)\.staticflickr\.com$/i.test(input.hostname)&&
+    /^\/[0-9]+\/[0-9]+_[0-9a-f]+(?:_[a-z0-9]+)?\.(?:jpg|jpeg|png|webp)$/i.test(input.pathname);
+}
 async function imagePostMetadata(rawUrl,requestUrl){
   const input=safePublicMediaUrl(rawUrl);
   if(!input)return {ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."};
-  if(!isPlatformLink(input.href)){
+  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
     let title=input.pathname.split("/").pop()||"Gambar";try{title=decodeURIComponent(title)}catch{}
     return {ok:true,title,platform:"Direct image",images:[{...imageProxyLinks(input.href,"",requestUrl,title,0),title,platform:"Direct image",sourceUrl:""}]};
   }
@@ -2280,7 +2287,7 @@ async function imageExtractV81(request){
   const parsedInput=(()=>{try{const u=new URL(raw);if(u.protocol==="http:"&&isPlatformLink(u.href))u.protocol="https:";return safePublicMediaUrl(u.href)}catch{return null}})();
   const input=parsedInput;
   if(!input)return json({ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."},400);
-  if(!isPlatformLink(input.href)){
+  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
     const direct=await imagePostMetadata(input.href,request.url);
     return direct.ok?json(direct):json(direct,502);
   }
@@ -5045,12 +5052,16 @@ const YOUTUBE_HOME_FAILURE_BACKOFF_SECONDS=45;
 function youtubeHomeMetadataBudget(){
   let used=0;const stopController=new AbortController();
   const deadline=AbortSignal.any([stopController.signal,AbortSignal.timeout(YOUTUBE_HOME_DEADLINE_MS)]);
-  const homeFetch=(url,options={})=>{
+  const homeFetch=async(url,options={})=>{
     if(deadline.aborted)throw new Error("Home metadata timeout");
     if(used>=YOUTUBE_HOME_MAX_SUBREQUESTS)throw new Error("HOME_METADATA_BUDGET");
     used++;
     const signal=options.signal?AbortSignal.any([options.signal,deadline]):deadline;
-    return fetch(url,{...options,redirect:"error",signal});
+    // The Oct 2026 Worker does not support redirect:error. Manual mode
+    // consumes exactly one budgeted request and rejects redirects explicitly.
+    const response=await fetch(url,{...options,redirect:"manual",signal});
+    if(response.status>=300&&response.status<400){await response.body?.cancel().catch(()=>{});throw new Error("HOME_METADATA_REDIRECT");}
+    return response;
   };
   homeFetch.remaining=()=>Math.max(0,YOUTUBE_HOME_MAX_SUBREQUESTS-used);
   homeFetch.expired=()=>deadline.aborted;
