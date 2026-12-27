@@ -51,7 +51,7 @@ assert.ok(linkSearch.includes("platform:platformName(url)"),"The inline player k
 assert.ok(!linkSearch.includes('ARYANZZAudioMP3?.addFallback?.(box,url.href'),"YouTube must not show an MP3 server-download button when no verified audio stream exists");
 assert.ok(musicFinder.includes("▶ Putar di sini")&&musicFinder.includes("youtube-nocookie.com/embed/"),"Music Finder plays through the official in-page player");
 assert.ok(audio.includes('button.textContent="▶ Putar di sini"'),"The inline audio action is labeled Putar di sini");
-assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed to the browser download flow");
+assert.ok(audio.includes('a.href=href;a.download=')&&audio.includes('status?.append(a);')&&audio.includes('const supportsDownload="download" in document.createElement("a")')&&audio.includes('if(supportsDownload){try{a.click()}catch{}}return a;')&&audio.includes('if(!supportsDownload)a.target="_blank"'),"Verified MP3 files retain a visible native download action after a blocked or unsupported automatic browser click");
 assert.ok(audio.includes("function officialEmbedUrl(raw)"),"The player resolves supported official platform embeds");
 assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are rejected");
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
