@@ -40,7 +40,7 @@ try{
    await context.route("**/*",r=>{const u=new URL(r.request().url());
      if(u.origin!==origin&&!r.request().url().startsWith("blob:"))return r.abort();
      const filename=u.pathname.slice(1);
-     if(block&&(mode==="css-failure"?["workspace-library.css","owner.css"]:["workspace-library.js","owner.js"]).includes(filename)){failed.add(filename);return r.abort();}
+     if(block&&(mode==="css-failure"?["workspace-library.css","owner.css","workspace-identities.css"]:["workspace-library.js","owner.js"]).includes(filename)){failed.add(filename);return r.abort();}
      return r.continue();});
    await context.addInitScript(()=>{if(window.top!==window)return;
      if(!sessionStorage.getItem("qa-seeded")){sessionStorage.setItem("qa-seeded","1");
@@ -84,7 +84,7 @@ try{
    check(own.card.w>=240&&own.cardIcon.w<=60&&own.cardIcon.right<=own.card.right,width+" "+mode+" owner channel card collapsed");
    check(own.admin.display==="none"&&own.security.display==="none",width+" "+mode+" admin panel visible to guest");
    if(mode==="js-failure")check(own.fallback&&own.fallback.display!=="none",width+" owner failed script no truthful status");
-   if(mode==="css-failure")check(embedded?failed.size===0:failed.size===2,width+" CSS route did not exercise exact expected assets");
+   if(mode==="css-failure")check(embedded?failed.size===1&&failed.has("workspace-identities.css"):failed.size===3,width+" CSS route did not exercise exact expected assets");
    if(mode==="js-failure")check(failed.size===2,width+" both JS requests not actually blocked");
    if(mode!=="normal"){
      block=false;
