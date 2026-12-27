@@ -794,6 +794,10 @@ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary
  html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-card{padding:12px 10px!important}
 }
 
+html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary-membership-compare-field select{
+ background:#554752!important;color:#fff5ed!important;border-color:#ac92917a!important
+}
+
 /* Four packages stay in a 2-by-2 grid on phones. Narrow cards retain
    every actual benefit in a readable single column. */
 @media(max-width:900px){
@@ -832,7 +836,7 @@ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary
   min-height:52px!important;aspect-ratio:2!important;margin-bottom:10px!important;border-radius:10px!important
  }
  html body #toolsArea#toolsArea #membership#membership #membershipPlans .ary-membership-plan-top{
-  align-items:flex-start!important;gap:6px!important;margin-bottom:9px!important
+  flex-direction:column!important;align-items:flex-start!important;gap:6px!important;margin-bottom:9px!important
  }
  html body #toolsArea#toolsArea #membership#membership #membershipPlans .ary-membership-plan-identity{gap:5px!important}
  html body #toolsArea#toolsArea #membership#membership #membershipPlans .ary-membership-plan-identity h3{font-size:17px!important}
