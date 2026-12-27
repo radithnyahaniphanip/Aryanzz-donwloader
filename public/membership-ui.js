@@ -462,7 +462,7 @@
   function makeBenefitList(features) {
     const list=make("ul","ary-membership-benefits");
     list.style.setProperty("display","grid","important");
-    list.style.setProperty("grid-template-columns","repeat(2,minmax(0,1fr))","important");
+    list.style.setProperty("grid-template-columns","var(--membership-benefit-columns,repeat(2,minmax(0,1fr)))","important");
     list.style.setProperty("grid-auto-flow","row","important");
     list.style.setProperty("list-style","none","important");
     list.style.setProperty("padding","0","important");
