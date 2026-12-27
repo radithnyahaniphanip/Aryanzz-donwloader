@@ -69,8 +69,10 @@ try{for(const width of [320,360,390,430,768,1024,1440]){
    assert.equal(art.motion,width===768?'none':'ary-membership-cover-reveal');assert.notEqual(art.infinite,'infinite');
    coverIdentities.add(art.markup+'|'+art.bg);
   }
+  const grid=await plans.evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width}}));
+  if(width<=900){assert.ok(grid[0].x<grid[1].x&&grid[2].x<grid[3].x&&Math.abs(grid[0].y-grid[1].y)<2&&Math.abs(grid[2].y-grid[3].y)<2&&grid[2].y>grid[0].y,'2x2 plans at '+width+' '+period+JSON.stringify(grid));}
   const cards=comparison.locator('.ary-membership-compare-card');assert.equal(await cards.count(),2);
-  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i,2);
+  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i,width<=520?1:2);
   for(const [i,id] of ['max','pro'].entries())await assertBenefitGrid(cards.nth(i).locator('ul'),catalog.plans.find(x=>x.id===id).periodBenefits[period],width+" "+period+" comparison "+id);
   for(const [i,id] of ['max','pro'].entries()){const plan=catalog.plans.find(x=>x.id===id);const c=cards.nth(i);assert.equal(await c.getAttribute('data-plan-id'),id);assert.equal(await c.locator('.ary-membership-compare-price').innerText(),money(plan[period+'Price']));assert.equal(await c.locator('.ary-membership-compare-duration').innerText(),'Akses '+duration(plan,period)+' hari');assert.deepEqual(await c.locator('li').allTextContents(),plan.periodBenefits[period]);}
   assert.ok(await p.locator('#membershipPlans').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'pricing grid must not horizontally scroll');
