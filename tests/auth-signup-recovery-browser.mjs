@@ -62,7 +62,7 @@ const server = createServer(async (req, res) => {
     }
     const allowed = { "/auth-gate.js":"text/javascript", "/guest-access.js":"text/javascript", ...Object.fromEntries(testedStyles.map(path=>["/"+path,"text/css"])) };
     if (allowed[path]) { res.writeHead(200, {"content-type":allowed[path]}); res.end(pub(path.slice(1))); return; }
-    if (path !== "/") { res.writeHead(404).end(); return; }
+    if (path !== "/" && path !== "/tools/my-profile") { res.writeHead(404).end(); return; }
     res.writeHead(200, {"content-type":"text/html; charset=utf-8"});
     res.end('<!doctype html><html data-ary-ui="glass"><meta name="viewport" content="width=device-width">'+styleLinks+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
   } catch(error) { console.error(error); res.writeHead(500).end(); }
@@ -81,7 +81,7 @@ try {
   await page.locator("#aryCompactProfile").waitFor();
   await page.evaluate(()=>window.ARYANZZAccount.close());
   assert.equal(await page.locator("#aryCompactName").textContent(),"Selamat datang");
-  assert.equal(await page.locator("#aryAccountOpen").isVisible(),true);
+  assert.equal(await page.locator("#aryAccountOpen").isVisible(),false);
   assert.equal(await page.locator(".ary-profile-jump-nav").count(),0);
   assert.equal(await page.locator("#profileBanner").isVisible(),false);
   assert.equal(await page.locator("#profileName").isVisible(),false);
@@ -91,6 +91,8 @@ try {
   }
   await page.setViewportSize({width:393,height:852});
   if(process.env.ARYANZZ_QA_SCREENSHOTS)await page.screenshot({path:process.env.ARYANZZ_QA_SCREENSHOTS+"/profile-guest.png"});
+  await page.goto(`http://127.0.0.1:${server.address().port}/tools/my-profile?recover=legacy`);
+  await page.locator("#aryAccountOpen").waitFor({state:"visible"});
   await page.locator("#aryAccountOpen").tap();assert.equal(await page.locator("#aryAuthTabs").isVisible(),false,"Old-account recovery hides signup/login tabs");
   assert.equal(await page.locator("#aryAuthTitle").innerText(),"Pulihkan akun lama");
   assert.equal(await page.locator("#aryRecoveryGlyph").isVisible(),true);
@@ -127,7 +129,20 @@ try {
   assert.equal(await page.locator("#aryResetEmailHint").isVisible(),true);
   await page.locator("#aryBackToLogin").tap();
   assert.equal(await page.locator("#aryAuthTitle").innerText(),"Pulihkan akun lama");
+  await page.evaluate(()=>window.aryanzzGuestReady);
+  const guestId=await page.evaluate(()=>window.aryanzzAuthUser?.id);
+  assert.match(guestId,/^ARY-[A-Z0-9]{10}$/);
+  const memberCount=db.prepare("SELECT COUNT(*) n FROM auth_users WHERE role='member'").get().n;
+  await page.locator("#aryLoginIdentifier").fill(guestId);await page.locator("#aryLoginPassword").fill("Fixture!2026");
+  await page.locator("#aryLoginSubmit").tap();
+  await noticed(/ID pengunjung bukan akun lama/);
+  assert.equal(await page.locator("#aryRegisterForm").isVisible(),false,"Guest login cannot open signup from the dedicated legacy recovery route");
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users WHERE role='member'").get().n,memberCount,"Recovery route cannot activate a guest or grant account rights");
+  await page.evaluate(()=>window.ARYANZZAccount.open("register"));
+  assert.equal(await page.locator("#aryRegisterForm").isVisible(),false,"Even explicit register mode remains recovery-only on this route");
   await page.locator("#aryAuthClose").tap();
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.evaluate(()=>window.aryanzzGuestReady);
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.setViewportSize({width:393,height:852});
   console.log("PASS compact Recovery centered at 320/360/390/1440, keyboard close/restore, reduced motion, password conceal/clear and reset navigation.");

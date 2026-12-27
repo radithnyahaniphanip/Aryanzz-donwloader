@@ -54,7 +54,10 @@ try{
  await page.evaluate(()=>window.aryanzzAutoSelectPlatform("tiktok"));
  pendingLink=deferred();await page.locator("#url").fill(post);await page.locator("#analyze").click();
  await page.locator("#downloadResult .ary-link-loading-title").waitFor();
- assert.match(await page.locator("#downloadResult").innerText(),/^Memeriksa tautan(?: TikTok)?…$/i);
+ assert.match(await page.locator("#downloadResult .ary-link-loading-title").innerText(),/^Memeriksa tautan(?: TikTok)?…$/i);
+ assert.match(await page.locator("#downloadResult").innerText(),/^Memeriksa tautan(?: TikTok)?…\s+Batalkan pemeriksaan$/i);
+ const cancelLink=page.locator("#downloadResult").getByRole("button",{name:"Batalkan pemeriksaan",exact:true});
+ assert.equal(await cancelLink.count(),1);assert.equal(await cancelLink.isVisible(),true);assert.equal(await cancelLink.isEnabled(),true);
  assert.equal(await page.locator("#linkMediaKinds").isVisible(),false,"Do not repeat pending media-kind status");
  await page.locator("#downloadResult").screenshot({path:"/tmp/quiet-link-loading.png"});
  pendingLink.release();

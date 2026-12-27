@@ -73,6 +73,7 @@ function writePath(path,mode="replace"){
  if(toolEmbedMode)query.set("embed","1");
  const social=pendingSocialResult();
  if(path==="/tools/my-profile"&&social)query.set("social",social);
+ if(path==="/tools/my-profile"&&location.pathname.replace(/\/+$/,"")==="/tools/my-profile"&&new URLSearchParams(location.search).get("recover")==="legacy")query.set("recover","legacy");
  const suffix=query.size?"?"+query.toString():"";
  if(location.pathname===path&&location.search===suffix)return;
  history[mode+"State"]({aryanzzRoute:path},"",path+suffix);

@@ -42,7 +42,7 @@ const d1={
   };
  }
 };
-const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_BITBUCKET_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
 // Real private DO code, memory storage. No payment provider call or charge.
 const paymentFixture=new Map();
 const membershipStore=new MembershipStore({storage:{get:async key=>paymentFixture.get(key)}},{});
@@ -71,7 +71,7 @@ let profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000001",email:"google@example.tes
 let challenge="",network=0,facebookActive=false,newProvidersActive=false,statusUnavailable=false,tokenStatus=200,tokenTransient=0;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url);
- if(u.pathname==="/auth/v1/settings"){if(statusUnavailable)throw Error("simulated upstream unavailable");return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true,gitlab:newProvidersActive,twitch:newProvidersActive}});}
+ if(u.pathname==="/auth/v1/settings"){if(statusUnavailable)throw Error("simulated upstream unavailable");return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true,gitlab:newProvidersActive,twitch:newProvidersActive,bitbucket:newProvidersActive}});}
  network++;
  assert.equal(u.origin,"https://pvyronpfhuirngqvmuhy.supabase.co");
  if(u.pathname==="/auth/v1/token"){
@@ -99,7 +99,7 @@ async function start(jar=cookieJar,intent="login",password="",provider="google")
  assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.ok(jar.has("aryanzz_social_flow"));assert.equal(jar.get("__Host-aryanzz_social_flow"),jar.get("aryanzz_social_flow"));
  return res;
 }
-const config=await send("config");assert.deepEqual(config.body.socialProviders,{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:false,twitch:false});
+const config=await send("config");assert.deepEqual(config.body.socialProviders,{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:false,twitch:false,bitbucket:false});
 const guest=await send("guest/bootstrap");assert.equal(guest.body.user.role,"guest");
 const id=guest.body.user.id;await start();
 const captured=new Map(cookieJar);
@@ -140,7 +140,7 @@ assert.equal((await send("me","GET",undefined,fourth)).body.user.id,fourthGuest.
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,2);
 const fifth=new Map([["test-ip","198.51.100.75"]]);await send("config","GET",undefined,fifth);await send("guest/bootstrap","GET",undefined,fifth);
 assert.equal((await send("social/start","POST",{provider:"facebook"},fifth)).status,503,"Inactive provider must not offer fake OAuth.");
-for(const provider of ["gitlab","twitch"])assert.equal((await send("social/start","POST",{provider},fifth)).status,503,"Inactive additional provider must not offer OAuth.");
+for(const provider of ["gitlab","twitch","bitbucket"])assert.equal((await send("social/start","POST",{provider},fifth)).status,503,"Inactive additional provider must not offer OAuth.");
 assert.equal((await send("social/start","POST",{provider:"unknown"},fifth)).status,400);
 profile.identities=[{provider:"github",identity_data:{email:profile.email,email_verified:true}}];
 await start(fifth,"login","","github");
@@ -167,7 +167,7 @@ for(const [provider,n] of [["discord",5],["azure",6]]){
 }
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,5);
 newProvidersActive=true;handler=(await import("../src/auth.js?new-providers-active")).handleAuthRequest;
-for(const [provider,n] of [["gitlab",7],["twitch",8]]){
+for(const [provider,n] of [["gitlab",7],["twitch",8],["bitbucket",9]]){
  const jar=new Map([["test-ip","198.51.100."+(77+n)]]);
  assert.equal((await send("config","GET",undefined,jar)).body.socialProviders[provider],true);
  const g=await send("guest/bootstrap","GET",undefined,jar);
@@ -181,7 +181,7 @@ for(const [provider,n] of [["gitlab",7],["twitch",8]]){
  assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=success$/);
  assert.equal((await send("me","GET",undefined,jar)).body.user.id,g.body.user.id);
 }
-assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,7);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,8);
 // Failed callbacks always return to Profile and never establish an account.
 const failures=new Map([["test-ip","198.51.100.94"]]);
 const fg=await send("guest/bootstrap","GET",undefined,failures);
@@ -553,9 +553,9 @@ assert.equal((await send("guest/new","POST",{confirm:true},switchJar)).status,40
 assert.deepEqual(db.prepare("PRAGMA table_info(auth_switch_counters)").all().map(x=>x.name),["root_hash","charged","started"],"Retained counter contains no member identifier");
 console.log("PASS pre-existing ledger migration on actual self-delete, personal mapping erased, cap survives all mapping deletion and old/new guest cookies.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
-const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false,gitlab:false,twitch:false});
+const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false,gitlab:false,twitch:false,bitbucket:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
-console.log("PASS GitLab and Twitch remain unavailable until active; reject unverified identities, preserve guest IDs with verified identities, and remain disabled on settings outage.");
+console.log("PASS GitLab, Twitch and Bitbucket remain unavailable until active; reject unverified identities, preserve guest IDs with verified identities, and remain disabled on settings outage.");
 console.log("PASS Discord and Microsoft mock OAuth with verified email, requested scopes, and distinct original guest accounts.");
 console.log("PASS GitHub and Facebook mocked provider activation, provider binding, same-subject cross-provider login and independent accounts.");
 console.log("PASS Google PKCE mocked provider: verified signup, original guest ID, replay/cross-device rejection, account collision, second-device login, password-confirmed legacy linking and separate account IDs.");

@@ -36,12 +36,12 @@ assert.ok(!html.includes('id="aryRecoveryCodeDisplay"')&&!html.includes('id="ary
 
 const registrationCode=client.slice(client.indexOf("  function registrationUnavailableMessage"),client.indexOf("  function startOtpResendCooldown"));
 const registerHandler=client.slice(client.indexOf("  async function register(event)"),client.indexOf("  async function verifyRegister(event)"));
-function signupHarness(config, step="aryRegisterForm") {
+function signupHarness(config, step="aryRegisterForm", recovery=false) {
   const nodes=new Map(["aryAuthModeHint","aryRegAssignedIdWrap","aryRegisterSubmit"].map(key=>[key,{style:{}}]));
   let notice="", requests=0;
   const gate={dataset:{authStep:step}};
-  const factory=new Function("$","gate","config","say","post",`let registrationPending=false; ${registrationCode} ${registerHandler} return { syncRegistrationMode, register, setPending(value) {registrationPending=value;} };`);
-  const flow=factory(key=>nodes.get(key),gate,config,(value)=>{notice=value;},()=>{requests++;});
+  const factory=new Function("$","gate","config","say","post","recoveryActive","legacyRecoveryPage",`let registrationPending=false; ${registrationCode} ${registerHandler} return { syncRegistrationMode, register, setPending(value) {registrationPending=value;} };`);
+  const flow=factory(key=>nodes.get(key),gate,config,(value)=>{notice=value;},()=>{requests++;},()=>recovery,()=>recovery);
   return {flow,nodes,notice:()=>notice,requests:()=>requests};
 }
 const disabledSignup=signupHarness({ready:true,registrationReady:false});
@@ -51,6 +51,10 @@ assert.match(disabledSignup.nodes.get("aryAuthModeHint").textContent,/masih bisa
 await disabledSignup.flow.register({preventDefault(){}});
 assert.match(disabledSignup.notice(),/tidak tersedia/i);
 assert.equal(disabledSignup.requests(),0);
+const recoverySignup=signupHarness({ready:true,registrationReady:true},"aryRegisterForm",true);
+await recoverySignup.flow.register({preventDefault(){}});
+assert.match(recoverySignup.notice(),/hanya dibuat melalui pilihan akun sosial/);
+assert.equal(recoverySignup.requests(),0);
 const enabledSignup=signupHarness({ready:true,registrationReady:true});
 enabledSignup.flow.syncRegistrationMode();
 assert.equal(enabledSignup.nodes.get("aryRegisterSubmit").disabled,false);
@@ -66,7 +70,7 @@ assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server a
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
 
 assert.ok(!/if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\)/.test(client),"Public visits must never force legacy signup");
-assert.ok(client.includes("function installProfileSocial(")&&client.includes('["google","github","discord","azure","gitlab","twitch"]')&&client.includes('Pulihkan paket lama'),"Profile directly exposes only configured social choices, with legacy recovery preserved");
+assert.ok(client.includes("function installProfileSocial(")&&client.includes('["google","github","discord","azure","gitlab","twitch","bitbucket"]')&&client.includes('Pulihkan paket lama'),"Profile directly exposes only configured social choices, with legacy recovery preserved");
 console.log("PASS no automatic signup; optional profile social access and old-account recovery.");
 
 /* The premium presentation must not replace the existing account engine. */
@@ -77,7 +81,7 @@ assert.match(authCss,/prefers-reduced-motion:reduce/);
 assert.match(authCss,/font-size:16px!important/,"Mobile text fields must avoid zoom");
 assert.match(profileCss,/ary-profile-premium/);
 assert.match(client,/installPremiumAccountDesign\(\);/);
-assert.match(client,/querySelector\("#aryCompactAccess"\).append\(\$\("aryAccountOpen"\)\)/,"Compact profile retains real account button");
+assert.match(client,/querySelector\("#aryCompactAccess"\).append\(\$\("aryAccountOpen"\)\)/,"Compact profile retains only the dedicated recovery account button");
 const copyFn=client.slice(client.indexOf("  function updatePremiumAuthCopy("),client.indexOf("  let compactMembershipEpoch="));
 const copyNodes={span:{textContent:""},title:{textContent:""},p:{textContent:""}};
 const copyContext={$:id=>id==="aryAuthTitle"?copyNodes.title:id==="aryAuthIntro"?{querySelector:key=>copyNodes[key]}:null};

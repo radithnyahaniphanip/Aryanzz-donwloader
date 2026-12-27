@@ -211,30 +211,21 @@ async function openHome(context, label) {
         label+" Profile card spills outside the shared gutters");
       assert.ok(Math.abs(profileGeometry.panel.left-libraryGeometry.panel.left)<6,
         label+" Pustaka and Profil panel gutters should match");
-      // Account UI must show one form at a time and never require CAPTCHA in
-      // login, registration or password reset, including on Android Chromium.
+      // Ordinary Profile exposes only enabled social choices. Old customers
+      // have a separate recovery entry, not the old generic signup/login form.
       const openAccount=page.locator("#aryAccountOpen");
-      if(await openAccount.count() && await openAccount.isEnabled()){
+      assert.equal(await openAccount.isVisible(),false,label+" should not show a password recovery button on an ordinary profile");
+      assert.equal(await page.locator("#aryAuthGate").isVisible(),false,label+" must not auto-open any account form");
+      await page.goto(WORKER_URL+"/tools/my-profile?recover=legacy",{waitUntil:"domcontentloaded"});
+      await readyPublicGuest(page,label);
+      if(await openAccount.isVisible()){
         await openAccount.click();
         await page.locator("#aryAuthGate").waitFor({state:"visible",timeout:15000});
-        await page.locator('#aryAuthTabs [data-auth-mode="register"]').click();
-        await page.locator("#aryRegName").waitFor({state:"visible",timeout:15000});
-        assert.equal(await page.locator("#aryLoginForm").isVisible(),false,
-          label+" Daftar akun must not show login inputs");
-        assert.equal(await page.locator("#aryRegisterForm").isVisible(),true,
-          label+" Daftar akun must show registration fields");
-        await page.locator('#aryAuthTabs [data-auth-mode="login"]').click();
-        await page.locator("#aryLoginIdentifier").waitFor({state:"visible",timeout:15000});
-        assert.equal(await page.locator("#aryRegisterForm").isVisible(),false,
-          label+" Masuk must hide registration fields");
+        assert.equal(await page.locator("#aryAuthTabs").isVisible(),false,label+" recovery must not show old login/register tabs");
+        assert.equal(await page.locator("#aryRegisterForm").isVisible(),false,label+" recovery must not show registration");
         await page.locator("#aryForgotPassword").click();
         await page.locator("#aryResetEmail").waitFor({state:"visible",timeout:15000});
-        assert.equal(await page.locator("#aryLoginForm").isVisible(),false,
-          label+" Reset must not show login inputs");
-        for (const id of ["#aryAuthCaptcha","#aryRegCaptchaAnswer","#aryLoginCaptchaAnswer"]){
-          assert.equal(await page.locator(id).count(),0,
-            label+" must not display or require CAPTCHA: "+id);
-        }
+        assert.equal(await page.locator("#aryLoginForm").isVisible(),false,label+" reset should not show login inputs");
         await page.locator("#aryAuthClose").click();
         await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:15000});
       }

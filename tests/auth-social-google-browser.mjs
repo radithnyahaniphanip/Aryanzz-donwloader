@@ -21,8 +21,8 @@ const d1 = {
     async run() { return { success: true, meta: { changes: db.prepare(query).run(...values()).changes } }; }
   };
 }};
-const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
-globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,"/auth/v1/settings");return Response.json({external:{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:true,twitch:false}});};
+const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_BITBUCKET_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
+globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,"/auth/v1/settings");return Response.json({external:{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:true,twitch:false,bitbucket:true}});};
 const pub = path => readFileSync(new URL("../public/"+path, import.meta.url));
 const html = pub("index.html").toString();
 const panel = html.slice(html.indexOf('<div id="aryAuthGate"'), html.indexOf('<script src="/auth-gate.js'));
@@ -89,7 +89,7 @@ try {
    await signup.waitFor({state:"visible"});
    assert.equal(await page.locator("#aryRegisterForm [data-social-provider=github]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=facebook]").isVisible(),false);
    assert.equal(await page.locator("#aryRegisterForm [data-social-provider=discord]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=azure]").isVisible(),true);
-   assert.equal(await page.locator("#aryRegisterForm [data-social-provider=gitlab]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=twitch]").isVisible(),false);
+   assert.equal(await page.locator("#aryRegisterForm [data-social-provider=gitlab]").isVisible(),true);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=twitch]").isVisible(),false);assert.equal(await page.locator("#aryRegisterForm [data-social-provider=bitbucket]").isVisible(),true);
    assert(await page.locator("#aryRegisterForm .ary-social-options").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.equal(await page.locator("#aryLoginForm [data-ary-google]").isVisible(),false);
    assert(await signup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -102,11 +102,11 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/tools/my-profile`);
   await page.locator("#aryProfileSocial").waitFor();
   assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"Opening Profile never forces a signup modal");
-  assert.equal(await page.locator("#aryProfileSocial button:visible").count(),5);
+  assert.equal(await page.locator("#aryProfileSocial button:visible").count(),6);
   assert.equal(await page.locator("#aryProfileSocial [data-social-provider=azure]").isVisible(),true);
   assert.equal(await page.locator("#aryProfileSocial [data-social-provider=gitlab]").isVisible(),true);
   assert.equal(await page.locator("#aryProfileSocial [data-social-provider=twitch]").isVisible(),false);
-  assert.equal(await page.locator("#aryAccountOpen").innerText(),"Pulihkan paket lama");
+  assert.equal(await page.locator("#aryProfileSocial [data-social-provider=bitbucket]").isVisible(),true);assert.equal(await page.locator("#aryAccountOpen").isVisible(),false,"Ordinary profile has only configured social access.");
   await page.locator("#aryProfileSocial [data-social-provider=google]").click();
   await page.waitForFunction(()=>document.querySelector("#aryProfileSocial [data-social-provider=discord]")?.disabled===true);
   await page.locator("#aryProfileSocial [data-social-provider=discord]").dispatchEvent("click");
@@ -207,7 +207,9 @@ try {
   await captchaContext.route("**/api/auth/login",route=>{captchaLoginCalls++;return route.fulfill({status:403,json:{ok:false,code:"LOGIN_CAPTCHA_REQUIRED"}});});
   const captchaPage=await captchaContext.newPage();
   await captchaPage.goto(base+"/tools/my-profile");
-  await captchaPage.locator("#aryAccountOpen").waitFor();
+  await captchaPage.evaluate(()=>window.aryanzzAuthReady);
+  assert.equal(await captchaPage.locator("#aryAccountOpen").isVisible(),false,"Ordinary profile never advertises legacy password recovery.");
+  await captchaPage.goto(base+"/tools/my-profile?recover=legacy");await captchaPage.locator("#aryAccountOpen").waitFor();
   await captchaPage.evaluate(()=>window.aryanzzAuthReady);
   assert.equal(await captchaPage.evaluate(()=>window.qaCaptchaRenders.length),0,"No challenge in closed dialog");
   await captchaPage.locator("#aryAccountOpen").click();
