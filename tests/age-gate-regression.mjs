@@ -126,3 +126,15 @@ assert.equal((await send("/api/age/declare",{method:"POST",body:{age:21},cookies
 assert.equal((await send("/api/age/declare",{method:"POST",body:{age:16},cookies:nextBrowser})).status,403);
 assert.equal((await correction(nextBrowser,100)).status,403);
 console.log("Legacy blocked v1 browser migration and positive member correction with one-time cross-device account persistence PASS");
+
+const sharedAnon=await deniedJar(16);assert.equal((await correction(sharedAnon,20)).status,200);
+const established="established-account-fixture",tokenE="e".repeat(64);
+db.prepare("INSERT INTO auth_users (id,email,full_name,password_salt,password_hash,role,created_at,updated_at) VALUES (?,?,?,'salt','hash','member',0,0)").run(established,"established-fixture@example.invalid","Established Fixture");
+const hE=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(tokenE))).toString("hex");db.prepare("INSERT INTO auth_sessions VALUES (?,?,0,?)").run(hE,established,Date.now()+3600000);
+const establishedOwn=new Map([["aryanzz_session",tokenE]]);await send("/",{cookies:establishedOwn});
+assert.equal((await send("/api/age/declare",{method:"POST",body:{age:21},cookies:establishedOwn})).status,200);
+sharedAnon.set("aryanzz_session",tokenE);assert.equal((await send("/api/age/declare",{method:"POST",body:{age:21},cookies:sharedAnon})).status,200);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_age_correction_usage WHERE identity=?").get("a:"+established).n,0);
+assert.equal((await send("/api/age/declare",{method:"POST",body:{age:16},cookies:establishedOwn})).status,403);
+assert.equal((await correction(establishedOwn,21)).status,200);
+console.log("Existing legitimate account retains its independent allowance after a different anonymous visitor's shared-browser correction PASS");
