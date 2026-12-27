@@ -44,7 +44,7 @@ async function packageGeometry(page,width) {
  const shape=await cards.evaluateAll(nodes=>nodes.map(e=>{
   const rect=e.getBoundingClientRect(), list=e.querySelector(".ary-membership-benefits"), cover=e.querySelector(".ary-membership-cover");
   const items=[...list.children].map(li=>{const r=li.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}});
-  return{x:rect.x,y:rect.y,w:rect.width,text:getComputedStyle(e).color,bg:getComputedStyle(e).backgroundImage,cover:cover.getBoundingClientRect().height,cols:getComputedStyle(list).gridTemplateColumns.split(" ").length,overflow:e.scrollWidth>e.clientWidth+2||list.scrollWidth>list.clientWidth+2,items};
+  return{x:e.offsetLeft,y:e.offsetTop,w:rect.width,text:getComputedStyle(e).color,bg:getComputedStyle(e).backgroundImage,cover:cover.getBoundingClientRect().height,cols:getComputedStyle(list).gridTemplateColumns.split(" ").length,overflow:e.scrollWidth>e.clientWidth+2||list.scrollWidth>list.clientWidth+2,items};
  }));
  for(const card of shape){
   assert.ok(!card.overflow&&card.w>=100&&card.cols===(width<=520?1:2)&&card.cover>=50,JSON.stringify(card));
@@ -52,7 +52,7 @@ async function packageGeometry(page,width) {
   if(width<=520)assert.ok(card.items.slice(1).every((item,i)=>item.y>=card.items[i].y+card.items[i].h-1),"benefits remain readable in compact cards");
   else assert.ok(card.items[1].x>card.items[0].x&&Math.abs(card.items[1].y-card.items[0].y)<2,"benefits side by side");
  }
- if(width<=900)assert.ok(shape[0].y===shape[1].y&&shape[0].x<shape[1].x&&shape[2].y===shape[3].y&&shape[2].x<shape[3].x&&shape[2].y>shape[0].y,"four package cards occupy two rows of two");
+ if(width<=900)assert.ok(shape[0].y===shape[1].y&&shape[0].x<shape[1].x&&shape[2].y===shape[3].y&&shape[2].x<shape[3].x&&shape[2].y>shape[0].y,"four package cards occupy two rows of two: "+JSON.stringify(shape.map(({x,y,w})=>({x,y,w}))));
  return shape.map(c=>({w:Math.round(c.w),cols:c.cols,cover:Math.round(c.cover),bg:c.bg}));
 }
 try{
