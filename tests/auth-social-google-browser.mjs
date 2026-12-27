@@ -7,7 +7,9 @@ import { handleAuthRequest } from "../src/auth.js";
 const { chromium } = await import(process.env.ARYANZZ_TAP_PLAYWRIGHT || "playwright");
 const db = new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys=ON");
-const d1 = { prepare(sql) {
+const d1 = {
+  async batch(stmts){db.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},
+  prepare(sql) {
   const indexes = [...sql.matchAll(/\?(\d+)/g)].map(match => Number(match[1]) - 1);
   const query = sql.replace(/\?\d+/g, "?");
   let args = [];
