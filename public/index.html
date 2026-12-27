@@ -592,6 +592,26 @@ html body .ary-tool-standalone-link{display:none!important}
  html body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-auth-aside{min-height:104px;max-height:104px;overflow:hidden;padding:10px 15px}
  html body #aryAuthGate#aryAuthGate.ary-auth-premium :is(.ary-auth-aside-copy,.ary-auth-aside-foot){display:none!important}
 }
+
+/* Public animation studio entrance — separate from legacy tool counts/routes. */
+html body .ary-effects-studio-entry{display:flex!important;align-items:center;gap:13px;width:100%;min-height:76px;position:relative;overflow:hidden;margin:12px 0 16px;padding:11px 14px;border:1px solid #a0849177;border-radius:18px;text-decoration:none!important;background:radial-gradient(ellipse at 8% 30%,#b4839850,transparent 55%),linear-gradient(135deg,#65505d,#48424c)!important;color:#fff4ea!important;box-shadow:inset 0 1px #ffffff20,0 7px 18px #251e2833;transition:transform .2s,border-color .2s}
+html body .ary-effects-studio-entry :is(b,small){display:block;color:inherit!important}
+html body .ary-effects-studio-entry b{font-size:16px;font-weight:800}
+html body .ary-effects-studio-entry small{font-size:12px;color:#ead6dc!important;margin-top:3px}
+html body .ary-effects-entry-open{margin-left:auto;color:#e9bea0!important;font-size:28px;font-weight:700}
+html body .ary-effects-entry-art{flex:0 0 51px;width:51px;height:51px;position:relative;display:grid;place-items:center;border-radius:14px;background:radial-gradient(circle at 30% 24%,#ffe1c9,#ab7b90 32%,#514052 80%);box-shadow:inset 0 1px #ffe9cf60,0 4px 16px #241c3055}
+html body .ary-effects-entry-art span{font-size:27px;color:#fff0d9!important;text-shadow:0 0 11px #fff1be}
+html body .ary-effects-entry-art i{position:absolute;border:1px solid #f9dccd9c;border-radius:50%;width:15px;height:15px;top:3px;left:5px;box-shadow:inset 0 1px 4px #ffebda66}
+html body .ary-effects-entry-art i:nth-child(2){top:7px;left:auto;right:3px;width:8px;height:8px}
+html body .ary-effects-entry-art i:nth-child(3){top:auto;bottom:3px;left:auto;right:5px;width:12px;height:12px}
+html body .ary-effects-entry-art i:nth-child(4){top:auto;bottom:9px;left:3px;width:6px;height:6px}
+html[data-arya-effects="full"] body .ary-effects-entry-art i{animation:aryEntryFloat 3.6s ease-in-out infinite}
+html[data-arya-effects="full"] body .ary-effects-entry-art i:nth-child(2){animation-delay:-.6s}
+html[data-arya-effects="full"] body .ary-effects-entry-art i:nth-child(3){animation-delay:-1.5s}
+@keyframes aryEntryFloat{50%{transform:translateY(-3px);opacity:.6}}
+html body .ary-effects-studio-entry:active{transform:scale(.985)}
+html body .ary-effects-studio-entry:focus-visible{outline:2px solid #e9bea0;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){html body .ary-effects-entry-art i{animation:none!important}}
 </style>
 <script src="/early-activation.js?v=__ARYANZZ_VERSION__" defer></script>
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
@@ -666,6 +686,7 @@ html body .ary-tool-standalone-link{display:none!important}
  </section>
 <div id="downloadResult" class="result v674-result" hidden></div><div id="historyBox" class="result" hidden></div>
 </div>
+<a id="aryEffectHome" class="ary-effects-studio-entry" href="/effects-animation"><span class="ary-effects-entry-art" aria-hidden="true"><i></i><i></i><i></i><i></i><span>✧</span></span><span><b>Efek &amp; Animasi</b><small>100 efek interaktif · coba langsung</small></span><span class="ary-effects-entry-open" aria-hidden="true">›</span></a>
 <div class="home-shortcuts" aria-label="Akses cepat">
   <button class="shortcut shortcut-featured" type="button" data-panel="about"><span class="shortcut-icon">✧</span><span><b>Tentang ARYANZZ</b><small>Fitur, versi, dan informasi</small></span><span class="shortcut-arrow">›</span></button>
   <button class="shortcut" type="button" data-panel="help"><span class="shortcut-icon">?</span><span><b>Pusat Bantuan</b><small>Panduan dan solusi kendala</small></span><span class="shortcut-arrow">›</span></button>
@@ -689,6 +710,7 @@ html body .ary-tool-standalone-link{display:none!important}
 </section>
 <p class="v674-home-foot">Unduh konten milikmu atau yang diizinkan.</p></section><section id="toolsArea" hidden><div class="panel card all-tools-panel v674-tools-panel" id="allTools">
 <div class="v674-tools-head"><div><span class="section-kicker">RUANG KERJA</span><h2>Pusat Alat <span class="v674-tools-orb" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10z"/></svg></span></h2><p>Temukan alat yang kamu butuhkan.</p></div><span id="aryToolsBuild" class="ary-tools-build" aria-label="Versi halaman">V2 · Build __ARYANZZ_VERSION__</span></div>
+<a id="aryEffectMenu" class="ary-effects-studio-entry" href="/effects-animation"><span class="ary-effects-entry-art" aria-hidden="true"><i></i><i></i><i></i><i></i><span>✧</span></span><span><b>Efek &amp; Animasi</b><small>100 efek interaktif · coba langsung</small></span><span class="ary-effects-entry-open" aria-hidden="true">›</span></a>
 <label class="v674-search-label" for="toolSearch">Cari alat</label><div class="ary-catalog-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input class="field v674-tool-search" id="toolSearch" type="search" placeholder="Cari alat…" autocomplete="off"><button id="aryToolSearchClear" type="button" aria-label="Hapus pencarian alat" hidden>×</button></div>
 <div class="v674-tool-filters" id="toolFilters" role="group" aria-label="Filter kategori alat"><button class="active" type="button" data-tool-filter="all" aria-pressed="true">Semua</button><button type="button" data-tool-filter="lab" aria-pressed="false">Alat lokal</button><button type="button" data-tool-filter="media" aria-pressed="false">Media</button><button type="button" data-tool-filter="video" aria-pressed="false">Video</button><button type="button" data-tool-filter="image" aria-pressed="false">Gambar</button><button type="button" data-tool-filter="file" aria-pressed="false">File</button><button type="button" data-tool-filter="creative" aria-pressed="false">Kreatif</button><button type="button" data-tool-filter="utility" aria-pressed="false">Utilitas</button><button type="button" data-tool-filter="personal" aria-pressed="false">Personal</button><button type="button" data-tool-filter="guide" aria-pressed="false">Panduan</button></div>
 <div class="ary-tools-results-meta" id="toolResultsMeta" role="status" aria-live="polite">Memuat daftar alat…</div>
@@ -1029,7 +1051,7 @@ html body .ary-tool-standalone-link{display:none!important}
         <option value="auto">Otomatis · ikuti prompt</option>
         <option value="2d">Animasi 2D</option>
         <option value="3d">Animasi 3D</option>
-        <option value="mythos">Mythos · Fantasi 3D</option>
+        <option value="mythos">Fantasi 3D</option>
         <option value="legends">Legends · Epic 3D</option>
         <option value="anime">Anime</option>
         <option value="horror">Horor sinematik</option>
