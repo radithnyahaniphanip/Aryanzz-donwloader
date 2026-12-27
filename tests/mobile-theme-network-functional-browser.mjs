@@ -67,8 +67,9 @@ try {
   const failing=await make(393);
   await home(failing);
   const legacy=await styles(failing);
-  assert.notEqual(legacy.nav,"rgb(233, 190, 160)","Old build reproduces mismatched theme when CSS fails");
-  console.log("REPRO missing stylesheet: ",legacy);
+  assert.equal(legacy.nav,"rgb(233, 190, 160)","Raw source fallback remains warm when CSS fails");
+  assert.equal(legacy.body,"rgb(56, 52, 59)","Raw source uses warm Glass canvas without the final stylesheet");
+  console.log("PASS raw fallback even with missing stylesheet: ",legacy);
   assert.ok(rejectCount>=2);
   await failing.context().close();
   baseline=false;
