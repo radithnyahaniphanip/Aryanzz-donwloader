@@ -38,7 +38,7 @@ for (const style of testedStyles.slice(0, 4)) {
 assert(pub("auth-gate.css").toString().includes("input:-webkit-autofill"), "Chrome autofill contrast override");
 const styleLinks = testedStyles.map(path => '<link href="/'+path+'" rel="stylesheet">').join("");
 const profileFixture = html.slice(html.indexOf('<div class="panel card v25-profile-panel ary-profile-v2" id="profile">'),html.indexOf('<div class="panel owner-panel ary-owner-v2" id="owner">'));
-const ownerFixture = '<section id="toolsArea"><article id="owner" class="ary-owner-v2 active"><div class="ary-owner2-admin"><input class="field"></div></article></section>';
+const ownerFixture = '<article id="owner" class="panel ary-owner-v2"><div class="ary-owner2-admin"><input class="field"></div></article>';
 const qrFixture = '<div class="ary-membership-qr">QR</div>';
 const shiroFixture = '<div id="shiroDevelopmentNotice"><button>Hubungkan</button></div>';
 const trail = [];
@@ -59,11 +59,11 @@ const server = createServer(async (req, res) => {
       res.writeHead(worker.status, { "content-type":"application/json", "set-cookie":worker.headers.getSetCookie() });
       res.end(body); return;
     }
-    const allowed = { "/auth-gate.js":"text/javascript", "/guest-access.js":"text/javascript", ...Object.fromEntries(testedStyles.map(path=>["/"+path,"text/css"])) };
+    const allowed = { "/auth-gate.js":"text/javascript", "/guest-access.js":"text/javascript", "/workspace-navigation.js":"text/javascript", ...Object.fromEntries(testedStyles.map(path=>["/"+path,"text/css"])) };
     if (allowed[path]) { res.writeHead(200, {"content-type":allowed[path]}); res.end(pub(path.slice(1))); return; }
-    if (path !== "/") { res.writeHead(404).end(); return; }
+    if (path !== "/" && path !== "/tools/my-profile") { res.writeHead(404).end(); return; }
     res.writeHead(200, {"content-type":"text/html; charset=utf-8"});
-    res.end('<!doctype html><html data-ary-ui="glass"><meta name="viewport" content="width=device-width">'+styleLinks+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
+    res.end('<!doctype html><html data-ary-ui="glass"><meta name="viewport" content="width=device-width">'+styleLinks+'<main id="home">Home</main><nav class="nav"><button data-nav="home">Home</button><button data-nav="profile">Profile</button></nav><section id="toolsArea"><div id="toolGrid"><button class="tool" data-panel="profile"><b>Profil</b></button></div>'+profileFixture+ownerFixture+'</section>'+qrFixture+shiroFixture+panel+'<script src="/workspace-navigation.js"></script><script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
   } catch(error) { console.error(error); res.writeHead(500).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -98,5 +98,34 @@ try {
   await page.locator("#aryLoginForm [data-ary-google]").click();
   await page.getByRole("heading",{name:"Google test destination"}).waitFor();
   assert.equal(started,1);
+  // The redirect server and provider are deliberately mocked. Exercise the
+  // same browser scripts that were previously losing the social query.
+  const base=`http://127.0.0.1:${server.address().port}`;
+  const okContext=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  await okContext.route("**/api/auth/me",route=>route.fulfill({json:{ok:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Social QA",email:"social@example.test",username:"socialqa"}}}));
+  await okContext.route("**/api/membership/me",route=>route.fulfill({json:{ok:true,membership:{status:"free",tier:"free"}}}));
+  const okPage=await okContext.newPage();
+  await okPage.goto(base+"/tools/my-profile?social=success");
+  await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
+  await okPage.waitForFunction(()=>document.getElementById("arySocialResult")?.textContent==="Berhasil masuk ke akun.");
+  assert.equal(new URL(okPage.url()).pathname,"/tools/my-profile");
+  assert.equal(new URL(okPage.url()).search,"");
+  assert.equal(await okPage.locator("#home").evaluate(el=>el.hidden),true);
+  assert.equal(await okPage.locator("#aryAuthGate").evaluate(el=>el.hidden),true);
+  await okPage.reload();await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
+  await okContext.close();
+  const failContext=await browser.newContext({viewport:{width:320,height:852},isMobile:true,hasTouch:true});
+  const failPage=await failContext.newPage();
+  await failPage.goto(base+"/?social=provider");
+  await failPage.getByText("Penyedia akun menolak proses masuk. Silakan coba lagi.",{exact:true}).last().waitFor();
+  assert.equal(new URL(failPage.url()).pathname,"/tools/my-profile");
+  assert.equal(new URL(failPage.url()).search,"");
+  assert.equal(await failPage.locator("#aryCompactProfile").getAttribute("data-mode"),"guest");
+  await failPage.goto(base+"/tools/my-profile?social=success");
+  await failPage.getByText("Sesi akun belum berhasil dipulihkan. Coba masuk kembali melalui profil.",{exact:true}).last().waitFor();
+  assert.equal(await failPage.locator("#aryCompactProfile").getAttribute("data-mode"),"guest");
+  assert.equal(await failPage.locator("#arySocialResult").getAttribute("role"),"alert");
+  await failContext.close();
+  console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
   console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; provider mocked.");
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
