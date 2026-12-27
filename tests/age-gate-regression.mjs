@@ -19,12 +19,14 @@ async function send(path,{method="GET",body,cookies=jar,host=origin,form}={}){
  for(const raw of res.headers.getSetCookie?.()||[]){const [n,v]=raw.split(";")[0].split("=");if(v)cookies.set(n,v);}
  return res;
 }
-let r=await send("/");assert.equal(r.status,428);const html=await r.text();assert.equal((html.match(/<option value="\d+"/g)||[]).length,100);assert.match(html,/bukan verifikasi identitas/);
+let r=await send("/");assert.equal(r.status,428);const html=await r.text();assert.equal((html.match(/<option value="\d+"/g)||[]).length,100);assert.match(html,/bukan verifikasi identitas/);assert.match(html,/type="range" min="1" max="100"/);assert.match(html,/data-stage="unset"/);assert.match(html,/id="age-controls" hidden/);assert.doesNotMatch(html,/Hubungi dukungan|Bantuan dan koreksi usia/);
 for(const path of ["/tools/my-profile","/motion-studio.html","/api/ui/latest","/api/auth/config","/api/auth/guest/bootstrap","/api/auth/me","/api/membership/me","/api/download","/api/info"]){r=await send(path);assert.equal(r.status,428,path);}
 for(const age of [0,101,16.1,"17",null])assert.equal((await send("/api/age/declare",{method:"POST",body:{age}})).status,400);
 assert.equal((await send("/api/age/declare",{method:"POST",body:{age:17},host:"https://evil.test"})).status,403);
 r=await send("/api/age/declare",{method:"POST",body:{age:16}});assert.equal(r.status,403);assert.match(r.headers.get("set-cookie"),/v1\.0\./);assert.doesNotMatch(r.headers.get("set-cookie"),/v1\.16\./);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users").get().n,0);
+const minorOne=await send("/api/age/declare",{method:"POST",body:{age:1},cookies:new Map()});assert.equal(minorOne.status,403);assert.match(minorOne.headers.get("set-cookie"),/v1\.0\./);assert.doesNotMatch(minorOne.headers.get("set-cookie"),/v1\.1\./);
+const centenarian=await send("/api/age/declare",{method:"POST",body:{age:100},cookies:new Map()});assert.equal(centenarian.status,200);assert.match(centenarian.headers.get("set-cookie"),/v1\.100\./);
 assert.equal((await send("/api/age/declare",{method:"POST",body:{age:100}})).status,403);
 assert.equal((await send("/api/auth/login",{method:"POST",body:{identifier:"x",password:"unused"}})).status,403);
 assert.equal((await send("/api/health")).status,200);

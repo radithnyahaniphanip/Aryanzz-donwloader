@@ -77,14 +77,142 @@ function safeReturn(raw,origin){
  }catch{return "/"}
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Self-contained progressive enhancement: a real native select is still usable
+// if JavaScript is unavailable. The range itself never submits an implicit age.
+const AGE_ART=`<svg viewBox="0 0 260 164" width="260" height="164" aria-hidden="true" focusable="false" class="portrait">
+ <defs>
+  <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f7d6ba"/><stop offset="1" stop-color="#dba68b"/></linearGradient>
+  <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0b9c4"/><stop offset="1" stop-color="#92798f"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#e9cace" stop-opacity=".42"/><stop offset="1" stop-color="#c9a2b7" stop-opacity="0"/></radialGradient>
+ </defs>
+ <ellipse cx="130" cy="78" rx="100" ry="77" fill="url(#halo)"/>
+ <circle cx="130" cy="78" r="64" fill="none" stroke="#f2d8dc" stroke-opacity=".14"/>
+ <circle cx="130" cy="78" r="75" fill="none" stroke="#f2d8dc" stroke-opacity=".08"/>
+ <path d="M38 117h20m144 0h20" stroke="#e8d4df" stroke-opacity=".34" stroke-linecap="round"/>
+ <circle cx="62" cy="42" r="2.5" fill="#e8d4df" opacity=".65"/><circle cx="198" cy="48" r="2" fill="#e8d4df" opacity=".6"/>
+ <ellipse cx="130" cy="146" rx="58" ry="7" fill="#332938" opacity=".33"/>
+ <g class="person" data-life="unset">
+  <path d="M86 135v-11a44 44 0 0 1 88 0v11" fill="#b79aab" fill-opacity=".25" stroke="#f0d9dc" stroke-width="1.6"/>
+  <circle cx="130" cy="63" r="30" fill="#c2a9b9" fill-opacity=".22" stroke="#f0d9dc" stroke-width="1.6"/>
+  <path d="M123 80h14" stroke="#f0d9dc" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+ </g>
+ <g class="person" data-life="baby">
+  <path d="M111 104q-19 12-22 32l27 5 14-13 14 13 27-5q-3-20-22-32" fill="url(#coat)"/>
+  <path d="M107 116q-12 5-17 10m63-10q12 5 17 10" fill="none" stroke="#e3b097" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="130" cy="80" r="30" fill="url(#skin)"/>
+  <path d="M118 52q-4-11 8-11 11 2 6 10" fill="none" stroke="#665058" stroke-width="4" stroke-linecap="round"/>
+  <path d="M118 79h3m18 0h3m-16 13q4 3 8 0" fill="none" stroke="#6e4b52" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="113" cy="88" r="4" fill="#d58a88" opacity=".54"/><circle cx="147" cy="88" r="4" fill="#d58a88" opacity=".54"/>
+ </g>
+ <g class="person" data-life="child">
+  <path d="M102 137l8-18h40l8 18" fill="#756375"/>
+  <path d="M103 94q27-12 54 0l9 26-15 6-4-12v9h-34v-9l-4 12-15-6z" fill="url(#coat)"/>
+  <path d="M121 88v12h18V88" fill="url(#skin)"/>
+  <ellipse cx="130" cy="66" rx="28" ry="29" fill="url(#skin)"/>
+  <path d="M103 65q-5-34 28-34 30 0 29 35l-7-10-11-3-15-12q-7 14-24 17z" fill="#654d59"/>
+  <path d="M117 67h3m20 0h3m-17 11q4 3 8 0" fill="none" stroke="#65454c" stroke-width="2.5" stroke-linecap="round"/>
+ </g>
+ <g class="person" data-life="teen">
+  <path d="M84 139q5-32 35-38h22q29 6 35 38" fill="url(#coat)"/>
+  <path d="M112 104l18 17 18-17m-18 17v18" fill="none" stroke="#f0cbd4" stroke-opacity=".65" stroke-width="2"/>
+  <path d="M119 87v15q11 8 22 0V87" fill="url(#skin)"/>
+  <ellipse cx="130" cy="65" rx="27" ry="32" fill="url(#skin)"/>
+  <path d="M103 64q-9-22 1-32 19-23 42-11 23 9 13 43l-8-12-6-22q-15 29-38 17z" fill="#594552"/>
+  <path d="M116 66h3m22 0h3m-19 13q5 2 10 0" fill="none" stroke="#65454c" stroke-width="2.3" stroke-linecap="round"/>
+ </g>
+ <g class="person" data-life="adult">
+  <path d="M73 140q5-28 46-43h22q40 15 46 43" fill="#8c7486"/>
+  <path d="M119 97l11 17 11-17 10 43h-42z" fill="#edc8d1"/>
+  <path d="M119 82v18q11 9 22 0V82" fill="url(#skin)"/>
+  <ellipse cx="130" cy="57" rx="28" ry="34" fill="url(#skin)"/>
+  <path d="M102 54q-4-40 28-40 32 0 31 39l-9-23q-17 16-43 3z" fill="#584551"/>
+  <path d="M115 57h4m22 0h4m-20 15q5 2 10 0" fill="none" stroke="#68484b" stroke-width="2.3" stroke-linecap="round"/>
+ </g>
+ <g class="person" data-life="mature">
+  <path d="M74 140q7-29 44-43h24q38 14 44 43" fill="url(#coat)"/>
+  <path d="M102 106l10 34m46-34-10 34" fill="none" stroke="#6b596f" stroke-width="4"/>
+  <path d="M118 82v18q12 8 24 0V82" fill="url(#skin)"/>
+  <ellipse cx="130" cy="57" rx="29" ry="34" fill="url(#skin)"/>
+  <path d="M101 52q-2-37 29-37 31 0 30 37l-9-23q-20 15-40 5z" fill="#665760"/>
+  <path d="M102 44l5 11m51-11-5 11" stroke="#b1a1b0" stroke-width="8" stroke-linecap="round"/>
+  <path d="M115 56h4m22 0h4m-20 16q5 2 10 0m-23-10l3 2m33-2-3 2" fill="none" stroke="#805b5b" stroke-width="2" stroke-linecap="round"/>
+ </g>
+ <g class="person" data-life="elder">
+  <path d="M78 140q8-30 41-44h22q34 14 41 44" fill="#9c899f"/>
+  <path d="M118 83v17q12 8 24 0V83" fill="url(#skin)"/>
+  <ellipse cx="130" cy="57" rx="29" ry="34" fill="url(#skin)"/>
+  <path d="M100 53q-6-18 4-25 7-16 26-14 24-2 30 15 7 8 0 26l-7-15q-23-13-46 0z" fill="#d9cbd4"/>
+  <g fill="none" stroke="#665765" stroke-width="1.8"><rect x="109" y="53" width="18" height="14" rx="6"/><rect x="133" y="53" width="18" height="14" rx="6"/><path d="M127 59h6"/></g>
+  <path d="M115 59h3m24 0h3m-20 15q5 2 10 0m-18 11h4m18 0h4" stroke="#795b5e" fill="none" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M118 99l12 19 12-19" fill="#dfc8d8"/>
+ </g>
+</svg>`;
+const AGE_STYLE=`*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#fdf7fc;--muted:#e9dde8;--accent:#eecfd1;--track:#352d39}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:15px max(14px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 18% 5%,#a38fa3 0,transparent 52%),linear-gradient(150deg,#38313d,#675568);color:var(--ink);font:15px/1.45 system-ui,-apple-system,sans-serif}
+.card{position:relative;width:min(100%,412px);padding:24px;border-radius:26px;background:linear-gradient(135deg,#ffffff22,#ffffff0c);border:1px solid #f0dfe14c;box-shadow:0 18px 60px #211d2d45,inset 0 1px 0 #fff2;backdrop-filter:blur(18px);text-align:center}
+.wordmark{font-size:11px;font-weight:800;letter-spacing:.18em;color:#f3dce0;margin:0 0 8px}h1{font-size:clamp(24px,6.8vw,30px);line-height:1.15;letter-spacing:-.035em;margin:0 0 8px}
+.desc{font-size:14px;color:var(--muted);margin:0 auto 16px;max-width:30ch}.notice{margin:13px auto 0;font-size:11px;color:#f0e5ed;line-height:1.55;max-width:34ch;display:block}
+[hidden]{display:none!important}select,button{font:inherit}button{cursor:pointer}a,select,button,input{outline-offset:4px}a:focus-visible,select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff}
+label{font-weight:700}select{width:100%;min-height:48px;border-radius:12px;background:#f2edf4;color:#332d38;padding:12px;font-weight:600;border:1px solid #ffffff50}
+.fallback{display:grid;gap:8px;text-align:left;margin:16px 0}
+.age-visual{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(ellipse at 50% 35%,#d8b5be1a,#352e3b55);border:1px solid #f2e0e51c;padding:2px 10px 12px;margin:0 0 15px}
+.portrait{display:block;width:100%;height:148px;margin:0 auto;overflow:visible}
+.person{opacity:0;transform:translateY(4px) scale(.98);transform-origin:130px 146px;transition:opacity .2s ease,transform .3s cubic-bezier(.2,.75,.3,1)}
+.age-visual[data-stage="unset"] [data-life="unset"],.age-visual[data-stage="baby"] [data-life="baby"],.age-visual[data-stage="child"] [data-life="child"],.age-visual[data-stage="teen"] [data-life="teen"],.age-visual[data-stage="adult"] [data-life="adult"],.age-visual[data-stage="mature"] [data-life="mature"],.age-visual[data-stage="elder"] [data-life="elder"]{opacity:1;transform:translateY(0) scale(1)}
+output{font-size:35px;line-height:1.1;font-weight:750;letter-spacing:-.05em;font-variant-numeric:tabular-nums;display:inline-block;min-width:58px} .unit{font-size:13px;color:var(--muted);margin-left:5px}
+.slider-label{display:block;text-align:left;font-size:13px;color:#f6edf3;margin-bottom:6px}
+.slider-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.step{width:44px;height:44px;padding:0;border-radius:12px;border:1px solid #f2dfe03d;background:#ffffff17;color:var(--ink);font-size:23px;font-weight:600;line-height:1}
+.step:disabled{opacity:.36;cursor:default}
+.slider-box{min-width:0;display:flex;align-items:center;height:48px}
+input[type=range]{--fill:0%;width:100%;height:44px;margin:0;appearance:none;-webkit-appearance:none;cursor:pointer;background:transparent;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(to right,var(--accent) var(--fill),var(--track) var(--fill));box-shadow:inset 0 1px 2px #201b2480}
+input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(to right,var(--accent) var(--fill),var(--track) var(--fill));box-shadow:inset 0 1px 2px #201b2480}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:25px;height:25px;margin-top:-8px;border-radius:50%;background:#f4d7d9;border:2px solid #fff;box-shadow:0 2px 10px #1e152c55}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#f4d7d9;border:2px solid #fff;box-shadow:0 2px 10px #1e152c55}
+.range-legend{display:flex;justify-content:space-between;margin:0 52px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.primary{width:100%;min-height:50px;margin:18px 0 0;border:0;border-radius:14px;background:linear-gradient(120deg,#f0d1d5,#efdcdc);color:#342932;font-size:15px;font-weight:750;box-shadow:0 6px 20px #35293e30;transition:opacity .2s,transform .2s}
+.primary:disabled{opacity:.52;box-shadow:none;cursor:not-allowed}.primary:not(:disabled):active,.step:not(:disabled):active{transform:scale(.98)}
+.help{margin:20px 0 0}a{color:#f6e3e5;text-underline-offset:4px}
+@media(max-width:360px){.card{padding:18px}.portrait{height:126px}.age-visual{margin-bottom:12px}.slider-row{gap:7px;grid-template-columns:44px minmax(0,1fr) 44px}.range-legend{margin-inline:51px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+`;
+const AGE_UI=`(function(){
+ var form=document.getElementById('age-form'), select=document.getElementById('age'), slider=document.getElementById('age-slider'), stage=document.getElementById('age-visual'), controls=document.getElementById('age-controls'), fallback=document.getElementById('age-fallback'), output=document.getElementById('age-value'), submit=document.getElementById('age-submit'), minus=document.getElementById('age-minus'), plus=document.getElementById('age-plus');
+ if(!form||!select||!slider||!stage||!controls||!fallback||!output||!submit||!minus||!plus)return;
+ var selected=false;
+ function life(n){return n<4?'baby':n<11?'child':n<20?'teen':n<40?'adult':n<60?'mature':'elder'}
+ function choose(value){
+  var n=Math.max(1,Math.min(100,Math.round(Number(value)||1)));
+  slider.value=String(n);select.value=String(n);selected=true;
+  output.textContent=String(n);stage.dataset.stage=life(n);
+  slider.style.setProperty('--fill',((n-1)/99*100)+'%');slider.setAttribute('aria-valuetext',n+' tahun');
+  submit.disabled=false;minus.disabled=n===1;plus.disabled=n===100;
+ }
+ slider.addEventListener('input',function(){choose(slider.value)});
+ slider.addEventListener('change',function(){choose(slider.value)});
+ // A click at the first tick still constitutes an explicit choice, even if
+ // the browser does not dispatch input/change for an unchanged range value.
+ slider.addEventListener('click',function(){choose(slider.value)});
+ slider.addEventListener('keyup',function(e){if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown',' ','Enter'].indexOf(e.key)!==-1&&!selected)choose(slider.value)});
+ slider.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(slider.value)}});
+ minus.addEventListener('click',function(){choose(selected?Number(slider.value)-1:1)});
+ plus.addEventListener('click',function(){choose(selected?Number(slider.value)+1:1)});
+ form.addEventListener('submit',function(e){if(!selected){e.preventDefault();slider.focus()}});
+ // Restore an explicitly selected native value if the browser has it on Back.
+ if(select.value)choose(select.value);else{slider.value='1';slider.setAttribute('aria-valuetext','Usia belum dipilih');submit.disabled=true}
+ controls.hidden=false;fallback.hidden=true;
+}());`;
 function gatePage(mode,returnTo="/",statusCode=428,headers={}){
  const blocked=mode==="blocked",unavailable=mode==="error";
  const choices=Array.from({length:100},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+' tahun</option>').join("");
- const copy=blocked?"Akses tidak tersedia":"Selamat datang";
- const subtitle=blocked?"Usia yang dinyatakan belum memenuhi batas akses. Paket dan pembayaran yang sudah tercatat tidak dihapus.":unavailable?"Layanan pemeriksaan usia sedang tidak tersedia. Coba kembali nanti.":"Pilih usia Anda saat ini sebelum mengakses ARYANZZ.";
- const html='<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+copy+' · ARYANZZ</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;padding:24px;background:radial-gradient(ellipse at 20% 10%,#a49aaf 0,transparent 50%),linear-gradient(150deg,#403942,#6f6677);display:grid;place-items:center;color:#fff;font:16px/1.55 system-ui,sans-serif}.card{width:min(100%,420px);padding:28px;border-radius:24px;background:#ffffff17;border:1px solid #ffffff40;box-shadow:0 18px 60px #32293850;backdrop-filter:blur(18px)}h1{font-size:28px;line-height:1.2;margin:8px 0 12px}small,p{color:#f2eaf3}label{display:block;font-weight:600;margin:24px 0 8px}select,button{width:100%;min-height:48px;border-radius:14px;font:inherit;padding:12px;border:1px solid #ffffff50}select{background:#f2edf4;color:#332d38}button{background:#f2d7dc;color:#342932;font-weight:700;margin:16px 0;border:0}a{color:#fff;text-underline-offset:4px}a:focus,button:focus,select:focus{outline:3px solid #fff;outline-offset:3px}</style><main class="card"><small>ARYANZZ</small><h1>'+copy+'</h1><p>'+subtitle+'</p>'+
- (blocked||unavailable?'':'<form method="post" enctype="multipart/form-data" action="/api/age/declare"><input type="hidden" name="return" value="'+esc(returnTo)+'"><label for="age">Usia</label><select name="age" id="age" required><option value="" selected disabled>Pilih usia</option>'+choices+'</select><button>Lanjutkan</button><small>Usia ini berdasarkan pernyataan Anda sendiri, bukan verifikasi identitas. Untuk akun yang memenuhi syarat, usia yang Anda isi disimpan pada profil. Jika akses ditolak, sistem hanya menyimpan status pembatasan, bukan usia tepat Anda.</small></form>')+
- '<p><a href="/api/maintenance/contact/whatsapp">Bantuan dan koreksi usia</a></p></main></html>';
+ const copy=blocked?"Akses tidak tersedia":unavailable?"Coba kembali nanti":"Berapa usia kamu?";
+ const subtitle=blocked?"Usia yang dinyatakan belum memenuhi batas akses. Paket dan pembayaran yang tercatat tidak dihapus.":unavailable?"Pemeriksaan usia sedang tidak tersedia.":"Pilih usia kamu saat ini untuk melanjutkan.";
+ const form='<form id="age-form" method="post" enctype="multipart/form-data" action="/api/age/declare"><input type="hidden" name="return" value="'+esc(returnTo)+'"><div id="age-fallback" class="fallback"><label for="age">Usia</label><select name="age" id="age" required><option value="" selected disabled>Pilih usia</option>'+choices+'</select></div><div id="age-controls" hidden><div id="age-visual" class="age-visual" data-stage="unset">'+AGE_ART+'<output id="age-value" for="age-slider" aria-label="Usia terpilih">—</output><span class="unit">tahun</span></div><label for="age-slider" class="slider-label">Geser untuk memilih usia</label><div class="slider-row"><button class="step" type="button" id="age-minus" aria-label="Kurangi satu tahun">−</button><div class="slider-box"><input id="age-slider" type="range" min="1" max="100" step="1" value="1" aria-valuetext="Usia belum dipilih"></div><button class="step" type="button" id="age-plus" aria-label="Tambah satu tahun">+</button></div><div class="range-legend" aria-hidden="true"><span>1 tahun</span><span>100 tahun</span></div></div><button id="age-submit" class="primary" type="submit">Lanjutkan</button><small class="notice">Usia dinyatakan sendiri, bukan verifikasi identitas. Jika akses ditolak, usia tepat tidak disimpan. Usia yang memenuhi syarat terkait dengan profil.</small></form>';
+ const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4d4252"><title>'+copy+' · ARYANZZ</title><style>'+AGE_STYLE+'</style></head><body><main class="card"><div class="wordmark">ARYANZZ</div><h1>'+copy+'</h1><p class="desc">'+subtitle+'</p>'+
+ (blocked||unavailable?'<p class="help"><a href="/api/maintenance/contact/whatsapp">Hubungi dukungan</a></p>':form)+'</main>'+
+ (blocked||unavailable?'':'<script>'+AGE_UI+'</script>')+'</body></html>';
  return new Response(html,{status:statusCode,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow",...headers}});
 }
 async function declare(request,env,url){
