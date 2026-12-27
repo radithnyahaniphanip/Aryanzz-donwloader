@@ -1,4 +1,4 @@
-/* ARYANZZ Smart Download Queue — one item, exact source correlation and honest Chrome handoff. */
+/* ARYANZZ Smart Download Queue — one item, exact source correlation and honest browser handoff. */
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id);
@@ -37,7 +37,7 @@ function openItem(item){
  if(!queueLimit()){running=false;render();setStatus("Akses Smart Queue terkunci. Aktifkan Membership Pro atau lebih tinggi.");return false;}
  const existing=active();
  if(existing&&existing.id!==item.id){setStatus("Selesaikan, lewati, atau tandai gagal item yang sedang aktif dahulu.");return false;}
- if(existing?.externalStarted){setStatus("File telah diserahkan ke Chrome. Konfirmasi setelah benar-benar tersimpan, atau tandai gagal.");return false;}
+ if(existing?.externalStarted){setStatus("File telah diserahkan ke browser. Konfirmasi setelah benar-benar tersimpan, atau tandai gagal.");return false;}
  if(window.ARYANZZDownloadState?.isActive?.()||window.ARYANZZDownloadState?.active||existing?.transferStarted){setStatus("Tunggu proses unduhan aktif selesai sebelum membuka tautan lagi.");return false;}
  const field=$("url"),analyze=$("analyze");if(!field||!analyze||analyze.disabled){setStatus("Downloader sedang sibuk atau belum siap. Coba buka Beranda lalu ulangi.");return false;}
  if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("home");
@@ -66,7 +66,7 @@ function findActive(detail,{requireTransfer=false}={}){
  return item;
 }
 function begin(detail){const item=findActive(detail);if(!item||item.externalStarted)return;item.transferStarted=true;item.transferId=String(detail?.transferId||"");item.downloadStartedAt=Date.now();save();render();setStatus("Unduhan sedang diproses: "+(item.host||"media")+"…");}
-function handoff(detail,external=false){const item=findActive(detail,{requireTransfer:!external});if(!item)return;item.transferStarted=false;item.externalStarted=true;delete item.transferId;save();render();setStatus("Permintaan simpan diserahkan ke Chrome. Konfirmasi setelah file benar-benar tersimpan; browser tidak melaporkan penyimpanan akhir.");}
+function handoff(detail,external=false){const item=findActive(detail,{requireTransfer:!external});if(!item)return;item.transferStarted=false;item.externalStarted=true;delete item.transferId;save();render();setStatus("Permintaan simpan diserahkan ke browser. Konfirmasi setelah file benar-benar tersimpan; browser tidak melaporkan penyimpanan akhir.");}
 function fail(detail){const item=findActive(detail,{requireTransfer:true});if(!item)return;const wasRunning=running;mark(item.id,"failed");if(!wasRunning)setStatus("Unduhan gagal: "+String(detail?.error||"Kesalahan tidak diketahui").slice(0,150));}
 function cancelled(detail){const item=findActive(detail,{requireTransfer:true});if(!item)return;item.transferStarted=false;item.status="pending";item.externalStarted=false;delete item.transferId;activeId=null;running=false;save();render();setStatus("Unduhan dibatalkan. Antrean dijeda; kamu dapat mengulangi item ini.");}
 for(const type of ["aryanzz:queue-transfer-start","aryanzz:download-start"])window.addEventListener(type,e=>begin(e.detail));
