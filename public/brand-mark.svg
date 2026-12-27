@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="58 54 394 366" width="394" height="366" role="img" aria-label="ARYANZZ">
+  <defs>
+    <linearGradient id="champagne" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4e4"/><stop offset=".55" stop-color="#f1d4bd"/><stop offset="1" stop-color="#d7ab91"/></linearGradient>
+    <linearGradient id="roseGlass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#efd8dc"/><stop offset=".55" stop-color="#d6b1bd"/><stop offset="1" stop-color="#ac829a"/></linearGradient>
+  </defs>
+  <!-- The original A silhouette, without the launcher-icon tile. -->
+  <path d="M82 405 205 111c8-19 20-29 38-29h28L157 405Z" fill="url(#champagne)"/>
+  <path d="m205 111 38-29h28L157 405l-31 0Z" fill="#ae845f" opacity=".18"/>
+  <path d="M246 82h43c10 0 18 6 23 18l119 305h-82L246 82Z" fill="url(#roseGlass)"/>
+  <path d="m289 82 23 18 119 305-35-18Z" fill="#88677c" opacity=".32"/>
+  <path d="M145 272h213l19 45H126Z" fill="url(#champagne)"/>
+  <path d="M145 272h213l-14 12H140Z" fill="#fff4dc" opacity=".18"/>
+  <path d="m357 70 10 30 30 10-30 10-10 30-10-30-30-10 30-10z" fill="#fff2de"/>
+  <path d="m397 132 6 18 18 6-18 6-6 18-6-18-18-6 18-6z" fill="#f3d7d7"/>
+</svg>

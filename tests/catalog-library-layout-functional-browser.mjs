@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.webp':'image/webp'};
+const root=fileURLToPath(new URL('../public/',import.meta.url)),mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.webp':'image/webp','.svg':'image/svg+xml'};
 execFileSync(process.execPath,['scripts/build-standalone-tools.mjs'],{stdio:'inherit'});
 const standaloneOrigin='https://aryanzz-tools.aryanz.workers.dev',standaloneRoot=fileURLToPath(new URL('../dist-aryanzz-tools/',import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
@@ -142,7 +142,12 @@ try{
       const ytLogo=await css("#platformPicker [data-platform=youtube] .v736-logo","color");
       assert.notEqual(ytLogo,"rgb(255, 248, 238)","Official platform logo retains its original palette");
       assert.match(await css("#home .shortcut-icon","backgroundImage"),/rgb\(166, 104, 128\)/);
-      for(const sel of ["#homeBrandHeader .v674-logo img","#aryHeroReplay img"])assert.match(await motionPage.locator(sel).getAttribute("src"),/favicon\.svg\?v=__ARYANZZ_VERSION__/);
+      for(const sel of ["#homeBrandHeader .v674-logo img","#aryHeroReplay img"]){
+       assert.match(await motionPage.locator(sel).getAttribute("src"),/brand-mark\.svg\?v=__ARYANZZ_VERSION__/);
+       await motionPage.waitForFunction(selector=>document.querySelector(selector)?.naturalWidth>0,sel);
+       const style=await motionPage.locator(sel).evaluate(el=>{const s=getComputedStyle(el.parentElement);return {background:s.backgroundColor,image:s.backgroundImage,border:s.borderTopWidth,shadow:s.boxShadow};});
+       assert.deepEqual(style,{background:"rgba(0, 0, 0, 0)",image:"none",border:"0px",shadow:"none"},"Brand mark must sit directly on the Glass panel");
+      }
       if(process.env.ARYANZZ_SCREENSHOTS)await motionPage.screenshot({path:process.env.ARYANZZ_SCREENSHOTS+"/home-glass-polish.png",fullPage:true});
       assert.match(await css("#linkModePanel","backgroundImage"),/rgb\(81, 67, 76\)/);
       await motionPage.locator("#downloadTitleMode").click();
