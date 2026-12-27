@@ -192,8 +192,18 @@ async function resetAccountId(db,value){
 function publicUser(row) {
   const email=String(row.email||"");
   // A guest-promoted ID has an internal placeholder, not a deliverable email.
-  return { id: String(row.id), email: email.endsWith("@guest.aryanzz.invalid")?"":email,
+  return { id: String(row.id), email: email.endsWith("@guest.aryanzz.invalid")?String(row.verifiedSocialEmail||""):email,
     username:String(row.username||""), fullName: String(row.full_name), role: String(row.role || "member"), createdAt: Number(row.created_at || Date.now()) };
+}
+// The verified provider address is a presentation field, never a password
+// login alias. A social-only account may need an internal unique credential
+// identifier when a separate legacy password account already has its email.
+async function profileSocialEmail(db,row){
+  if(!String(row?.email||"").endsWith("@guest.aryanzz.invalid"))return "";
+  try{
+    const result=await db.prepare("SELECT email FROM auth_social_verified_emails WHERE user_id=?1 LIMIT 1").bind(row.id).first();
+    return validEmail(String(result?.email||""))?String(result.email):"";
+  }catch{return "";}
 }
 function tokenFrom(request) {
   const cookie = String(request.headers.get("cookie") || "");
@@ -483,7 +493,9 @@ async function switchVerifiedAccountSlot(request,env){
  if(!/^[a-f0-9]{64}$/.test(lock)||lock===deviceLockTokenFrom(request))return {response:primaryAccountNotice()};
  const cookies=(headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x&&!x.startsWith(COOKIE+"=")&&!x.startsWith(DEVICE_LOCK_COOKIE+"=")&&!x.startsWith(SOCIAL_LINK_COOKIE+"="));
  cookies.push(DEVICE_LOCK_COOKIE+"="+lock);headers.set("cookie",cookies.join("; "));headers.delete("content-type");
- return {request:new Request(here+"/api/auth/me",{headers}),deviceHash:await digest(lock),lockCookie};
+ const guestResult=await result.json();
+ if(guestResult.user?.role!=="guest"||!/^ARY-[A-Z0-9]{10}$/.test(String(guestResult.user.id||"")))return {response:primaryAccountNotice()};
+ return {request:new Request(here+"/api/auth/me",{headers}),deviceHash:await digest(lock),lockCookie,guest:{id:guestResult.user.id,role:"guest"}};
 }
 
 /* ID-first signup. Promote only the currently authenticated guest tied to the
@@ -567,7 +579,7 @@ async function createSession(row, env, extra = {}, request = null) {
   await env.AUTH_DB.prepare("INSERT INTO auth_sessions (token_hash,user_id,created_at,expires_at) VALUES (?1,?2,?3,?4)")
     .bind(await digest(token), row.id, now, now + SESSION_TTL).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE expires_at<=?1").bind(now).run();
-  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),age:ageEligibility.age}, ...extra }, 200, {
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),age:ageEligibility.age}, ...extra }, 200, {
     "set-cookie": COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + Math.floor(SESSION_TTL / 1000)
   });
 }
@@ -584,7 +596,7 @@ async function me(request, env) {
   const ageEligibility=await accountAgeEligibility(request,env,row);
   if(!ageEligibility.ok)return accountAgeDenied();
   const googleConnected=SOCIAL_PROVIDERS.some(p=>socialReady(env,p))&&!!(await env.AUTH_DB.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(row.id).first().catch(()=>null));
-  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),googleConnected,age:ageEligibility.age} });
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),googleConnected,age:ageEligibility.age} });
 }
 async function createLoginName(request,env){
  const origin=request.headers.get("origin");
@@ -1153,6 +1165,23 @@ function pendingSocialToken(request){
  const value=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(SOCIAL_LINK_COOKIE+"="))?.slice(SOCIAL_LINK_COOKIE.length+1)||"";
  return /^[a-f0-9]{64}$/.test(value)?value:"";
 }
+// MembershipStore is the current payment authority; D1 still holds legacy
+// receipts and package rows. Unknown isn't free. The private durable-object
+// route is never forwarded from the public /api/membership/* router.
+async function legacyPaidStatus(env,userId,deviceHash){
+  try{
+    const namespace=env.MEMBERSHIP_STORE;
+    if(!namespace?.idFromName||!namespace?.get)return "unknown";
+    const id=namespace.idFromName("aryanzz-membership-global-v1");
+    const [legacy,result]=await Promise.all([
+      env.AUTH_DB.prepare("SELECT 1 AS paid WHERE EXISTS(SELECT 1 FROM membership_orders WHERE user_id=?1 AND (status='paid' OR paid_at IS NOT NULL)) OR EXISTS(SELECT 1 FROM user_memberships WHERE user_id=?1 AND LOWER(plan_id)<>'free' AND status IN ('active','expired','revoked'))").bind(userId).first(),
+      namespace.get(id).fetch(new Request("https://aryanzz-internal.invalid/__aryanzz-oauth-legacy-paid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({userId,deviceHash})}))
+    ]);
+    const data=result?.ok?await result.json():null;
+    if(typeof data?.paid!=="boolean")return "unknown";
+    return legacy?.paid===1||data.paid?"paid":"free";
+  }catch{return "unknown";}
+}
 async function issuePendingSocialLink(db,owner,deviceHash,provider,identity,now){
  const token=randomHex(32),hash=await digest(token);
  await db.prepare("DELETE FROM auth_social_pending_links WHERE expires_at<=?1 OR device_hash=?2").bind(now,deviceHash).run();
@@ -1166,13 +1195,18 @@ async function finishPendingSocialLink(request,env,user,deviceHash){
  await socialSchema(db);
  const row=await db.prepare("SELECT * FROM auth_social_pending_links WHERE link_hash=?1 AND user_id=?2 AND device_hash=?3 AND expires_at>?4").bind(hash,user.id,deviceHash,now).first();
  if(!row||!socialReady(env,row.provider))return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial tidak cocok atau kedaluwarsa. Mulai lagi dari tombol masuk sosial."};
+ const paid=await legacyPaidStatus(env,user.id,deviceHash);
+ if(paid!=="paid")return {code:paid==="unknown"?"SOCIAL_LINK_UNAVAILABLE":"SOCIAL_LINK_NOT_REQUIRED",error:paid==="unknown"?"Status paket lama belum dapat dikonfirmasi. Coba lagi nanti.":"Akun ini tidak memerlukan pemulihan paket. Pilih Google, GitHub atau Discord kembali dari Profil."};
  const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(row.email,user.id).first();
  const attached=await db.prepare("SELECT subject,user_id FROM auth_social_identities WHERE subject=?1 OR user_id=?2 LIMIT 1").bind(row.subject,user.id).first();
  if(conflict||(attached&&(attached.subject!==row.subject||attached.user_id!==user.id)))return {code:"SOCIAL_LINK_CONFLICT",error:"Akun sosial ini sudah terhubung ke akun lain. Gunakan akun yang benar."};
  const consumed=await db.prepare("DELETE FROM auth_social_pending_links WHERE link_hash=?1 AND user_id=?2 AND device_hash=?3 AND expires_at>?4 RETURNING link_hash").bind(hash,user.id,deviceHash,now).first();
  if(consumed?.link_hash!==hash)return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial sudah digunakan atau kedaluwarsa."};
  if(!attached){
-   try{await db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(row.provider,row.subject,user.id,now).run();}
+   try{await db.batch([
+     db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(row.provider,row.subject,user.id,now),
+     db.prepare("INSERT INTO auth_social_verified_emails(user_id,email) VALUES(?1,?2) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email").bind(user.id,row.email)
+   ]);}
    catch{return {code:"SOCIAL_LINK_CONFLICT",error:"Akun sosial gagal dihubungkan karena identitas sudah digunakan."};}
  }
  return {ok:true};
@@ -1190,6 +1224,7 @@ async function socialSchema(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_flow_providers (flow_hash TEXT PRIMARY KEY,provider TEXT NOT NULL,FOREIGN KEY(flow_hash) REFERENCES auth_social_flows(flow_hash) ON DELETE CASCADE)").run();
  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS auth_social_subject_unique ON auth_social_identities(subject)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_pending_links (link_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,device_hash TEXT NOT NULL,provider TEXT NOT NULL,subject TEXT NOT NULL,email TEXT NOT NULL,expires_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_verified_emails (user_id TEXT PRIMARY KEY,email TEXT NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
 }
 async function socialStart(request,env){
  if(request.headers.get("origin")!==new URL(request.url).origin||new URL(request.url).origin!==SOCIAL_ORIGIN)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
@@ -1310,57 +1345,74 @@ async function socialCallback(request,env,setStage=()=>{}){
      // a Google account only if that email is not already owned by another local account.
      const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(google.email,member.id).first();
      if(conflict)return socialRedirect("existing");
-     try{await db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(provider,google.subject,member.id,now).run();}catch{return socialRedirect("linked");}
+     try{await db.batch([
+        db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(provider,google.subject,member.id,now),
+        db.prepare("INSERT INTO auth_social_verified_emails(user_id,email) VALUES(?1,?2) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email").bind(member.id,google.email)
+      ]);}catch{return socialRedirect("linked");}
    }
    return socialRedirect("connected");
  }
  let user=mapped;
+ let accountRequest=request,accountDeviceHash=deviceHash,newDeviceCookie="";
  if(!user){
    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return socialRedirect("unavailable");
    let guest=await guestForRegistration(request,env);
    if(!guest){
-     // The real provider has already verified the identity, state and device.
-     // A logged-out member is not a missing browser session. Recover only the
-     // device's own guest; for a member, require its password once before
-     // linking. Do not silently create another account or merge by email.
+     // A real provider has already verified identity, PKCE state and device.
+     // Only a paid legacy member without an existing social link may need
+     // explicit recovery. Other verified identities get a separate slot,
+     // preserving the old password account, orders, and moderation lineage.
      const owner=await db.prepare("SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(deviceHash).first();
      if(!owner)return socialStateFailure("session","guest_session_missing");
      if((primary&&primary.user_id!==owner.id)||(trusted&&trusted.user_id!==owner.id))return socialRedirect("device");
      if(!(await accountAgeEligibility(request,env,owner)).ok)return socialRedirect("age");
      if(await userBan(owner.id,env))return socialRedirect("device");
      if(owner.role==="member"){
-       const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(google.email,owner.id).first();
-       const connected=await db.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(owner.id).first();
-       if(conflict||connected)return socialRedirect("linked");
-       return issuePendingSocialLink(db,owner,deviceHash,provider,google,now);
+       const [paid,conflict,connected]=await Promise.all([
+         legacyPaidStatus(env,owner.id,deviceHash),
+         db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(google.email,owner.id).first(),
+         db.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(owner.id).first()
+       ]);
+       if(paid==="unknown")return socialRedirect("unavailable");
+       if(paid==="paid"&&!conflict&&!connected)return issuePendingSocialLink(db,owner,deviceHash,provider,google,now);
+       // An already-connected legacy account cannot be reassigned to another
+       // provider subject. An explicitly verified different identity creates
+       // an independent account slot, never overwriting that legacy account.
+       const switched=await switchVerifiedAccountSlot(request,env);
+       if(switched.response)return socialRedirect("device");
+       accountRequest=switched.request;accountDeviceHash=switched.deviceHash;newDeviceCookie=switched.lockCookie;guest=switched.guest;
+     }else{
+       if(owner.role!=="guest")return socialRedirect("device");
+       guest=owner;
      }
-     if(owner.role!=="guest")return socialRedirect("device");
-     guest=owner;
    }
-   if(!(await accountAgeEligibility(request,env,guest)).ok)return socialRedirect("age");
-   if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return socialRedirect("device");
-   const exists=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
-   if(exists)return socialRedirect("existing");
-   // Preserve the original guest ID and its separate Downloader membership; no
-   // entitlement or data is imported from Shiro. D1 batch is atomic.
-   // An OAuth-only account has no chosen password. Use a random 256-bit
-   // unreachable verifier, just as guest provisioning does, rather than doing
-   // an expensive password KDF that may exceed callback CPU while approving a
-   // provider identity. Password recovery and explicit linking remain guarded.
+   if(!(await accountAgeEligibility(accountRequest,env,guest)).ok)return socialRedirect("age");
+   if(!newDeviceCookie&&((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id)))return socialRedirect("device");
+   const exists=await db.prepare("SELECT u.id,i.subject FROM auth_users u LEFT JOIN auth_social_identities i ON i.user_id=u.id WHERE u.email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
+   // Don't create a parallel account for a conflicting social subject. If
+   // the email already belongs to a *password-only* legacy user, don't
+   // merge or transfer its package either: keep a unique internal address
+   // and store the verified provider email exclusively for profile display.
+   if(exists?.subject)return socialRedirect("existing");
+   const loginEmail=exists?"oauth-"+guest.id.toLowerCase()+"@guest.aryanzz.invalid":google.email;
    const salt=randomHex(16),passwordHash=randomHex(32);
    try{
     await db.batch([
       db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) SELECT ?1,?2,id,?4 FROM auth_users WHERE id=?3 AND role='guest'").bind(provider,google.subject,guest.id,now),
-      db.prepare("UPDATE auth_users SET email=?1,full_name=?2,password_salt=?3,password_hash=?4,password_iterations=?5,role='member',updated_at=?6 WHERE id=?7 AND role='guest'").bind(google.email,google.name,salt,passwordHash,ITERATIONS,now,guest.id)
+      db.prepare("UPDATE auth_users SET email=?1,full_name=?2,password_salt=?3,password_hash=?4,password_iterations=?5,role='member',updated_at=?6 WHERE id=?7 AND role='guest'").bind(loginEmail,google.name,salt,passwordHash,ITERATIONS,now,guest.id),
+      db.prepare("INSERT INTO auth_social_verified_emails(user_id,email) SELECT user_id,?2 FROM auth_social_identities WHERE subject=?1 AND user_id=?3 ON CONFLICT(user_id) DO UPDATE SET email=excluded.email").bind(google.subject,google.email,guest.id)
     ]);
    }catch{return socialRedirect("existing");}
    user=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 AND u.id=?2 AND u.role='member'").bind(google.subject,guest.id).first();
    if(!user)return socialRedirect("unavailable");
  }
- if(!(await accountAgeEligibility(request,env,user)).ok)return socialRedirect("age");
+ // Refresh the verified display address only under the authoritative
+ // provider subject; it never changes the password login credential.
+ if(mapped&&String(user.email||"").endsWith("@guest.aryanzz.invalid"))
+   await db.prepare("INSERT INTO auth_social_verified_emails(user_id,email) VALUES(?1,?2) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email").bind(user.id,google.email).run();
+ if(!(await accountAgeEligibility(accountRequest,env,user)).ok)return socialRedirect("age");
  if(await userBan(user.id,env))return socialRedirect("device");
- let accountRequest=request,accountDeviceHash=deviceHash,newDeviceCookie="";
- if((primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id)){
+ if(!newDeviceCookie&&((primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))){
    if(!mapped)return socialRedirect("device");
    const switched=await switchVerifiedAccountSlot(request,env);
    if(switched.response)return socialRedirect("device");
