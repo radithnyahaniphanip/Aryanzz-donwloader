@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verified-mp4-chrome:
-    if: (github.head_ref == 'qa/verified-downloader-transfer-phases' || github.head_ref == 'qa/mp4-mobile-result-copy' || github.head_ref == 'qa/pending-social-media-evidence' || github.head_ref == 'qa/pending-media-current-main' || github.head_ref == 'dot/mp4-pwa-combined-review' || github.head_ref == 'dot/glass-v6-production' || github.head_ref == 'dot/glass-polish-production') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'fix/authorized-mp4-transfer-deadline-20261227' || github.head_ref == 'qa/verified-downloader-transfer-phases' || github.head_ref == 'qa/mp4-mobile-result-copy' || github.head_ref == 'qa/pending-social-media-evidence' || github.head_ref == 'qa/pending-media-current-main' || github.head_ref == 'dot/mp4-pwa-combined-review' || github.head_ref == 'dot/glass-v6-production' || github.head_ref == 'dot/glass-polish-production') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,7 +27,9 @@ jobs:
           fi
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
       - name: Exercise authorized synthetic 1080p transfer in Android-sized Chromium
-        run: node tests/verified-mp4-browser-qa.mjs
+        run: |
+          node tests/verified-mp4-browser-qa.mjs
+          node tests/authorized-adaptive-transfer-browser.mjs
 
   shiro-mobile-compact:
     if: (github.head_ref == 'qa/shiro-mobile-compact-20261210' || github.head_ref == 'qa/shiro-site-combined-20261210') && github.event.pull_request.head.repo.full_name == github.repository
