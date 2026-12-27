@@ -349,7 +349,7 @@
     window.addEventListener("aryanzz:auth-change",()=>{renderOwnerProfile();renderLinks();});
     window.addEventListener("aryanzz:profile-assets-updated", renderOwnerProfile);
     window.addEventListener("aryanzz:history-updated", renderOwnerProfile);
-    document.documentElement.dataset.aryOwnerRuntime="ready";
+    if(document.documentElement)document.documentElement.dataset.aryOwnerRuntime="ready";
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
