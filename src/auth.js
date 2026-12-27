@@ -485,13 +485,13 @@ async function claimGuestAccount(request, env) {
     await env.AUTH_DB.prepare("INSERT OR IGNORE INTO auth_login_names (login_name,user_id,created_at) SELECT ?1,id,?2 FROM auth_users WHERE id=?3 AND role='guest'").bind(username,now,row.id).run();
     if(await userLoginName(env.AUTH_DB,row.id)!==username)return reply({ok:false,code:"USERNAME_UNAVAILABLE",error:"Nama pengguna tidak tersedia. Pilih nama lain atau ulangi nama yang sebelumnya kamu pilih."},409);
   }
-  const changed=await env.AUTH_DB.prepare(
-    "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'"
-  ).bind(fullName,salt,hash,ITERATIONS,now,row.id).run();
-  // D1 metadata can differ from the local sqlite adapter. Verify the actual
-  // persisted role instead of treating a missing meta.changes as failed signup.
-  const promoted=await env.AUTH_DB.prepare("SELECT id,role FROM auth_users WHERE id=?1 LIMIT 1").bind(row.id).first();
-  if(promoted?.role!=="member")
+  // Only the request that actually promotes the guest may issue a member
+  // session. Merely observing role='member' after a concurrent request
+  // is not proof that this submission set the requested password.
+  const promoted=await env.AUTH_DB.prepare(
+    "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest' RETURNING id"
+  ).bind(fullName,salt,hash,ITERATIONS,now,row.id).first();
+  if(promoted?.id!==row.id)
     return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID tidak berhasil diaktifkan. Coba Masuk menggunakan ID yang tercatat atau hubungi pengelola."},409);
   if(!(await claimPrimaryDevice(row.id,deviceHash,env)))
     return primaryAccountNotice();
@@ -910,10 +910,13 @@ async function verifyIdDeviceReset(request,env){
   if(!row||Number(row.expires_at)<=Date.now()||!equal(String(row.code_hash||""),expected)||payload?.userId!==id||payload?.lockHash!==lockHash)
     return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset sudah kedaluwarsa atau perangkat berubah. Ulangi pemeriksaan."},403);
   const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
+  // Claim the exact token first, including its expiry, so a duplicate or
+  // replaced token cannot apply a second password or revoke a fresh session.
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(user.email,expected,now).first();
+  if(!consumed)return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset sudah digunakan atau kedaluwarsa. Ulangi pemeriksaan."},403);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5")
    .bind(salt,hash,ITERATIONS,now,id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset'").bind(user.email).run();
   return reply({ok:true,message:"Reset password ID berhasil. Masuk menggunakan ID ARYANZZ dan password baru."});
 }
 async function startDeviceReset(request, env) {
@@ -950,9 +953,10 @@ async function verifyDeviceReset(request, env) {
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE id=?1 AND email=?2 COLLATE NOCASE LIMIT 1").bind(payload.userId, email).first();
   if (!trusted || !user) return reply({ ok: false, error: "Perangkat tidak lagi terdaftar pada akun ini." }, 403);
   const salt = randomHex(16), hash = await passwordDigest(password, salt), now = Date.now();
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='device_reset' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(email,expected,now).first();
+  if(!consumed)return reply({ok:false,error:"Verifikasi perangkat sudah digunakan atau kedaluwarsa. Ulangi pemeriksaan."},400);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5").bind(salt, hash, ITERATIONS, now, user.id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(user.id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='device_reset'").bind(email).run();
   return reply({ ok: true, message: "Reset password berhasil. Silakan masuk menggunakan email dan password baru." });
 }
 async function startReset(request, env) {
@@ -993,9 +997,11 @@ async function verifyReset(request, env) {
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(row.email).first();
   if (!user) return reply({ ok: false, error: "Akun tidak ditemukan." }, 404);
   const salt = randomHex(16), hash = await passwordDigest(password, salt), now = Date.now();
+  const expected=await digest(String(env.AUTH_SESSION_SECRET)+"|reset-link|"+token);
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='reset_link' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(row.email,expected,now).first();
+  if(!consumed)return reply({ok:false,error:"Tautan reset sudah digunakan atau kedaluwarsa."},400);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5").bind(salt, hash, ITERATIONS, now, user.id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(user.id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='reset_link'").bind(row.email).run();
   return reply({ ok: true, message: "Reset password berhasil. Silakan masuk menggunakan password baru." });
 }
 
