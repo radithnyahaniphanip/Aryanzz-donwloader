@@ -389,7 +389,15 @@ for(const [provider,n] of [["google",41],["github",42],["discord",43]]){
   assert.equal(authenticated.status,200);assert.equal(authenticated.body.user.fullName,"Social "+provider);
   const newId=authenticated.body.user.id;assert.notEqual(newId,oldId);
   assert.equal(authenticated.body.user.email,email,"Verified provider address shown in profile");
-  assert.match(db.prepare("SELECT email FROM auth_users WHERE id=?").get(newId).email,/@guest\.aryanzz\.invalid$/,"Separate internal login address, never merge by email");
+  const internalAlias=db.prepare("SELECT email FROM auth_users WHERE id=?").get(newId).email;
+  assert.match(internalAlias,/@guest\.aryanzz\.invalid$/,"Separate internal login address, never merge by email");
+  // A social-only synthetic address isn't a legacy password credential.
+  // A persistent browser lock or trusted device must not bypass provider proof.
+  const resetFixture={identifier:newId,email:internalAlias,token:"c".repeat(64),password:"MustNotSet!2026",passwordConfirm:"MustNotSet!2026"};
+  for(const path of ["reset/id/start","reset/id/verify","reset/device/start","reset/device/verify","reset/start"]){
+    const blocked=await send(path,"POST",resetFixture,jar);
+    assert.equal(blocked.status,403,path+" cannot reset a social-only alias");
+  }
   assert.deepEqual(db.prepare("SELECT email,password_hash,password_salt,role FROM auth_users WHERE id=?").get(oldId),oldRow);
   assert.notEqual(jar.get("aryanzz_device_lock"),oldDeviceCookie);
   assert.equal(paymentFixture.has("orders:"+newId),false);
