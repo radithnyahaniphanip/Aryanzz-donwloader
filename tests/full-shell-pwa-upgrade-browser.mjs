@@ -44,7 +44,7 @@ try{
  console.log(`PASS generated release ${buildId}: ${manifest.files.length} full-shell URLs, sizes, SHA-256 and extensionless aliases verified`);
  if(process.env.PLAYWRIGHT_MODULE){
  const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
- const oldScript=`const id=${JSON.stringify(oldBuild)};self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('message',e=>{if(e.data?.type==='ARYANZZ_GET_VERSION')e.ports[0]?.postMessage({type:'ARYANZZ_SW_VERSION',buildId:id,releaseVerified:true});});`;
+ const oldScript=`const id=${JSON.stringify(oldBuild)};self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'&&new URL(e.request.url).pathname==='/')e.respondWith(new Response('<!doctype html><title>Stale old Home</title><h1>Old cached shell</h1>',{headers:{'content-type':'text/html'}}));});self.addEventListener('message',e=>{if(e.data?.type==='ARYANZZ_GET_VERSION')e.ports[0]?.postMessage({type:'ARYANZZ_SW_VERSION',buildId:id,releaseVerified:true});});`;
  const contentType=p=>({'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'}[extname(p)]||'application/octet-stream');
  let followedRedirects=0;const assetRequests=new Map();
  server=createServer((req,res)=>{
@@ -53,10 +53,10 @@ try{
   if(p==='/boot')return send('<!doctype html><html><title>Old installed fixture</title></html>','text/html');
   if(p==='/sw.js'&&url.searchParams.get('v')===oldBuild)return send(oldScript,'application/javascript');
   if(p==='/api/health')return send(JSON.stringify({ok:true,buildId}));
-  if(p.startsWith('/api/'))return send('{}');
+  if(p.startsWith('/api/')&&p!=='/api/ui/latest')return send('{}');
   if(p==='/release-manifest.json')return send(JSON.stringify(manifest));
   if(expected.has(p)){followedRedirects++;res.writeHead(308,{location:expected.get(p)+url.search});res.end();return;}
-  const path=p==='/tools'?'index.html':mappedPath(p), file=resolve(pub,path);
+  const path=p==='/tools'||p==='/api/ui/latest'?'index.html':mappedPath(p), file=resolve(pub,path);
   if(!file.startsWith(pub+'/')||!existsSync(file))return send('{}',undefined,404);
   assetRequests.set(p,(assetRequests.get(p)||0)+1);
   return send(readFileSync(file),contentType(path));
@@ -79,10 +79,16 @@ try{
   localStorage.setItem('aryanzz:tools-motion-style:v1','legends');
   localStorage.setItem('aryanzz.history.v2','[{"name":"keep"}]');
   localStorage.setItem('fixture-account','preserve');
+  localStorage.setItem('aryanzz.public.guest.id.v1','ARY-FIXTURE123');
   await new Promise((resolve,reject)=>{const q=indexedDB.open('aryanzz-fixture-library',1);q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onerror=()=>reject(q.error);q.onsuccess=()=>{const d=q.result,tx=d.transaction('files','readwrite');tx.objectStore('files').put('keep','file');tx.oncomplete=()=>{d.close();resolve()};tx.onerror=()=>reject(tx.error);};});
  },oldBuild);
  await page.waitForFunction(old=>navigator.serviceWorker.controller?.scriptURL.endsWith('?v='+old),oldBuild);
- await page.goto(origin+'/tools',{waitUntil:'domcontentloaded'});
+ await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('h1').innerText(),'Old cached shell','Legacy service worker reproduces stale navigation before direct recovery');
+ await page.goto(origin+'/api/ui/latest',{waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute('content'),buildId,'Latest network-only entry bypasses stale navigation response');
+ await page.locator('nav.nav [data-nav="allTools"]').click();
+ assert.equal(new URL(page.url()).pathname,'/tools');
  assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute('content'),buildId);
  await page.locator('#aryToolsBuild').waitFor({state:'visible',timeout:20000});
  assert.equal(await page.locator('#aryToolsBuild').innerText(),'V2 · Build '+buildId);

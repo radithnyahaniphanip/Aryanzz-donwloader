@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {chromium} from "playwright";
+import {pathToFileURL} from "node:url";
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
 import worker from "../src/index.js";
 
 const assets=(path)=>readFileSync(new URL("../public/"+path,import.meta.url));
@@ -17,7 +18,7 @@ const env={ASSETS:{async fetch(request){
  if(!type)return new Response(null,{status:404});
  try{return new Response(assets(path.slice(1)),{headers:{"content-type":type}});}catch{return new Response(null,{status:404});}
 }}};
-const browser=await chromium.launch({channel:"chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:"chrome"}),args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:"block"});
  page.setDefaultTimeout(6000);
@@ -128,16 +129,15 @@ try{
  assert.equal(await page.locator("#musicSpotifyFrame").count(),0);
  await page.evaluate(()=>window.aryanzzShowPanel("profile"));
  assert.equal(await page.locator("#deviceMapFrame").count(),0);
- await page.locator("#deviceShowSavedLocation").tap();
- await page.frameLocator("#deviceMapFrame").getByText("Local saved map fixture").waitFor();
- assert.equal(await page.evaluate(()=>window.manualLocationCalls),0);
- await page.locator("#deviceRemoveLocation").tap();
+ // Compact Profile deliberately removed the legacy device section.
+ // The safe current behavior is that the old location controls remain
+ // hidden and even a previously granted permission never mounts a map.
+ for(const id of ["#deviceShowSavedLocation","#deviceRemoveLocation","#deviceGetLocation"])
+  assert.equal(await page.locator(id).isVisible(),false,id+" must not reappear in compact Profile");
  assert.equal(await page.locator("#deviceMapFrame").count(),0);
- await page.locator("#deviceGetLocation").tap();
- await page.frameLocator("#deviceMapFrame").getByText("Local saved map fixture").waitFor();
- assert.equal(await page.evaluate(()=>window.manualLocationCalls),1);
- await page.locator("#deviceRemoveLocation").tap();
- console.log("PASS all six frames absent at load, mount on intended actions and are removed on exit/invalid action; manual map handler invoked once with synthetic coordinates");
+ assert.equal(await page.evaluate(()=>window.manualLocationCalls),0);
+ assert.equal(attempted.filter(origin=>origin==="https://www.openstreetmap.org").length,0);
+ console.log("PASS approved media and sandbox frames mount only on intended actions; compact profile never mounts the retired location panel or accesses location");
  await page.evaluate(()=>{
   window.framePolicyViolations=[];
   document.addEventListener("securitypolicyviolation",event=>window.framePolicyViolations.push([event.effectiveDirective,event.blockedURI]));

@@ -194,8 +194,13 @@ try{
    assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'default',"Legacy implicit default migrates without a storage wipe");
    await page.evaluate(()=>localStorage.setItem('aryanzz.theme-studio.v94',JSON.stringify({accent:'#25b9df',background:'#061521',surface:'#102b40',explicit:true})));
    await page.reload();await waitReady(page);
-   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'custom',"Explicit user customizations remain available");
-   await page.evaluate(()=>localStorage.removeItem('aryanzz.theme-studio.v94'));
+   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'default',"Old explicit blue preference must no longer unlock the old visual system");
+   assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(56, 52, 59)');
+   await page.evaluate(()=>localStorage.setItem('aryanzz.theme-studio.glass.v2',JSON.stringify({accent:'#edb7bd',background:'#46323a',surface:'#624650',explicit:true})));
+   await page.reload();await waitReady(page);
+   assert.equal(await page.locator('body').getAttribute('data-ary-theme'),'custom',"New explicit customizations remain available as Glass palettes");
+   assert.match(await page.locator('#allTools').evaluate(e=>getComputedStyle(e).backgroundImage),/linear-gradient/);
+   await page.evaluate(()=>{localStorage.removeItem('aryanzz.theme-studio.v94');localStorage.removeItem('aryanzz.theme-studio.glass.v2');});
    await page.reload();await waitReady(page);await active(page,'history');
   }
   await page.waitForTimeout(600);

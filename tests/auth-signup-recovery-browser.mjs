@@ -62,7 +62,7 @@ const server = createServer(async (req, res) => {
     if (allowed[path]) { res.writeHead(200, {"content-type":allowed[path]}); res.end(pub(path.slice(1))); return; }
     if (path !== "/") { res.writeHead(404).end(); return; }
     res.writeHead(200, {"content-type":"text/html; charset=utf-8"});
-    res.end('<!doctype html><meta name="viewport" content="width=device-width">'+styleLinks+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
+    res.end('<!doctype html><html data-ary-ui="glass"><meta name="viewport" content="width=device-width">'+styleLinks+profileFixture+ownerFixture+qrFixture+shiroFixture+panel+'<script defer src="/auth-gate.js"></script><script defer src="/guest-access.js"></script>');
   } catch(error) { console.error(error); res.writeHead(500).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));

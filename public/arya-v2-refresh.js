@@ -7,17 +7,26 @@ body.dataset.aryaV2="on";
 const badge=document.getElementById("homeReleaseVersion");
 async function refreshReleaseBadge(){
  if(!badge)return;
- try{
-  const response=await fetch("/release.json?ui="+Date.now(),{cache:"no-store",credentials:"same-origin",headers:{"cache-control":"no-cache","pragma":"no-cache"}});
-  if(!response.ok)return;
-  const release=await response.json();
-  const build=String(release?.buildId||"").trim();
-  if(!/^\d+\.\d+\.\d+$/.test(build))return;
-  const shortBuild=build.split(".").pop();
+ // The release endpoint reports the server's latest release, never the
+ // actual loaded document. Only its embedded immutable build ID can label
+ // the active page; otherwise a stale cached layout looks up to date.
+ const build=String(document.querySelector('meta[name="aryanzz-build-id"]')?.content||"").trim();
+ if(/^\d+\.\d+\.\d+$/.test(build)){
   badge.textContent="V2 GRATIS";
   badge.title="ARYANZZ V2 GRATIS · Build "+build;
   badge.setAttribute("aria-label","ARYANZZ V2 GRATIS · Build aktif "+build);
   badge.dataset.buildId=build;
+ }
+ try{
+  const response=await fetch("/release.json?ui="+Date.now(),{cache:"no-store",credentials:"same-origin",headers:{"cache-control":"no-cache","pragma":"no-cache"}});
+  if(!response.ok)return;
+  const release=await response.json(), latest=String(release?.buildId||"").trim();
+  if(!/^\d+\.\d+\.\d+$/.test(latest))return;
+  badge.dataset.latestBuildId=latest;
+  if(latest!==build&&/^\d+\.\d+\.\d+$/.test(build)){
+   badge.title="ARYANZZ V2 GRATIS · Build "+build+" · Server "+latest;
+   badge.setAttribute("aria-label","ARYANZZ V2 GRATIS · Build aktif "+build+" · Versi server "+latest);
+  }
  }catch{}
 }
 refreshReleaseBadge();
