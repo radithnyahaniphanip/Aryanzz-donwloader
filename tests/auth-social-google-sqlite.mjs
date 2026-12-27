@@ -448,6 +448,45 @@ assert.equal(publicProbe.status,404);assert.equal(Object.hasOwn(publicProbe.body
 console.log("PASS actual Worker entry point with age cookie: social-first free legacy callback returned a verified, distinct member session.");
 
 
+// Independent fresh lineage: original account plus three different verified
+// member identities (password, Google, Discord). Cancelled or invalid
+// attempts, repeated login to existing account, and old cookies don't
+// consume another additional identity. No real credentials/providers.
+const switchJar=new Map([["test-ip","198.51.100.181"]]);
+const originalGuest=await send("guest/bootstrap","GET",undefined,switchJar);
+assert.equal(originalGuest.status,200);
+const originalClaim=await send("guest/claim","POST",{fullName:"Switch Original",username:"switch.original",password:"SwitchOriginal!2026",passwordConfirm:"SwitchOriginal!2026"},switchJar);
+assert.equal(originalClaim.status,200);
+const originalId=originalClaim.body.user.id,originalCookies=new Map(switchJar);
+const extraJar=new Map([["test-ip","198.51.100.182"]]);
+await send("guest/bootstrap","GET",undefined,extraJar);
+const extraClaim=await send("guest/claim","POST",{fullName:"Switch Extra",username:"switch.extra",password:"SwitchExtra!2026",passwordConfirm:"SwitchExtra!2026"},extraJar);
+assert.equal(extraClaim.status,200);
+const extraId=extraClaim.body.user.id;
+const wrong=await send("login","POST",{identifier:"switch.extra",password:"WrongPassword!2026"},switchJar);assert.equal(wrong.status,401);
+const switchedPassword=await send("login","POST",{identifier:"switch.extra",password:"SwitchExtra!2026"},switchJar);assert.equal(switchedPassword.status,200,JSON.stringify(switchedPassword.body));assert.equal(switchedPassword.body.user.id,extraId);
+const quotaRoot=db.prepare("SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash IN (SELECT lock_hash FROM auth_device_lock_accounts WHERE user_id=?)").all(originalId)[0].root_hash;
+const used=()=>db.prepare("SELECT COALESCE(SUM(charged),0) n FROM auth_switch_members WHERE root_hash=?").get(quotaRoot).n;
+assert.equal(used(),1);
+for(const [provider,id] of [["google","61"],["discord","62"]]){
+ const email="switch-"+id+"@example.test";
+ profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca0000"+id,email,email_confirmed_at:"2026-12-27",identities:[{provider,identity_data:{email,email_verified:true,full_name:"Switch "+provider}}]};
+ await start(switchJar,"login","",provider);assert.match((await send("social/callback?code=test-code","GET",undefined,switchJar)).headers.get("location"),/social=success$/);
+}
+assert.equal(used(),3);
+const usersBefore=db.prepare("SELECT COUNT(*) n FROM auth_users").get().n;
+const blocked=await send("guest/new","POST",{confirm:true},switchJar);assert.equal(blocked.status,409);assert.equal(blocked.body.code,"DEVICE_ACCOUNT_SWITCH_LIMIT");
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users").get().n,usersBefore);
+const oldBlocked=await send("guest/new","POST",{confirm:true},originalCookies);assert.equal(oldBlocked.status,409);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000063",email:"blocked-new@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"blocked-new@example.test",email_verified:true,full_name:"Blocked new"}}]};
+await start(switchJar,"login","","google");assert.match((await send("social/callback?code=test-code","GET",undefined,switchJar)).headers.get("location"),/social=switch_limit$/);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users").get().n,usersBefore);
+const restored=await send("login","POST",{identifier:"switch.original",password:"SwitchOriginal!2026"},switchJar);
+assert.equal(restored.status,200,JSON.stringify(restored.body));assert.equal(restored.body.user.id,originalId);assert.equal(used(),3);
+await send("logout","POST",{},switchJar);
+const relogin=await send("login","POST",{identifier:"switch.original",password:"SwitchOriginal!2026"},switchJar);assert.equal(relogin.status,200);assert.equal(used(),3);
+assert.equal(db.prepare("SELECT role FROM auth_users WHERE id=?").get(extraId).role,"member");
+console.log("PASS lifetime recognized-browser lineage: first account plus 3 new verified identities, stale-cookie guard, no new guest at cap, known account recovery and same-account login preserved.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
