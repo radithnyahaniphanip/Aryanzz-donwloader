@@ -169,3 +169,14 @@
  #about .ary-about-grid{grid-template-columns:1fr}
  #about .ary-editorial-section p,#help .ary-editorial-section p{font-size:10px}
 }
+
+/* First-paint defaults: these home-only rules remain available when a late
+   neutral/search/playlist sheet has not loaded. Do not recolor custom palettes
+   or image/video contents. */
+html[data-ary-ui="glass"]:not([data-ary-glass-palette="custom"]) #home#home :is(.v674-download,.v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card,.ary-playlist-result,.ary-playlist-item){background:linear-gradient(145deg,#584852,#403b42);color:#faf4ed;border-color:#a18a94}
+#home#home :is(#titleSearchResults,#playlistModePanel,#playlistSearchResults,#playlistItems,#downloadResult){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+#home#home :is(#linkModePanel,#titleModePanel,#playlistModePanel,#titleSearchResults,#downloadResult,.v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card,#playlistNext)[hidden]{display:none!important}
+#home#home :is(#titleSearchResults,#playlistSearchResults,#playlistItems):empty{display:none!important;margin:0!important}
+#home#home :is(.v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card,.ary-playlist-result,.ary-playlist-item){min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box}
+#home#home :is(.v674-search-result,.aryanzz-inline-image-card,.ary-playlist-item) img{max-width:100%;object-fit:cover}
+#home#home #playlistModePanel .ary-playlist-item>.ary-playlist-body:only-child{grid-column:1/-1}
