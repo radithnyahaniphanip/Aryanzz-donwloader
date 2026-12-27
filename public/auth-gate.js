@@ -7,7 +7,7 @@
     const style = document.createElement("style");
     style.textContent = `
 @keyframes aryFormReveal {from {opacity:.35;transform:translateY(6px)}}
-html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-step="aryLoginForm"],[data-auth-step="aryRegisterForm"]) {
+html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:not([data-recovery-only="true"]):is([data-auth-step="aryLoginForm"],[data-auth-step="aryRegisterForm"]) {
   --glow:#ffd7b8;
   & .ary-auth-shell {background:linear-gradient(145deg,#42383f,#231f28 85%)!important;border:1px solid #ffdec52b!important;box-shadow:0 22px 80px #10091180!important}
   & .ary-auth-main {background:transparent!important}
@@ -558,7 +558,7 @@ function glassAccountScene(kind){
       html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryRecoveryGlyph{display:grid!important;place-items:center;width:75px;height:75px;margin:0 auto 12px;border-radius:25px;background:radial-gradient(circle at 45% 22%,#e9bea035,transparent 65%),linear-gradient(145deg,#9f728b66,#54434f);border:1px solid #d6b5b198;box-shadow:inset 0 1px #ffddbd66,0 9px 27px #2019224a;color:#f8d5b8;animation:aryLegacyGlyphIn .48s .08s cubic-bezier(.2,.8,.2,1) both}
       #aryRecoveryGlyph svg{width:57px;height:57px;overflow:visible}
       #aryRecoveryGlyph .ary-recovery-orbit{transform-origin:40px 40px;animation:aryLegacyOrbit 1.1s .13s ease-out both}
-      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-intro{text-align:center!important;margin:0 0 20px!important;padding:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-intro{display:block!important;text-align:center!important;margin:0 0 20px!important;padding:0!important}
       html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryAuthTitle{font-size:clamp(23px,6vw,29px)!important;line-height:1.18!important;margin:0 0 7px!important;overflow-wrap:break-word!important;color:#faf4ed!important}
       html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-intro p{font-size:13px!important;line-height:1.45!important;color:#e0d3d6!important;margin:0!important}
       html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-form:not([hidden]){gap:12px!important;padding:0!important;animation:aryLegacyFormIn .25s ease-out both}
