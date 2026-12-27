@@ -58,7 +58,7 @@ async function deleteAccountRows(db,user){
  if(Number(batch.at(-1)?.meta?.changes||0)!==1)throw Error("AUTH_SELF_DELETE_NOT_COMMITTED");
  return statements.length;
 }
-export async function deleteOwnAccount(request,env){
+export async function deleteOwnAccount(request,env,beforeDelete=null){
  if(request.method!=="POST")return json({ok:false,error:"Gunakan POST."},405);
  if(!trustedOrigin(request))return json({ok:false,code:"DELETE_ORIGIN_DENIED",error:"Permintaan penghapusan harus berasal dari situs ARYANZZ."},403);
  const db=env.AUTH_DB;
@@ -74,7 +74,7 @@ export async function deleteOwnAccount(request,env){
   await db.prepare("INSERT INTO auth_self_delete_challenges (user_id,token_hash,created_at,expires_at) VALUES (?1,?2,?3,?4) ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,created_at=excluded.created_at,expires_at=excluded.expires_at")
    .bind(user.id,await digest(nonce),now,now+120000).run();
   return json({ok:true,challenge:nonce,waitSeconds:5,expiresAt:now+120000,
-   notice:"Penghapusan permanen termasuk ID, email, riwayat AI dan kredit. Data pembayaran di pihak pemroses mungkin wajib disimpan menurut ketentuan hukum."});
+   notice:"Penghapusan permanen termasuk ID, email, riwayat AI dan kredit. Penghitung batas akun pada browser yang dikenali tetap disimpan tanpa ID akun. Data pembayaran di pihak pemroses mungkin wajib disimpan menurut ketentuan hukum."});
  }
  if(path==="/api/auth/account/delete/cancel"){
   await db.prepare("DELETE FROM auth_self_delete_challenges WHERE user_id=?1").bind(user.id).run();
@@ -90,6 +90,9 @@ export async function deleteOwnAccount(request,env){
  if(now-Number(row.created_at)<5000)
   return json({ok:false,code:"DELETE_TOO_EARLY",error:"Tunggu hingga hitungan lima detik selesai."},425);
  try{
+  // Upgrade the non-identifying device quota before deleting its account
+  // associations. If migration fails, no membership or account is erased.
+  if(beforeDelete)await beforeDelete();
   // Membership deletion is attempted before the D1 transaction: if it fails,
   // the account remains intact and the owner can retry safely.
   const membership=await scrubMembership(new Request(new URL("/api/membership/account/delete-self",request.url),{
@@ -97,7 +100,7 @@ export async function deleteOwnAccount(request,env){
   }),env);
   if(!membership.ok)return json({ok:false,code:"DELETE_MEMBERSHIP_UNAVAILABLE",error:membership.error},503);
   await deleteAccountRows(db,user);
-  return json({ok:true,deleted:true,notice:"Akun dan data ARYANZZ yang terhubung telah dihapus dari penyimpanan aktif."},200,{
+  return json({ok:true,deleted:true,notice:"Akun dan data ARYANZZ yang terhubung telah dihapus dari penyimpanan aktif. Batas akun tambahan pada browser yang dikenali tetap berlaku."},200,{
    "set-cookie":COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
   });
  }catch(error){
