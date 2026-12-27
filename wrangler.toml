@@ -43,6 +43,8 @@ migrations_dir = "migrations"
 AUTH_SOCIAL_GOOGLE_ENABLED = "true"
 AUTH_SOCIAL_GITHUB_ENABLED = "true"
 AUTH_SOCIAL_FACEBOOK_ENABLED = "true"
+AUTH_SOCIAL_DISCORD_ENABLED = "true"
+AUTH_SOCIAL_AZURE_ENABLED = "true"
 AUTH_SOCIAL_PUBLISHABLE_KEY = "sb_publishable_CaeHWcUAEKZVg56IWZ0lWA_gWTSsljq"
 # ARYANZZ Music remains in private development until playback, UI, privacy and release QA are approved.
 ARYANZZ_TUBE_PUBLIC_RELEASE = "true"

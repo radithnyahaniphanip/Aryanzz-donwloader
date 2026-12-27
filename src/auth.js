@@ -994,11 +994,11 @@ async function verifyReset(request, env) {
 const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_TTL=600000;
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
-const SOCIAL_PROVIDERS=["google","github","facebook"];
+const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure"];
 function socialReady(env,provider){return SOCIAL_PROVIDERS.includes(provider)&&String(env["AUTH_SOCIAL_"+provider.toUpperCase()+"_ENABLED"])==="true"&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
 let providerStatusCache=null;
 async function socialStatuses(env){
- const out={google:false,github:false,facebook:false};
+ const out=Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,false]));
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p)))return out;
  try{
    const now=Date.now();let current=providerStatusCache;
@@ -1047,7 +1047,7 @@ async function socialStart(request,env){
  await env.AUTH_DB.prepare("DELETE FROM auth_social_flows WHERE expires_at<=?1").bind(now).run();
  await env.AUTH_DB.batch([env.AUTH_DB.prepare("INSERT INTO auth_social_flows(flow_hash,verifier,device_hash,session_hash,link_id,expires_at) VALUES(?1,?2,?3,?4,?5,?6)").bind(hash,verifier,deviceHash,await digest(token),linkId,now+SOCIAL_TTL),env.AUTH_DB.prepare("INSERT INTO auth_social_flow_providers(flow_hash,provider) VALUES(?1,?2)").bind(hash,provider)]);
  const url=new URL(SOCIAL_SUPABASE+"/auth/v1/authorize");
- url.search=new URLSearchParams({provider,redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",...(provider==="google"?{prompt:"select_account"}:{})}).toString();
+ url.search=new URLSearchParams({provider,redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",...(provider==="google"?{prompt:"select_account"}:provider==="azure"?{scopes:"email"}:provider==="discord"?{scopes:"identify email"}:{})}).toString();
  return reply({ok:true,url:url.href},200,{"set-cookie":socialCookie(flow,SOCIAL_TTL/1000),"referrer-policy":"no-referrer"});
 }
 async function socialProviderUser(code,verifier,provider,env){
@@ -1140,7 +1140,7 @@ export async function handleAuthRequest(request, env) {
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:registrationReady, emailSandboxMode,
-      publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady, socialProviders:loginReady?await socialStatuses(env):{google:false,facebook:false,github:false},
+      publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady, socialProviders:loginReady?await socialStatuses(env):Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,false])),
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
       captchaRequired: loginTurnstileSettings(env).required,
       captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",

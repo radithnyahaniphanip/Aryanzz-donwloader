@@ -990,6 +990,7 @@ function glassAccountScene(kind){
       if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
     }
     document.querySelectorAll("[data-social-provider],[data-social-link]").forEach(b=>{b.hidden=config.socialProviders?.[b.dataset.socialProvider||b.dataset.socialLink]!==true;});
+    document.querySelectorAll(".ary-social-options").forEach(group=>{const count=group.querySelectorAll("button:not([hidden])").length;group.hidden=count===0;group.dataset.count=String(count);});
     syncRegistrationMode();
     const registerTab = document.querySelector('[data-auth-mode="register"]'); if (registerTab) registerTab.hidden = false;
     const authTabs=$("aryAuthTabs");if(authTabs)authTabs.hidden=false;
