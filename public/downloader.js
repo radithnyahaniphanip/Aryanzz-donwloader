@@ -2213,7 +2213,7 @@ function socialNetworkPlan(selected=0){
         }
       }
       let sourcePlatform="Direct Media URL";try{sourcePlatform=platformName(new URL(url));}catch{}
-      const verifiedOpenSelection=window.ARYANZZVerifiedOpenMedia?.selectedDirect?.(url);
+      const verifiedOpenSelection=globalThis.window?.ARYANZZVerifiedOpenMedia?.selectedDirect?.(url);
       const approvedDirect=Boolean(verifiedOpenSelection&&info.directMedia===true&&info.formats?.some(f=>f.verified===true&&f.url===url));
       if(!approvedDirect){
         if(sourcePlatform!=="Direct Media URL")throw new Error("Provider "+sourcePlatform+" belum memberikan tautan file media yang valid. ARYANZZ menghentikan unduhan agar halaman atau respons JSON tidak tersimpan sebagai MP4.");
