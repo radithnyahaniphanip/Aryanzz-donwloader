@@ -1,0 +1,31 @@
+name: Global selected button effects
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/effects-animation.*'
+      - 'public/arya-effects-settings.js'
+      - 'public/index.html'
+      - 'public/sw.js'
+      - 'scripts/build-version.mjs'
+      - 'tests/global-click-effects-functional-browser.mjs'
+      - '.github/workflows/global-click-effects-browser.yml'
+permissions:
+  contents: read
+jobs:
+  all-100-selected-effects:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Chromium harness
+        run: |
+          dir="$RUNNER_TEMP/aryanzz-click-effects"
+          npm install --prefix "$dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          echo "PLAYWRIGHT_MODULE=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$(node --input-type=module -e "import chromium from '$dir/node_modules/@sparticuz/chromium/build/index.js';process.stdout.write(await chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Verify every selectable effect and real global control activation
+        run: node tests/global-click-effects-functional-browser.mjs
