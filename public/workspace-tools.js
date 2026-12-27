@@ -10,7 +10,17 @@ const labCatalog=window.ARYANZZToolbox100?.catalog||[];
 if(!root||!input||!grid||!filters)return;
 root.dataset.workspace="tools";
 let category="all";
-function cards(){return [...grid.querySelectorAll(".tool")]}
+// A standalone tool is a first-class catalog result, not an unsearchable
+// banner. Keep the real link (and its original artwork) for no-script use.
+const effectsEntry=root.querySelector('#aryEffectMenu[href="/effects-animation"]');
+if(effectsEntry){
+ effectsEntry.dataset.category="creative";
+ effectsEntry.dataset.searchAliases="efek animasi effect animation efek tombol animasi tombol klik tap glow gerak";
+ effectsEntry.style.gridColumn="1 / -1";
+ effectsEntry.style.margin="0";
+ grid.prepend(effectsEntry);
+}
+function cards(){return [...grid.querySelectorAll(".tool,#aryEffectMenu")]}
 /* Draw original, tool-specific vector illustrations; no remote art or CDN. */
 const rect=(x,y,w,h,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
 const circ=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
@@ -386,10 +396,13 @@ function apply(){
  let visible=0;
  items.forEach(card=>{
   const categoryMatch=category==="all"||card.dataset.category===category;
-  const searchText=[card.querySelector("b")?.textContent,card.querySelector("small")?.textContent,card.dataset.category].join(" ").toLowerCase();
+  const searchText=[card.querySelector("b")?.textContent,card.querySelector("small")?.textContent,card.dataset.category,card.dataset.searchAliases].join(" ").toLowerCase();
   const searchMatch=!query||searchText.includes(query);
   const show=categoryMatch&&searchMatch;
   card.hidden=!show;
+  // The featured Glass link has a legacy display:flex!important rule.
+  // Honor hidden/filter state even when the deferred CSS is unavailable.
+  if(card===effectsEntry)card.style.setProperty("display",show?"flex":"none","important");
   if(show){
    card.style.setProperty("--i",String(Math.min(visible,14)));
    card.classList.add("ary-tool-visible");

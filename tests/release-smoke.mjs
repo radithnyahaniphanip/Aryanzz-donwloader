@@ -525,4 +525,4 @@ assert.equal(read("../public/index.html").includes('src="/membership.js'),false,
 assert.equal(read("../public/workspace-navigation.js").includes("candidate.dataset.membershipMin"),true,"Membership tier gates must be enforced during tool navigation");
 assert.equal(read("../public/index.html").includes('Akses administrator · Masuk admin'),false,"Administrator entry must be removed from Owner page");
 const toolsWorkspaceJs=read("../public/workspace-tools.js");
-assert.ok(toolsWorkspaceJs.includes('grid.querySelectorAll(".tool")') && toolsWorkspaceJs.includes("const gridObserver=new MutationObserver(apply)") && toolsWorkspaceJs.includes("gridObserver.observe(grid,{childList:true,subtree:true})"),"Dynamically added tool cards must participate in search and filters");
+assert.ok(toolsWorkspaceJs.includes('grid.querySelectorAll(".tool,#aryEffectMenu")') && toolsWorkspaceJs.includes("const gridObserver=new MutationObserver(apply)") && toolsWorkspaceJs.includes("gridObserver.observe(grid,{childList:true,subtree:true})"),"Dynamically added tool cards and standalone effect entry must participate in search and filters");
