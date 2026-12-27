@@ -18,7 +18,7 @@
     ["imgur.com","Imgur"],["bandcamp.com","Bandcamp"],["mixcloud.com","Mixcloud"],["snapchat.com","Snapchat"],["linkedin.com","LinkedIn"],["wechat.com","WeChat"],["weixin.qq.com","WeChat"],["kakao.com","KakaoTalk"],["idntimes.com","IDN App"],
     ["ted.com","TED"],["archive.org","Internet Archive"],["snackvideo.com","SnackVideo"],["threads.net","Threads"],["threads.com","Threads"],["bluesky.app","Bluesky"],["kick.com","Kick"],["rumble.com","Rumble"],["odysee.com","Odysee"]
   ];
-  let activeDownloadController=null,activeDownloadFfmpeg=null,analysisRunId=0,activeYouTubeLiveMonitor=null;
+  let activeDownloadController=null,activeDownloadFfmpeg=null,analysisRunId=0,activeYouTubeLiveMonitor=null,activeAnalysisController=null;
   function publishDownloadState(){
     const active=!!activeDownloadController||!!activeDownloadFfmpeg;
     window.ARYANZZDownloadState={active,isActive:()=>!!activeDownloadController||!!activeDownloadFfmpeg};
@@ -26,8 +26,7 @@
     window.dispatchEvent(new CustomEvent("aryanzz:download-state",{detail:{active}}));
   }
   publishDownloadState();
-  function downloadTimeoutSignal(ms){
-    const parent=activeDownloadController?.signal;
+  function downloadTimeoutSignal(ms,parent=activeDownloadController?.signal){
     const controller=new AbortController();
     const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(ms):null;
     if(timeout&&!parent)return timeout;
@@ -441,14 +440,14 @@
       button.textContent = exists ? "♡ Favorit" : "♥ Tersimpan";
     } catch { button.textContent = "Favorit tidak tersimpan"; }
   }
-  async function postJson(path, body, timeoutMs=18000) {
+  async function postJson(path, body, timeoutMs=18000,parentSignal) {
     const response = await fetch(path, {
       method: "POST",
       headers: {"Content-Type":"application/json","Accept":"application/json"},
       body: JSON.stringify(body),
       cache: "no-store",
       credentials: "same-origin",
-      signal: downloadTimeoutSignal(timeoutMs)
+      signal: downloadTimeoutSignal(timeoutMs,parentSignal)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(data.error || "Server downloader tidak dapat memproses tautan."),{httpStatus:response.status,code:data.code||"",errorType:data.errorType||"",canonicalUrl:typeof data.canonicalUrl==="string"?data.canonicalUrl:""});
@@ -2476,7 +2475,7 @@ function socialNetworkPlan(selected=0){
     return {...data,videoId:data.videoId||match};
   }
   // YouTube MP4 is offered only from verified provider streams; no separate server-side MP4 panel is exposed.
-  async function verifyTikTokDownloads(formats){
+  async function verifyTikTokDownloads(formats,parentSignal){
     const seen=new Set(), groups=new Map();
     for(const item of formats){
       if(!["video","audio"].includes(item?.mode)||!item.downloadUrl)continue;
@@ -2500,7 +2499,7 @@ function socialNetworkPlan(selected=0){
     }
     const checked=await Promise.all(queue.map(async ({item,target})=>{
       try{
-        const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(6500)});
+        const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(22000,parentSignal)});
         const proof=await response.json().catch(()=>null);
         if(!response.ok||proof?.valid!==true||proof.signature!=="valid"||
            !String(proof.mimeType||"").startsWith(item.mode+"/"))return null;
@@ -2516,6 +2515,9 @@ function socialNetworkPlan(selected=0){
     const queueSourceUrl=options.queueSourceUrl||url.href;
     stopYouTubeLiveMonitor();
     const runId=++analysisRunId;
+    activeAnalysisController?.abort();
+    const analysisController=new AbortController();activeAnalysisController=analysisController;
+    const analysisSignal=analysisController.signal;
     // Capture playlist intent before network resolution: this also determines
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=window.ARYANZZMediaIntent;
@@ -2546,6 +2548,13 @@ function socialNetworkPlan(selected=0){
     const oldText = button.textContent;
     button.disabled = true;
     button.textContent = "Memeriksa…";
+    const cancelAnalysis=make("button","tag ary-analysis-cancel","Batalkan pemeriksaan");cancelAnalysis.type="button";
+    cancelAnalysis.addEventListener("click",()=>{
+      if(runId!==analysisRunId)return;
+      analysisRunId++;analysisController.abort();if(activeAnalysisController===analysisController)activeAnalysisController=null;
+      box.replaceChildren(make("p","muted","Pemeriksaan dibatalkan. Tautan tetap tersimpan di kolom."));
+      button.disabled=false;button.textContent=oldText;
+    },{once:true});box.append(cancelAnalysis);
     try {
       const detectedPlatform=platformName(url);
       const selectedRaw=String(window.aryanzzSelectedPlatform?.()||$("platformPicker")?.getAttribute("data-selected-platform")||$("platformPicker")?.querySelector("[data-platform].active")?.dataset.platform||"youtube").toLowerCase();
@@ -2634,7 +2643,7 @@ function socialNetworkPlan(selected=0){
       const requestImageExtraction=async()=>{
           const endpoint="/api/image/extract?url="+encodeURIComponent(url.href);
           const requestImage=async timeoutMs=>{
-            const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs)});
+            const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs,analysisSignal)});
             const data=await response.json().catch(()=>({}));
             return {ok:response.ok&&data.ok!==false,data};
           };
@@ -2652,7 +2661,7 @@ function socialNetworkPlan(selected=0){
       // One server inspection per selection, shared by link, title and playlist.
       // Reuse the result (including failure); never pay for an identical call twice.
       let youtubeServerInfoPromise;
-      const loadYouTubeServerInfo=()=>youtubeServerInfoPromise??=(postJson("/api/info",{url:url.href},fast?22000:30000));
+      const loadYouTubeServerInfo=()=>youtubeServerInfoPromise??=(postJson("/api/info",{url:url.href},fast?40000:85000,analysisSignal));
       let info;
       try{
         info=isDirectMediaUrl
@@ -2672,14 +2681,14 @@ function socialNetworkPlan(selected=0){
                 // Accept only a response containing real media formats, never a metadata-only HTTP 200.
                 const direct=async()=>{
                   const response=await fetch("/api/threads/direct?url="+encodeURIComponent(url.href),{
-                    cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(43000)
+                    cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(43000,analysisSignal)
                   });
                   const data=await response.json().catch(()=>({}));
                   if(!response.ok||!Array.isArray(data.formats)||!data.formats.some(item=>item?.downloadUrl))throw new Error(String(data.error||"Threads direct: no public media"));
                   return data;
                 };
                 const provider=async()=>{
-                  const data=await postJson("/api/platform/info",{url:url.href,expectedPlatform:"threads",fast},fast?9500:65000);
+                  const data=await postJson("/api/platform/info",{url:url.href,expectedPlatform:"threads",fast},fast?40000:85000,analysisSignal);
                   if(!Array.isArray(data.formats)||!data.formats.some(item=>item?.downloadUrl))throw new Error(String(data.error||"Threads provider: no public media"));
                   return data;
                 };
@@ -2689,13 +2698,15 @@ function socialNetworkPlan(selected=0){
                   return {ok:false,type:"image",title:"Threads",formats:[],error:"Belum ditemukan video/audio langsung. Memeriksa gambar Threads…",diagnostics:reasons};
                 }
               })()
-              :await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast},slowSocialSource?(fast?11500:41000):(fast?11500:34000));
+              :await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast},fast?40000:85000,analysisSignal);
       }catch(error){
-        const failure={ok:false,error:String(error?.message||error),title:"",formats:[],httpStatus:error?.httpStatus,code:error?.code,errorType:error?.errorType,canonicalUrl:error?.canonicalUrl};
+        if(runId!==analysisRunId)return;
+        const failure={ok:false,error:error?.name==="TimeoutError"?"Pemeriksaan sumber melewati batas waktu. Belum berarti file tidak tersedia.":String(error?.message||error),title:"",formats:[],httpStatus:error?.httpStatus,code:error?.code,errorType:error?.errorType,canonicalUrl:error?.canonicalUrl};
         if(shouldTryImageExtraction)info={...failure,type:"image"};
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info=failure;
         else throw error;
       }
+      if(runId!==analysisRunId)return;
       if(isYouTube&&!isDirectMediaUrl){
         info={...info,serverMp4Heights:[],serverMp3Available:false};
       }
@@ -2764,7 +2775,7 @@ function socialNetworkPlan(selected=0){
       if(shouldEscalateFast){
         intro.textContent="Memeriksa kembali…";
         try{
-          const deepInfo=await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast:false},selectedPlatform==="x"?52000:44000);
+          const deepInfo=await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast:false},85000,analysisSignal);
           const hasDeepPlayableMedia=Array.isArray(deepInfo?.formats)&&deepInfo.formats.some(item=>
             (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
             (item?.downloadUrl)
@@ -2784,12 +2795,12 @@ function socialNetworkPlan(selected=0){
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
       if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
         intro.textContent="Memeriksa file TikTok…";
-        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
+        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[],analysisSignal);
         if(runId!==analysisRunId)return;
         if(!formats.some(item=>item.mode==="video")&&checkedTikTokPage.origin==="https://www.tiktok.com"){
           intro.textContent="Mencoba sumber lain…";
           try{
-            const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},14000);
+            const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},40000,analysisSignal);
             const verified=alternate.verifiedAlternates===true&&Array.isArray(alternate.formats)
               ?alternate.formats.filter(item=>item.mode==="video"&&item.verified===true&&item.mimeType==="video/mp4"&&item.downloadUrl):[];
             if(verified.length){
@@ -3957,6 +3968,9 @@ function socialNetworkPlan(selected=0){
         out.append(retry);
       }
     } finally {
+      analysisController.abort();
+      if(activeAnalysisController===analysisController)activeAnalysisController=null;
+      cancelAnalysis.remove();
       if(runId===analysisRunId){
         button.disabled = false;
         button.textContent = oldText;
@@ -3965,6 +3979,7 @@ function socialNetworkPlan(selected=0){
   }
   const retireLinkAnalysis=()=>{
     analysisRunId++;
+    activeAnalysisController?.abort();activeAnalysisController=null;
     stopYouTubeLiveMonitor();
     if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
     if(activeDownloadFfmpeg){try{activeDownloadFfmpeg.terminate()}catch{}activeDownloadFfmpeg=null;}
