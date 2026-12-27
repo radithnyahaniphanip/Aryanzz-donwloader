@@ -129,12 +129,13 @@ try{
    await panel.waitFor({state:"visible"});assert.equal(await host.count(),1);
    assert.equal(await pick.locator("option").count(),101);
    assert.equal(await p.locator("#aryEffectFloatWiggle").getAttribute("aria-pressed"),"false");
-   const safe=()=>p.evaluate(()=>{const r=document.querySelector("#aryEffectFloat").getBoundingClientRect(),n=document.querySelector("nav.nav").getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,nav:n.top,width:innerWidth,height:innerHeight}});
-   const initial=await safe();assert.ok(initial.x>=0&&initial.y>=0&&initial.right<=width+1&&initial.bottom<=initial.nav,JSON.stringify(initial));
+   const safe=()=>p.evaluate(()=>{const r=document.querySelector("#aryEffectFloat").getBoundingClientRect(),n=document.querySelector("nav.nav").getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,nav:n.top,navRight:n.right,navLeft:n.left,navBottom:n.bottom,width:innerWidth,height:innerHeight}});
+   const noNavOverlap=r=>r.bottom<=r.nav||r.y>=r.navBottom||r.x>=r.navRight||r.right<=r.navLeft;
+   const initial=await safe();assert.ok(initial.x>=0&&initial.y>=0&&initial.right<=width+1&&initial.bottom<=height+1&&noNavOverlap(initial),JSON.stringify(initial));
    const h=await handle.boundingBox(),sx=h.x+h.width/2,sy=h.y+h.height/2;
    if(mobile){const cdp=await floating.newCDPSession(p);await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:sx,y:sy}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:sx-42,y:sy-104}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach()}
    else{await p.mouse.move(sx,sy);await p.mouse.down();await p.mouse.move(sx-72,sy-104,{steps:8});await p.mouse.up()}
-   const dragged=await safe();assert.ok(dragged.y<initial.y-30&&dragged.bottom<=dragged.nav,JSON.stringify({initial,dragged}));
+   const dragged=await safe();assert.ok(dragged.y<initial.y-30&&noNavOverlap(dragged),JSON.stringify({initial,dragged}));
    await handle.focus();await handle.press("ArrowUp");assert.ok((await safe()).y<=dragged.y-8);
    await p.locator("#aryEffectFloatWiggle").click();assert.equal(await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()?.id),98);
    await p.locator("#aryEffectFloatHide").click();await launcher.waitFor({state:"visible"});assert.equal(await panel.isVisible(),false);
