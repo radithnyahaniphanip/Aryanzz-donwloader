@@ -245,10 +245,22 @@ function buildFloating(){
  launcher.addEventListener("click",()=>{if(!suppressLauncherClick)setFloating(true,true)});
  let drag=null,suppressLauncherClick=false;
  const bounds=()=>{
-  const vv=window.visualViewport,left=(vv?.offsetLeft||0)+12,top=(vv?.offsetTop||0)+12;
-  const right=(vv?.offsetLeft||0)+(vv?.width||innerWidth)-12;
-  let bottom=(vv?.offsetTop||0)+(vv?.height||innerHeight)-12;
-  const nav=document.querySelector('nav.nav:not([hidden])');if(nav){const r=nav.getBoundingClientRect();if(r.height>0&&r.top>=top&&r.top<bottom)bottom=r.top-10}
+  const vv=window.visualViewport,vx=vv?.offsetLeft||0,vy=vv?.offsetTop||0,vw=vv?.width||innerWidth,vh=vv?.height||innerHeight;
+  let left=vx+12,top=vy+12,right=vx+vw-12,bottom=vy+vh-12;
+  const nav=document.querySelector('nav.nav:not([hidden])');if(nav&&getComputedStyle(nav).visibility!=="hidden"){
+   const r=nav.getBoundingClientRect();
+   if(r.width>0&&r.height>0&&r.right>vx&&r.left<vx+vw&&r.bottom>vy&&r.top<vy+vh){
+    // Mobile uses a bottom bar; desktop uses a vertical sidebar. Reserve
+    // the corresponding edge instead of treating a sidebar as the ceiling.
+    if(r.width>=vw*.5&&r.height<=vh*.45){
+     if(r.top>=vy+vh*.5)bottom=Math.min(bottom,r.top-10);
+     else if(r.bottom<=vy+vh*.5)top=Math.max(top,r.bottom+10);
+    }else if(r.height>=vh*.45&&r.width<vw*.5){
+     if(r.left<=vx+vw*.25)left=Math.max(left,r.right+10);
+     else if(r.right>=vx+vw*.75)right=Math.min(right,r.left-10);
+    }
+   }
+  }
   return {left,top,right:Math.max(left,right-host.offsetWidth),bottom:Math.max(top,bottom-host.offsetHeight)}
  };
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
