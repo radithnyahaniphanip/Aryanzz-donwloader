@@ -931,18 +931,53 @@ function glassAccountScene(kind){
     if(!config?.socialProviders?.[provider])return;
     button.disabled=true;
     try{
-      if(intent==="login"&&!window.aryanzzAuthUser?.id){await restoreRegistrationGuest().catch(()=>null);}
+      const current=window.aryanzzAuthUser;
+      if(intent==="login"&&(!current?.id||current.guest||current.role==="guest"||current.localOnly)){
+        // A local guest ID is not a D1 session. Keep the genuine guest
+        // cookie available for first-time social account activation.
+        try{
+          const restored=await restoreRegistrationGuest();
+          if(!restored?.ok||restored.localOnly)throw new Error("Sesi belum siap. Coba masuk lagi saat jaringan stabil.");
+        }catch(error){
+          // Known devices may have an established account but no session.
+          // Let the server validate the linked provider in that case.
+          if(!["ACCOUNT_LOGIN_REQUIRED","ADMIN_SESSION_REQUIRED"].includes(error?.code))throw error;
+        }
+      }
       const result=await post("/api/auth/social/start",{provider,intent,...(intent==="link"?{password}:{})});
       const target=new URL(result.url);
-      if(target.origin!=="https://pvyronpfhuirngqvmuhy.supabase.co"||target.pathname!=="/auth/v1/authorize")throw new Error("Tautan Google tidak valid.");
+      if(target.origin!=="https://pvyronpfhuirngqvmuhy.supabase.co"||target.pathname!=="/auth/v1/authorize")throw new Error("Tautan masuk tidak valid.");
       location.assign(target.href);
     }catch(e){if(intent==="link")$("aryGoogleLinkStatus").textContent=e.message;else say(e.message,true);button.disabled=false;}
   }
+  const socialResultMessages=Object.freeze({
+    cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",
+    unverified:"Email akun sosial belum terverifikasi. Verifikasi email melalui penyedia akun, lalu coba lagi.",
+    existing:"Akun lama tidak digabung otomatis. Masuk dengan password lama, lalu hubungkan akun sosial dari profil.",
+    device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",
+    unavailable:"Metode masuk belum tersedia. Coba lagi nanti.",provider:"Penyedia akun menolak proses masuk. Silakan coba lagi.",
+    exchange:"Kode masuk tidak berhasil diproses. Mulai masuk dari profil kembali.",
+    session:"Sesi akun belum berhasil dipulihkan. Coba masuk kembali melalui profil.",
+    success:"Berhasil masuk ke akun.",connected:"Akun sosial berhasil terhubung."
+  });
+  function pendingSocialResult(){
+    const result=new URL(location.href).searchParams.get("social");
+    return Object.hasOwn(socialResultMessages,result)?result:"";
+  }
   function showSocialResult(){
-    const url=new URL(location.href),result=url.searchParams.get("social");if(!result)return;
-    url.searchParams.delete("social");history.replaceState(history.state,"",url.href);
-    const text={cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",unverified:"Identitas sosial belum terverifikasi.",existing:"Akun lama tidak digabung otomatis. Masuk dengan password lama, lalu hubungkan akun sosial dari profil.",device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",unavailable:"Metode masuk belum tersedia. Coba lagi nanti."}[result];
-    if(text){openAccount("login");say(text,true);}
+    let result=pendingSocialResult();if(!result)return;
+    if(location.pathname==="/")window.ARYANZZWorkspaceNavigation?.openRoute("my-profile","replace");
+    const url=new URL(location.href);url.searchParams.delete("social");history.replaceState(history.state,"",url.href);
+    const member=!!window.aryanzzAuthUser?.id&&!window.aryanzzAuthUser.guest&&window.aryanzzAuthUser.role!=="guest"&&!window.aryanzzAuthUser.localOnly;
+    if(["success","connected"].includes(result)&&!member)result="session";
+    const successful=["success","connected"].includes(result);
+    const message=socialResultMessages[result],profile=$("aryCompactProfile")||$("aryAccountOpen")?.parentElement;
+    if(profile){
+      let notice=$("arySocialResult");
+      if(!notice){notice=document.createElement("p");notice.id="arySocialResult";notice.style.cssText="padding:12px 16px;border:1px solid currentColor;border-radius:12px;line-height:1.5;font-size:.87rem;margin:12px 0";profile.append(notice);}
+      notice.setAttribute("role",successful?"status":"alert");notice.textContent=message;
+    }
+    if(!successful&&!member){openAccount("login");say(message,true);}
   }
   async function init() {
     if (!gate) return;
@@ -1003,9 +1038,13 @@ function glassAccountScene(kind){
     if(authWasOpened)showStep(selectedAuthStep);
     else mode("login");
     updatePremiumAuthCopy(authWasOpened?selectedAuthStep:"aryLoginForm");
-    if(config.ready){
+    if(config.ready||pendingSocialResult()){
       try{
-        const current=await get("/api/auth/me");
+        let current;
+        try{current=await get("/api/auth/me");}catch(error){
+          if(!["success","connected"].includes(pendingSocialResult())||(error.status&&error.status<500))throw error;
+          current=await get("/api/auth/me");
+        }
         if(current.user && current.user.role!=="guest"){setUser(current.user,false);showSocialResult();return;}
         // Returning guest IDs already have a server session and device-lock
         // cookie. Do not show the signup modal again on every refresh.

@@ -1021,7 +1021,7 @@ async function socialStatuses(env){
 function socialCookie(value,age){return SOCIAL_COOKIE+"="+value+"; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age="+age;}
 function socialFlowCookie(request){return (request.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(SOCIAL_COOKIE+"="))?.slice(SOCIAL_COOKIE.length+1)||"";}
 function socialRedirect(result,session=null){
- const headers=new Headers({"location":SOCIAL_ORIGIN+((result==="success"||result==="connected")?"/tools/my-profile":"/")+"?social="+result,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex,nofollow"});
+ const headers=new Headers({"location":SOCIAL_ORIGIN+"/tools/my-profile?social="+result,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex,nofollow"});
  headers.append("set-cookie",socialCookie("",0));
  if(session){for(const cookie of session.headers.getSetCookie?.()||[session.headers.get("set-cookie")])if(cookie)headers.append("set-cookie",cookie);}
  return new Response(null,{status:303,headers});
@@ -1061,29 +1061,31 @@ async function socialProviderUser(code,verifier,provider,env){
  const headers={apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,"content-type":"application/json",accept:"application/json"};
  const t=await fetch(SOCIAL_SUPABASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),signal:AbortSignal.timeout(12000),redirect:"error"});
  const data=t.ok?await t.json():null;
- if(!data?.access_token)return null;
+ if(!data?.access_token)return {failure:t.status===400||t.status===401?"exchange":"unavailable"};
  const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token},signal:AbortSignal.timeout(12000),redirect:"error"});
- if(!r.ok)return null;
+ if(!r.ok)return {failure:"unavailable"};
  const u=await r.json(),email=emailOf(u.email);
  const google=Array.isArray(u.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
- if(!google||!u.email_confirmed_at||!validEmail(email)||!/^[a-f0-9-]{36}$/i.test(u.id||""))return null;
+ if(!google||!u.email_confirmed_at||!validEmail(email)||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(u.id||""))return {failure:"unverified"};
  return {subject:u.id,email,name:String(google.identity_data?.full_name||google.identity_data?.name||email.split("@")[0]).trim().replace(/\s+/g," ").slice(0,80)||"Pengguna ARYANZZ"};
 }
 async function socialCallback(request,env){
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p))||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
  const url=new URL(request.url),flow=socialFlowCookie(request),code=url.searchParams.get("code")||"";
- if(!/^[a-f0-9]{64}$/.test(flow)||!code||code.length>512||url.searchParams.has("error"))return socialRedirect("cancelled");
+ if(url.searchParams.has("error"))return socialRedirect(url.searchParams.get("error")==="access_denied"?"cancelled":"provider");
+ if(!/^[a-f0-9]{64}$/.test(flow))return socialRedirect("expired");
+ if(!code||code.length>512)return socialRedirect("exchange");
  const db=env.AUTH_DB,hash=await digest(flow),now=Date.now(),deviceHash=await effectiveDeviceHash(request,"",env);
  await socialSchema(db);
  const attempt=await db.prepare("SELECT * FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).first();
  if(!attempt||attempt.device_hash!==deviceHash||attempt.session_hash!==await digest(tokenFrom(request))||await isDeviceBanned(deviceHash,env))return socialRedirect("expired");
  const flowProvider=await db.prepare("SELECT provider FROM auth_social_flow_providers WHERE flow_hash=?1").bind(hash).first();
- const provider=flowProvider?.provider||"google";
+ const provider=flowProvider?.provider||"";
  if(!socialReady(env,provider))return socialRedirect("unavailable");
  const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).run();
  if(Number(consumed?.meta?.changes||0)!==1)return socialRedirect("expired");
  const google=await socialProviderUser(code,attempt.verifier,provider,env);
- if(!google)return socialRedirect("unverified");
+ if(google.failure)return socialRedirect(google.failure);
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
  if(attempt.link_id){
@@ -1103,13 +1105,17 @@ async function socialCallback(request,env){
  if(!user){
    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return socialRedirect("unavailable");
    const guest=await guestForRegistration(request,env);
-   if(!guest)return socialRedirect("existing");
+   if(!guest)return socialRedirect("session");
    if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return socialRedirect("device");
    const exists=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(google.email).first();
    if(exists)return socialRedirect("existing");
    // Preserve the original guest ID and its separate Downloader membership; no
    // entitlement or data is imported from Shiro. D1 batch is atomic.
-   const salt=randomHex(16),passwordHash=await passwordDigest(randomHex(48),salt);
+   // An OAuth-only account has no chosen password. Use a random 256-bit
+   // unreachable verifier, just as guest provisioning does, rather than doing
+   // an expensive password KDF that may exceed callback CPU while approving a
+   // provider identity. Password recovery and explicit linking remain guarded.
+   const salt=randomHex(16),passwordHash=randomHex(32);
    try{
     await db.batch([
       db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) SELECT ?1,?2,id,?4 FROM auth_users WHERE id=?3 AND role='guest'").bind(provider,google.subject,guest.id,now),
@@ -1180,7 +1186,7 @@ export async function handleAuthRequest(request, env) {
   try {
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);
     if(path==="/api/auth/social/start"&&request.method==="POST")return socialStart(request,env);
-    if(path==="/api/auth/social/callback"&&request.method==="GET"){try{return await socialCallback(request,env);}catch{return socialRedirect("unavailable");}}
+    if(path==="/api/auth/social/callback"&&request.method==="GET"){try{return await socialCallback(request,env);}catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",error instanceof Error?error.name:"unknown");return socialRedirect("unavailable");}}
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
     if(["/api/auth/register/start","/api/auth/register/verify",
         "/api/auth/phone/register/start","/api/auth/phone/register/verify"].includes(path))

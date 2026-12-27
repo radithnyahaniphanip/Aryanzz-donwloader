@@ -43,7 +43,7 @@ async function send(path,method="GET",body,jar=cookieJar){
  return {status:res.status,body:res.status===303?null:await res.json(),headers:res.headers};
 }
 let profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000001",email:"google@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"google@example.test",email_verified:true,full_name:"Google QA"}}]};
-let challenge="",network=0,facebookActive=false,statusUnavailable=false;
+let challenge="",network=0,facebookActive=false,statusUnavailable=false,tokenStatus=200;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url);
  if(u.pathname==="/auth/v1/settings"){if(statusUnavailable)throw Error("simulated upstream unavailable");return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true}});}
@@ -54,7 +54,7 @@ globalThis.fetch=async (url,options)=>{
    assert.equal(body.auth_code,"test-code");
    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.code_verifier));
    assert.equal(Buffer.from(digest).toString("base64url"),challenge);
-   return Response.json({access_token:"temporary-mock-token"});
+   return tokenStatus===200?Response.json({access_token:"temporary-mock-token"}):Response.json({error:"fixture_error"},{status:tokenStatus});
  }
  assert.equal(u.pathname,"/auth/v1/user");
  assert.equal(options.headers.Authorization,"Bearer temporary-mock-token");
@@ -137,6 +137,25 @@ for(const [provider,n] of [["discord",5],["azure",6]]){
  assert.equal((await send("me","GET",undefined,jar)).body.user.id,g.body.user.id);
 }
 assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,5);
+// Failed callbacks always return to Profile and never establish an account.
+const failures=new Map([["test-ip","198.51.100.94"]]);
+const fg=await send("guest/bootstrap","GET",undefined,failures);
+const failureCount=db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n;
+async function checkFailure(query,result){
+ const response=await send("social/callback"+query,"GET",undefined,failures);
+ assert.equal(response.status,303);assert.equal(response.headers.get("location"),origin+"/tools/my-profile?social="+result);
+ assert.equal((await send("me","GET",undefined,failures)).body.user.role,"guest");
+ assert.equal((await send("me","GET",undefined,failures)).body.user.id,fg.body.user.id);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_social_identities").get().n,failureCount);
+}
+await checkFailure("?code=test-code","expired");
+await start(failures);await checkFailure("?error=access_denied","cancelled");
+await start(failures);await checkFailure("?error=server_error","provider");
+await start(failures);await checkFailure("","exchange");
+await start(failures);tokenStatus=400;await checkFailure("?code=test-code","exchange");
+await start(failures);tokenStatus=503;await checkFailure("?code=test-code","unavailable");
+tokenStatus=200;
+console.log("PASS 6 failure routes return to Profile; guest session remains unchanged; no identity provisioned.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");

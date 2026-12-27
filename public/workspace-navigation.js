@@ -64,8 +64,16 @@ function setRouteMetadata(path,title,summary=""){
  const ogUrl=document.querySelector('meta[property="og:url"]');
  if(ogUrl)ogUrl.content=location.origin+path;
 }
+// OAuth finishes at Profile. Retain only the finite, non-sensitive outcome
+// until the deferred auth script reads /api/auth/me and consumes it.
+const SOCIAL_RESULTS=new Set(["success","connected","cancelled","expired","unverified","existing","device","linked","unavailable","exchange","provider","session"]);
+function pendingSocialResult(){const value=new URLSearchParams(location.search).get("social");return SOCIAL_RESULTS.has(value)?value:"";}
 function writePath(path,mode="replace"){
- const suffix=toolEmbedMode?"?embed=1":"";
+ const query=new URLSearchParams();
+ if(toolEmbedMode)query.set("embed","1");
+ const social=pendingSocialResult();
+ if(path==="/tools/my-profile"&&social)query.set("social",social);
+ const suffix=query.size?"?"+query.toString():"";
  if(location.pathname===path&&location.search===suffix)return;
  history[mode+"State"]({aryanzzRoute:path},"",path+suffix);
 }
@@ -166,6 +174,11 @@ function activateToolRecord(record,mode="push"){
 }
 function restoreRoute(){
  const path=location.pathname.replace(/\/+$/,"")||"/";
+ // Older callbacks returned failures to Home. Route those outcomes to
+ // Profile too, rather than dropping their status during canonicalization.
+ if((path==="/"||path==="/tools/my-profile")&&pendingSocialResult()){
+  const profile=lookupRoute("my-profile");if(profile){activateToolRecord(profile,"replace");return;}
+ }
  if(path==="/tools"){
   showPanel("allTools",{skipUrl:true});
   setRouteMetadata("/tools","Pusat Alat");

@@ -4,6 +4,10 @@ on:
     types: [opened, synchronize, reopened]
     branches: [main]
     paths:
+      - 'public/index.html'
+      - 'public/workspace-navigation.js'
+      - 'tests/route-first-paint-browser.mjs'
+      - 'tests/glass-interaction-mobile-browser.mjs'
       - 'public/auth-gate.js'
       - 'public/auth-gate.css'
       - 'public/auth-profile-v1.css'
@@ -40,3 +44,5 @@ jobs:
         run: |
           node tests/auth-social-google-sqlite.mjs
           node tests/auth-social-google-browser.mjs
+          node tests/route-first-paint-browser.mjs
+          node tests/glass-interaction-mobile-browser.mjs
