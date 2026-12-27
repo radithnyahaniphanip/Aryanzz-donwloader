@@ -127,3 +127,5 @@ assert.ok(frontend.includes('post("/api/auth/reset/id/start"')&&frontend.include
 assert.ok(html.includes("Nama pengguna atau email"));
 assert.ok(!guestScript.includes('document.cookie = "aryanzz_device_lock="'),"Never overwrite HttpOnly lock cookie from JS");
 console.log("PASS: D1 guest -> ID account -> authenticated login -> logout -> original-device reset -> new login");
+
+await import("./auth-concurrent-regression.mjs");
