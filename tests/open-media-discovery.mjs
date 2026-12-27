@@ -30,4 +30,6 @@ const frogs=await find("frog","audio");assert.equal(frogs.length,1);assert.equal
 assert.equal((await find("octopus","video")).length,1);
 assert.equal((await find("unrelated","audio")).length,0);
 assert.equal((await discoverOpenMedia(request("https://example.com","video"),{fetcher})).status,400);
+const noSignal=await discoverOpenMedia({method:"POST",json:async()=>({query:"cat",kind:"image"})},{fetcher});assert.equal((await noSignal.json()).results.length,1,"Worker without incoming request signal still searches");
+const denied=await discoverOpenMedia(request("cat","image"),{fetcher:async()=>new Response("denied",{status:403})});assert.deepEqual((await denied.json()).providers.map(p=>p.reason),["source_http_403","source_http_403"]);
 console.log("PASS dynamic source filtering, exact query, CC0, rights, ordered chapter playlist, false results and raw video policy; metadata only");

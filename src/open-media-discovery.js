@@ -12,13 +12,24 @@ function https(raw,hosts,extension){
 const imageHosts=["staticflickr.com","wikimedia.org","openaccess-cdn.clevelandart.org","images.metmuseum.org","images2.metmuseum.org","si.edu","images.nypl.org","rawpixel.com","nasa.gov","rijksmuseum.nl","wordpress.org","inaturalist.org"];
 const imageExt=/\.(?:jpg|jpeg|png|webp)$/i;
 async function getJSON(url,fetcher,signal,options={}){
- const r=await fetcher(url,{...options,headers:{accept:"application/json","user-agent":"ARYANZZ/2 open media catalog",...options.headers},redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(6500)]),cache:"no-store"});
- if(!r.ok)throw Error("source_http_"+r.status);
- const reader=r.body?.getReader();if(!reader)throw Error("empty_source");
+ // Incoming Request.signal is not exposed uniformly across Workers
+ // compatibility versions. A local controller always provides the deadline.
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
+ const cancel=()=>controller.abort();
+ if(signal?.aborted)cancel();else signal?.addEventListener?.("abort",cancel,{once:true});
+ let r;
+ try{
+  r=await fetcher(String(url),{...options,headers:{accept:"application/json","user-agent":"ARYANZZ/2 open media catalog",...options.headers},redirect:"error",signal:controller.signal});
+ }catch(error){
+  clearTimeout(timer);signal?.removeEventListener?.("abort",cancel);
+  throw Error(controller.signal.aborted?"source_timeout":error?.name==="TypeError"?"source_request_type":"source_network");
+ }
+ if(!r.ok){clearTimeout(timer);signal?.removeEventListener?.("abort",cancel);await r.body?.cancel().catch(()=>{});throw Error("source_http_"+r.status);}
+ const reader=r.body?.getReader();if(!reader){clearTimeout(timer);signal?.removeEventListener?.("abort",cancel);throw Error("empty_source");}
  const chunks=[];let size=0;
- try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>3*1024*1024){await reader.cancel();throw Error("source_too_large");}chunks.push(value);}}finally{reader.releaseLock();}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>3*1024*1024){await reader.cancel();throw Error("source_too_large");}chunks.push(value);}}finally{reader.releaseLock();clearTimeout(timer);signal?.removeEventListener?.("abort",cancel);}
  const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length;}
- return JSON.parse(new TextDecoder().decode(bytes));
+ try{return JSON.parse(new TextDecoder().decode(bytes));}catch{throw Error("source_invalid_json");}
 }
 async function openverseImages(query,fetcher,signal){
  const url=new URL("https://api.openverse.org/v1/images/");url.search=new URLSearchParams({q:query,license:"cc0,pdm",page_size:"12",mature:"false"});
@@ -91,7 +102,7 @@ async function oceanVideos(query,fetcher,signal){
  const fetchQuery=b=>getJSON(endpoint,fetcher,signal,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});
  const short={...body,queries:[{type:"queryText",value:plain+' AND Segment AND ROVHD AND ("for 5 seconds" OR "for 10 seconds" OR "for 15 seconds" OR "for 20 seconds")'}]};
  const responses=await Promise.allSettled([fetchQuery(short),fetchQuery(body)]);
- if(responses.every(r=>r.status==="rejected"))throw Error("noaa_unavailable");
+ if(responses.every(r=>r.status==="rejected"))throw responses[0].reason;
  const candidates=responses.flatMap(r=>r.status==="fulfilled"?(r.value.data||[]).slice(0,6):[]);
  const rows=[],seen=new Set();
  for(const row of candidates){
@@ -119,5 +130,6 @@ export async function discoverOpenMedia(request,{fetcher=fetch}={}){
  if(kind==="video")tasks=[["noaa",oceanVideos(query,fetcher,signal)]];
  const results=await Promise.allSettled(tasks.map(t=>t[1]));
  const rows=results.flatMap((x)=>x.status==="fulfilled"?x.value:[]);
- return out({ok:true,results:rows,providers:tasks.map((t,i)=>({id:t[0],status:results[i].status==="fulfilled"?"available":"unavailable"})),verifiedFile:false});
+ const reason=x=>{const m=String(x?.message||"");return /^(?:source_(?:http_[1-5]\d\d|timeout|request_type|network|too_large|invalid_json)|empty_source|noaa_unavailable)$/.test(m)?m:"source_unavailable";};
+ return out({ok:true,results:rows,providers:tasks.map((t,i)=>({id:t[0],status:results[i].status==="fulfilled"?"available":"unavailable",...(results[i].status==="rejected"?{reason:reason(results[i].reason)}:{})})),verifiedFile:false});
 }
