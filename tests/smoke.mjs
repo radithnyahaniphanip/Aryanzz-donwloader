@@ -9,6 +9,15 @@ const titleSearchStart=html.indexOf('<select id="titleSearchType"');
 const titleSearchEnd=html.indexOf("</select>",titleSearchStart);
 const titleSearchMarkup=titleSearchStart>=0&&titleSearchEnd>=0?html.slice(titleSearchStart,titleSearchEnd):"";
 const workerSource=file("../src/index.js");
+const verifiedOpenWindow={};runInNewContext(file("../public/verified-open-media.js"),{window:verifiedOpenWindow});
+const verifiedOpen=verifiedOpenWindow.ARYANZZVerifiedOpenMedia;
+assert.equal(verifiedOpen.find("kilauea usgs","video").length,1);
+assert.equal(verifiedOpen.find("suara burung petrel","audio").length,1);
+assert.equal(verifiedOpen.find("Wheat Field with Cypresses","image").length,1);
+assert.equal(verifiedOpen.find("judul yang tidak terkait","audio").length,0);
+assert.equal(verifiedOpen.find("kilauea usgs","audio").length,0);
+assert.equal(verifiedOpen.collection("suara alam usgs").length,2);
+assert.equal(verifiedOpen.collection("playlist tidak terkait").length,0);
 const platformCatalog=file("../src/platform-catalog.js");
 const sw=file("../public/sw.js");
 const v15=file("../public/v15.js");
@@ -998,7 +1007,17 @@ try{
   assert.equal(rangeResponse.headers.get("etag"),"\"range-test\"");
   assert.match(rangeResponse.headers.get("content-disposition"),/video\.mp4/);
   assert.equal((await rangeResponse.arrayBuffer()).byteLength,100);
-  console.log("✔ V73.7 direct-media Worker preserves HTTP Range for Chrome resume");
+  assert.match(rangeResponse.headers.get("content-disposition"),/^attachment;/);
+  const previewRequest=new Request("https://aryanzz.example/api/direct-file?preview=1&url="+encodeURIComponent("https://cdn.example/video.mp4"),{headers:{range:"bytes=100-199"}});
+  const previewResponse=await worker.fetch(previewRequest,{});
+  assert.equal(previewResponse.status,206);
+  assert.match(previewResponse.headers.get("content-disposition"),/^inline;/);
+  assert.equal(previewResponse.headers.get("content-range"),"bytes 100-199/1000");
+  assert.equal(previewResponse.headers.get("cross-origin-resource-policy"),"same-origin");
+  assert.equal((await previewResponse.arrayBuffer()).byteLength,100);
+  globalThis.fetch=async()=>new Response("<html>not media</html>",{headers:{"content-type":"text/html"}});
+  assert.equal((await worker.fetch(previewRequest,{})).status,415);
+  console.log("✔ V73.7 direct-media Worker preserves HTTP Range for Chrome resume and rejects non-media inline preview");
 }finally{globalThis.fetch=originalRangeFetch;}
 
 const invalidHybrid=await worker.fetch(new Request("https://aryanzz.example/api/youtube/hybrid/info?url="+encodeURIComponent("https://example.com/video")),{}); 

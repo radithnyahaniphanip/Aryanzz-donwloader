@@ -3984,6 +3984,14 @@ async function download(request){
   else{try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
   const range=request.headers.get("range");
+  const inline=request.method==="GET"&&new URL(request.url).searchParams.get("preview")==="1";
+  // Inline previews are media only: never serve arbitrary HTML or SVG as an
+  // active same-origin document. Keep ordinary downloads as attachments.
+  const inlineMime={mp4:["video/mp4"],m4v:["video/mp4","video/x-m4v"],webm:["video/webm","audio/webm"],
+    mp3:["audio/mpeg","audio/mp3"],m4a:["audio/mp4","audio/x-m4a"],aac:["audio/aac"],wav:["audio/wav","audio/x-wav"],
+    ogg:["audio/ogg","video/ogg"],oga:["audio/ogg"],opus:["audio/ogg","audio/opus"],flac:["audio/flac","audio/x-flac"],
+    mov:["video/quicktime"]};
+  if(inline&&!inlineMime[parsed.ext])return json({error:"Format pratinjau tidak didukung."},415);
   let upstream;
   try{const result=await getUpstream(parsed,"GET",range);upstream=result.response;parsed=result.parsed}
   catch(e){return json({error:e.message||"Tidak dapat menghubungi server sumber."},502)}
@@ -3994,6 +4002,10 @@ async function download(request){
     return new Response(null,{status:416,headers});
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
+  const previewType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(inline&&!inlineMime[parsed.ext]?.includes(previewType)){
+    await upstream.body.cancel();return json({error:"Sumber tidak mengirim tipe media yang dapat diputar."},415);
+  }
   const size=Number(upstream.headers.get("content-length")||0);
   const contentRange=String(upstream.headers.get("content-range")||"");
   const totalMatch=contentRange.match(/\/(\d+)$/);
@@ -4003,10 +4015,11 @@ async function download(request){
   const limited=upstream.body.pipeThrough(new TransformStream({transform(chunk,controller){received+=chunk.byteLength;if(received>MAX_BYTES){controller.error(new Error("File melebihi batas 100 MB."));return}controller.enqueue(chunk)}}));
   const headers=new Headers({
     "content-type":upstream.headers.get("content-type")||"application/octet-stream",
-    "content-disposition":'attachment; filename="'+fileName(parsed.url,parsed.ext)+'"',
+    "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.url,parsed.ext)+'"',
     "cache-control":"no-store",
     "x-content-type-options":"nosniff"
   });
+  if(inline){headers.set("Content-Security-Policy","sandbox; default-src 'none'");headers.set("Cross-Origin-Resource-Policy","same-origin");}
   for(const name of ["content-length","content-range","accept-ranges","etag","last-modified"])if(upstream.headers.get(name))headers.set(name,upstream.headers.get(name));
   if(!headers.has("accept-ranges"))headers.set("accept-ranges","none");
   return new Response(limited,{status:upstream.status,headers});

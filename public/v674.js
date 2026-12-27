@@ -95,7 +95,7 @@ const releaseMediaSurface=node=>{
  node.replaceChildren();node.hidden=true;
 };
 const mp4SearchControllers=new Set();
-const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;youtubeContinuation="";youtubeSearchQuery="";youtubeSearchLoading=false;const button=$("titleSearchBtn");if(button){button.disabled=false;button.textContent="Cari ⌕";}if(help)help.classList.remove("ary-search-pending-help");};
+const invalidateSearch=()=>{document.querySelector?.("#aryVerifiedOpenMedia")?.remove();curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;youtubeContinuation="";youtubeSearchQuery="";youtubeSearchLoading=false;const button=$("titleSearchBtn");if(button){button.disabled=false;button.textContent="Cari ⌕";}if(help)help.classList.remove("ary-search-pending-help");};
 const setMode=(v,{preserveLinkWork=false}={})=>{
  // Catalog hydration must not replace an active playlist tab.
  if(window.ARYANZZPlaylistMode){persistPlatformSession();return;}
@@ -998,7 +998,7 @@ if(/^https?:\/\/\S+$/i.test(q)){
   help.textContent="Tautan tidak valid atau pemeriksa belum siap. Gunakan tautan HTTPS yang lengkap.";
  return;
 }
-curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;
+document.querySelector?.("#aryVerifiedOpenMedia")?.remove();curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;
 const requestId=++searchRequestId;searchController?.abort();for(const ctl of mp4SearchControllers)ctl.abort();mp4SearchControllers.clear();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
@@ -1006,6 +1006,11 @@ const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)
 const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeoutMs);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
+if(selected==="all"){
+ const catalog=window.ARYANZZVerifiedOpenMedia, matches=catalog?.find(q,kind)||[];
+ const card=catalog?.mount($("titleModePanel"),results,matches,row=>inspectSearchResultInDownloader(row,null,row.kind==="image"?null:row.kind));
+ if(card)card.id="aryVerifiedOpenMedia";
+}
 void offerSintelOriginals(q,kind,selected,requestId,controller);
 void offerSintelAudio(q,kind,selected,requestId,controller);
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
