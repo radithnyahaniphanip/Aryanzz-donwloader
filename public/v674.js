@@ -569,7 +569,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(!ctl.signal.aborted&&requestNumber===searchRequestId){
    status.textContent="MP4 belum bisa disimpan: "+String(error.message||error).slice(0,190)+". Pemeriksaan lengkap tersedia untuk memilih format lain.";
    const retry=document.createElement("button");retry.type="button";retry.className="tag";retry.textContent="Periksa tautan lengkap";
-   retry.addEventListener("click",()=>{if(!inspectSearchResultInDownloader(item,source,"video"))status.textContent="Pemeriksa tautan belum siap. Coba lagi.";},{once:true});status.append(retry);
+   retry.addEventListener("click",()=>{if(!inspectSearchResultInDownloader(item,source,"video"))status.textContent="Pemeriksa tautan belum siap. Periksa ulang hasil ini.";},{once:true});status.append(retry);
   }
  }finally{
   mp4SearchControllers.delete(ctl);cancel.remove();
