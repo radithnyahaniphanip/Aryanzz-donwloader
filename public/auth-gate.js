@@ -566,7 +566,6 @@ function glassAccountScene(kind){
       @media(prefers-reduced-motion:reduce){#aryAccountSheet[open]{animation:none!important}#aryAccountSheet button{transition:none!important}}
       html body #profile#profile.ary-profile-compact #aryCompactProfile #aryCompactLogout:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important}
       html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-identity{padding:10px 18px 16px!important}
-      html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-avatar:not([hidden]){width:76px!important;height:76px!important;margin:18px auto 0!important;font-size:29px!important}
       html body #profile#profile.ary-profile-compact #aryCompactProfile[data-mode="member"] .ary-compact-identity h2{font-size:clamp(22px,4vw,30px)!important}
       html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-action#aryCompactAdd,
       html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-compact-action#aryCompactSwitch{color:#ffe0c6!important;font-weight:700!important}
