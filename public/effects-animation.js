@@ -22,10 +22,11 @@ const tapOverride="aryanzz.tap-motion.opt-in";
 function optedIn(){try{return localStorage.getItem(tapOverride)==="1"}catch{return false}}
 const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
 const readStored=()=>{try{const v=JSON.parse(localStorage.getItem(PREF)||"null");if(EFFECT_BY_ID.has(v?.id))return {id:v.id,intensity:Math.max(1,Math.min(3,Math.round(Number(v.intensity)||2)))};}catch{}return null};
-let selection=readStored(),persisted=true;
+let selection=readStored(),persisted=true,floatingUI=null;
 function setSelection(id,intensity=2){
  selection=EFFECT_BY_ID.has(id)?{id,intensity:Math.max(1,Math.min(3,Math.round(Number(intensity)||2)))}:null;
  try{if(selection)localStorage.setItem(PREF,JSON.stringify(selection));else localStorage.removeItem(PREF);persisted=true}catch{persisted=false}
+ refreshFloating();
 }
 function allowMotion(){
  if(document.hidden)return false;
@@ -127,7 +128,7 @@ const controls='button,input[type="button"],input[type="submit"],input[type="res
 const previewControls='#stage,#replay,#random,#motionToggle,#clearGlobalEffect,[data-effect]';
 function realControl(target){
  const el=target instanceof Element?target.closest(controls):null;
- if(!el||el.matches(':disabled,[disabled],[aria-disabled="true" i]')||el.closest('[hidden],[inert],[aria-hidden="true" i],[aria-disabled="true" i],[contenteditable="true"],[data-captcha],.cf-turnstile,.g-recaptcha,[data-sitekey]'))return null;
+ if(!el||el.closest("#aryEffectFloat")||el.matches(':disabled,[disabled],[aria-disabled="true" i]')||el.closest('[hidden],[inert],[aria-hidden="true" i],[aria-disabled="true" i],[contenteditable="true"],[data-captcha],.cf-turnstile,.g-recaptcha,[data-sitekey]'))return null;
  if(el.closest(previewControls)&&document.getElementById("effectsGrid"))return null;
  const r=el.getBoundingClientRect(),style=getComputedStyle(el);
  return r.width>0&&r.height>0&&style.visibility!=="hidden"&&style.display!=="none"&&style.pointerEvents!=="none"?el:null;
@@ -156,11 +157,11 @@ document.addEventListener("keydown",event=>{
 },{capture:true,passive:true});
 window.addEventListener("aryanzz:visual-effects-changed",()=>{if(!allowMotion())cancelEffects()});
 window.addEventListener("storage",event=>{
- if(event.key===PREF||event.key===null){selection=readStored();cancelEffects();if(typeof updateStudio==="function")updateStudio();}
+ if(event.key===PREF||event.key===null){selection=readStored();cancelEffects();refreshFloating();if(typeof updateStudio==="function")updateStudio();}
  if(!allowMotion())cancelEffects();
 });
 function syncEffect(){
- selection=readStored();
+ selection=readStored();refreshFloating();
  if(!allowMotion())cancelEffects();
  if(stage&&layer&&target&&$('#effectsGrid')&&selection){
   $('#intensity').value=String(selection.intensity);
@@ -173,7 +174,115 @@ window.addEventListener("pagehide",cancelEffects);
 reduced.addEventListener?.("change",()=>{if(!allowMotion())cancelEffects();if(typeof updateStudio==="function")updateStudio()});
 window.ARYANZZClickEffects=Object.freeze({catalogSize:EFFECTS.length,getSelection:()=>selection?{...selection}:null});
 
+// User-initiated floating control, deliberately absent from Beranda until the
+// first tap on Alat. It is an independent preference; hiding or removing the
+// launcher never clears the actual selected click effect.
+const FLOAT_KEY="aryanzz.effect-floating.v1";
+const WIGGLE=EFFECTS.find(e=>e.family==="UI Motion"&&e.name==="Wiggle");
+function readFloating(){
+ try{const v=JSON.parse(localStorage.getItem(FLOAT_KEY)||"null");if(v?.enabled===true)return {enabled:true,open:v.open===true,x:Number.isFinite(v.x)?Math.max(0,Math.min(1,v.x)):1,y:Number.isFinite(v.y)?Math.max(0,Math.min(1,v.y)):1}}catch{}
+ return {enabled:false,open:false,x:1,y:1};
+}
+let floatPref=readFloating();
+function saveFloating(){try{if(floatPref.enabled)localStorage.setItem(FLOAT_KEY,JSON.stringify(floatPref));else localStorage.removeItem(FLOAT_KEY)}catch{}}
+function refreshFloating(){
+ if(!floatingUI)return;
+ const {select,wiggle,status}=floatingUI;
+ select.value=selection?String(selection.id):"";
+ wiggle.setAttribute("aria-pressed",String(selection?.id===WIGGLE.id));
+ status.textContent=selection?EFFECT_BY_ID.get(selection.id).name+(allowMotion()?" · aktif":" · gerakan dibatasi"):"Efek nonaktif";
+}
+function buildFloating(){
+ if(floatingUI)return floatingUI;
+ const style=document.createElement("style");style.id="aryEffectFloatStyle";
+ style.textContent=`
+ #aryEffectFloat{position:fixed;z-index:3500;box-sizing:border-box;inset:auto;left:0;top:0;margin:0;width:min(286px,calc(100vw - 24px));max-width:calc(100vw - 24px);color:#faf4ed;font:500 13px/1.45 system-ui,sans-serif;pointer-events:none;touch-action:auto}
+ #aryEffectFloat[hidden],#aryEffectFloat [hidden]{display:none!important}
+ #aryEffectFloat *{box-sizing:border-box}
+ #aryEffectFloat button,#aryEffectFloat select{font:inherit;pointer-events:auto;min-height:40px}
+ #aryEffectFloat button:focus-visible,#aryEffectFloat select:focus-visible{outline:2px solid #ffe0c7;outline-offset:3px}
+ #aryEffectFloat .ary-float-panel{pointer-events:auto;display:grid;gap:11px;padding:12px;border:1px solid #b69ba788;border-radius:20px;background:radial-gradient(ellipse at 12% 0%,#a5819250,transparent 62%),linear-gradient(145deg,#66505eea,#403943f5);box-shadow:0 16px 42px #261c29a0,inset 0 1px #f9e0ce28;backdrop-filter:blur(20px);max-height:calc(100dvh - 128px);overflow:auto;overscroll-behavior:contain;color:#faf4ed}
+ #aryEffectFloat .ary-float-head{display:flex;align-items:center;gap:5px;min-width:0}
+ #aryEffectFloat button{border:1px solid #a78e9c77;background:#61505c;color:#faf4ed;border-radius:11px;padding:7px 10px;cursor:pointer;box-shadow:none;text-align:center}
+ #aryEffectFloat .ary-float-handle{display:flex;align-items:center;gap:6px;flex:1;min-width:0;touch-action:none;cursor:grab;text-align:left;padding:7px 8px;font-weight:750;white-space:nowrap;background:#4a3f49}
+ #aryEffectFloat .ary-float-handle:active{cursor:grabbing}
+ #aryEffectFloat .ary-float-mini,#aryEffectFloat .ary-float-remove{flex:0 0 40px;width:40px;padding:5px;font-size:20px;line-height:1}
+ #aryEffectFloat label{display:grid;gap:6px;color:#f4ded0;font-size:12px;font-weight:700}
+ #aryEffectFloat select{width:100%;min-width:0;border:1px solid #a78e9c77;border-radius:11px;background:#453b45;color:#faf4ed;padding:7px 8px;color-scheme:dark}
+ #aryEffectFloat .ary-float-wiggle{display:flex;justify-content:space-between;align-items:center;gap:7px;text-align:left;background:#51424e}
+ #aryEffectFloat .ary-float-wiggle[aria-pressed="true"]{background:#e9bea0;color:#392a24;border-color:#e9bea0;font-weight:750}
+ #aryEffectFloat .ary-float-status{margin:0;min-height:18px;font-size:11px;color:#ead5dc}
+ #aryEffectFloat[data-minimized="true"]{width:48px;max-width:48px}
+ #aryEffectFloat .ary-float-launcher{display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:16px;background:radial-gradient(circle at 25% 20%,#d9b0a3,#6d5169 55%,#493b49);border:1px solid #dbb9c2;color:#fff5e7;font-size:23px;box-shadow:0 7px 22px #382b3999;touch-action:none}
+ #aryEffectFloat .ary-float-launcher:focus-visible{outline-offset:4px}
+ @media(prefers-reduced-motion:reduce){#aryEffectFloat *{transition:none!important;animation:none!important}}
+ `;
+ document.head.append(style);
+ const host=document.createElement("aside");host.id="aryEffectFloat";host.hidden=true;host.setAttribute("aria-label","Kontrol Efek & Animasi");
+ const panel=document.createElement("section");panel.className="ary-float-panel";panel.setAttribute("aria-label","Koleksi Gerak");
+ const head=document.createElement("div");head.className="ary-float-head";
+ const make=(id,cls,label,content)=>{const b=document.createElement("button");b.type="button";b.id=id;b.className=cls;b.setAttribute("aria-label",label);b.title=label;b.textContent=content;return b};
+ const handle=make("aryEffectFloatHandle","ary-float-handle","Geser kontrol efek dengan sentuhan atau tombol panah","✧  Koleksi Gerak");
+ const mini=make("aryEffectFloatHide","ary-float-mini","Sembunyikan kontrol efek","−");
+ const remove=make("aryEffectFloatRemove","ary-float-remove","Hapus kontrol mengambang; efek tetap dipilih","×");
+ head.append(handle,mini,remove);
+ const label=document.createElement("label");label.textContent="Koleksi Gerak";
+ const select=document.createElement("select");select.id="aryEffectFloatCollection";select.setAttribute("aria-label","Pilih gerak");
+ const off=document.createElement("option");off.value="";off.textContent="Nonaktifkan efek";select.append(off);
+ for(const family of FAMILIES){const group=document.createElement("optgroup");group.label=family.name;for(const e of EFFECTS.filter(e=>e.family===family.name)){const option=document.createElement("option");option.value=String(e.id);option.textContent=e.name;group.append(option)}select.append(group)}
+ label.append(select);
+ const wiggle=make("aryEffectFloatWiggle","ary-float-wiggle","Pilih UI Motion Wiggle","UI Motion · Wiggle   ↝");wiggle.setAttribute("aria-pressed","false");
+ const status=document.createElement("p");status.className="ary-float-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+ panel.append(head,label,wiggle,status);
+ const launcher=make("aryEffectFloatLauncher","ary-float-launcher","Buka kembali Koleksi Gerak","✧");launcher.hidden=true;launcher.setAttribute("aria-expanded","false");launcher.setAttribute("aria-controls",panel.id="aryEffectFloatPanel");
+ host.append(panel,launcher);document.body.append(host);
+ floatingUI={host,panel,handle,mini,remove,select,wiggle,status,launcher};
+ function updateSelection(id){cancelEffects();setSelection(id,selection?.intensity||2);if(stage&&layer&&target&&$('#effectsGrid')&&selection)choose(EFFECT_BY_ID.get(id));else if(stage&&layer&&target&&$('#effectsGrid'))updateStudio();refreshFloating()}
+ select.addEventListener("change",()=>updateSelection(select.value?Number(select.value):null));
+ wiggle.addEventListener("click",()=>{updateSelection(WIGGLE.id);if(allowMotion())animateControl(wiggle,WIGGLE,true)});
+ mini.addEventListener("click",()=>setFloating(false,true));
+ remove.addEventListener("click",()=>{floatPref={enabled:false,open:false,x:1,y:1};saveFloating();host.hidden=true;const entry=$('#aryEffectMenu');if(entry&&entry.getBoundingClientRect().height>0)entry.focus();else document.querySelector('nav [data-nav="allTools"]')?.focus()});
+ launcher.addEventListener("click",()=>{if(!suppressLauncherClick)setFloating(true,true)});
+ let drag=null,suppressLauncherClick=false;
+ const bounds=()=>{
+  const vv=window.visualViewport,left=(vv?.offsetLeft||0)+12,top=(vv?.offsetTop||0)+12;
+  const right=(vv?.offsetLeft||0)+(vv?.width||innerWidth)-12;
+  let bottom=(vv?.offsetTop||0)+(vv?.height||innerHeight)-12;
+  const nav=document.querySelector('nav.nav:not([hidden])');if(nav){const r=nav.getBoundingClientRect();if(r.height>0&&r.top>=top&&r.top<bottom)bottom=r.top-10}
+  return {left,top,right:Math.max(left,right-host.offsetWidth),bottom:Math.max(top,bottom-host.offsetHeight)}
+ };
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function place(x,y,record=false){if(host.hidden)return;const b=bounds();x=clamp(x,b.left,b.right);y=clamp(y,b.top,b.bottom);host.style.left=x+"px";host.style.top=y+"px";if(record){floatPref.x=b.right===b.left?0:(x-b.left)/(b.right-b.left);floatPref.y=b.bottom===b.top?0:(y-b.top)/(b.bottom-b.top);saveFloating()}}
+ function reflow(){if(host.hidden)return;const b=bounds();place(b.left+(b.right-b.left)*floatPref.x,b.top+(b.bottom-b.top)*floatPref.y)}
+ floatingUI.reflow=reflow;
+ function start(e){if(e.button!==0)return;const rect=host.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top,moved:false};suppressLauncherClick=false;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}}
+ function move(e){if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;place(drag.left+dx,drag.top+dy,true);if(e.cancelable)e.preventDefault()}
+ function finish(e){if(!drag||drag.id!==e.pointerId)return;suppressLauncherClick=drag.moved;drag=null;setTimeout(()=>{suppressLauncherClick=false},0)}
+ for(const control of [handle,launcher]){control.addEventListener("pointerdown",start);control.addEventListener("pointermove",move,{passive:false});control.addEventListener("pointerup",finish);control.addEventListener("pointercancel",finish);control.addEventListener("lostpointercapture",finish);control.addEventListener("keydown",e=>{const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};const v=directions[e.key];if(!v)return;e.preventDefault();const r=host.getBoundingClientRect(),step=e.shiftKey?32:12;place(r.left+step*v[0],r.top+step*v[1],true)})}
+ window.addEventListener("resize",reflow,{passive:true});window.visualViewport?.addEventListener("resize",reflow,{passive:true});window.visualViewport?.addEventListener("scroll",reflow,{passive:true});
+ document.addEventListener("aryanzz:panel-opened",()=>requestAnimationFrame(reflow));
+ if(window.ResizeObserver){const ro=new ResizeObserver(reflow);ro.observe(host);const nav=document.querySelector("nav.nav");if(nav)ro.observe(nav)}
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&floatPref.enabled&&floatPref.open&&host.contains(document.activeElement)){e.preventDefault();setFloating(false,true)}});
+ return floatingUI;
+}
+function setFloating(open,focus=false){
+ floatPref.enabled=true;floatPref.open=open;saveFloating();
+ const ui=buildFloating();ui.host.hidden=false;ui.host.dataset.minimized=String(!open);ui.panel.hidden=!open;ui.launcher.hidden=open;ui.launcher.setAttribute("aria-expanded",String(open));
+ refreshFloating();ui.reflow();if(focus)(open?ui.handle:ui.launcher).focus({preventScroll:true});
+}
+function initFloating(){
+ // The real standalone href remains usable without JavaScript or with
+ // modified clicks. Ordinary Alat clicks opt into floating controls.
+ document.addEventListener("click",e=>{
+  const link=e.target instanceof Element?e.target.closest('#aryEffectMenu[href="/effects-animation"]'):null;
+  if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();setFloating(true,true)
+ });
+ if(floatPref.enabled)setFloating(floatPref.open);
+ window.addEventListener("storage",e=>{if(e.key!==FLOAT_KEY)return;floatPref=readFloating();if(floatPref.enabled)setFloating(floatPref.open);else if(floatingUI)floatingUI.host.hidden=true});
+}
 const stage=$('#stage'),layer=$('#layer'),target=$('#target');
+initFloating();
 if(!stage||!layer||!target||!$('#effectsGrid'))return;
 let active=selection?EFFECT_BY_ID.get(selection.id):EFFECTS[0],filter="Semua",onlyFavorites=false;
 let favorites=new Set();try{const stored=JSON.parse(localStorage.getItem("aryanzz-effects-favorites-v1")||"[]");if(Array.isArray(stored))favorites=new Set(stored.filter(n=>EFFECT_BY_ID.has(n)))}catch{}
