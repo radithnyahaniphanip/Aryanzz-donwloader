@@ -32,8 +32,8 @@ const checks=[
      const escaped=file.replaceAll(".","\\.");
      return new RegExp('<link rel="stylesheet" href="/'+escaped+'\\?[^"]+" media="print" onload="this.media=\\\'all\\\'"').test(html);
    })&&html.includes('<link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">')],
- ["D1 moderation checks are concurrent and still enforce both independent ban sources",
-   auth.includes("const [lockOwner,deviceBanned]=await Promise.all([")&&auth.includes("if(!lockOwner&&!deviceBanned)return null;")],
+ ["D1 moderation checks are concurrent and enforce account, device and linked device-slot bans",
+   auth.includes("const [lockOwner,deviceBanned,lineageBan]=await Promise.all([")&&auth.includes("if(!lockOwner&&!deviceBanned&&!lineageBan)return null;")],
  ["Mobile PWA navigation has a bounded timeout and cached offline-first recovery when a workers.dev request stalls",
    serviceWorker.includes('e.request.mode==="navigate"')&&
    serviceWorker.includes('fallbackAfterMs=installed?6500:12000')&&
