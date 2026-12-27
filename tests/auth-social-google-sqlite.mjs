@@ -42,7 +42,7 @@ const d1={
   };
  }
 };
-const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_BITBUCKET_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github,gitlab,twitch,bitbucket",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
 // Real private DO code, memory storage. No payment provider call or charge.
 const paymentFixture=new Map();
 const membershipStore=new MembershipStore({storage:{get:async key=>paymentFixture.get(key)}},{});
@@ -99,6 +99,8 @@ async function start(jar=cookieJar,intent="login",password="",provider="google")
  assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.ok(jar.has("aryanzz_social_flow"));assert.equal(jar.get("__Host-aryanzz_social_flow"),jar.get("aryanzz_social_flow"));
  return res;
 }
+const cfConfig=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+for(const provider of ["GITLAB","TWITCH","BITBUCKET"])assert.ok(!cfConfig.includes("AUTH_SOCIAL_"+provider+"_ENABLED"),"Extra providers must not allocate Workers bindings.");
 const config=await send("config");assert.deepEqual(config.body.socialProviders,{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:false,twitch:false,bitbucket:false});
 const guest=await send("guest/bootstrap");assert.equal(guest.body.user.role,"guest");
 const id=guest.body.user.id;await start();
@@ -172,6 +174,23 @@ for(const [provider,n] of [["gitlab",7],["twitch",8],["bitbucket",9]]){
  assert.equal((await send("config","GET",undefined,jar)).body.socialProviders[provider],true);
  const g=await send("guest/bootstrap","GET",undefined,jar);
  profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca00000"+n,email:provider+"@example.test",email_confirmed_at:"2026-12-27",identities:[{provider,identity_data:{email:provider+"@example.test",email_verified:false,full_name:provider+" QA"}}]};
+ if(provider==="gitlab"){
+   await start(jar,"login","",provider);
+   const before=network;
+   newProvidersActive=false;
+   assert.equal((await send("config","GET",undefined,jar)).body.socialProviders[provider],false,"A newly disabled provider is not cached as available.");
+   assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=unavailable$/);
+   assert.equal(network,before,"Disabled live-only provider never exchanges OAuth token.");
+   newProvidersActive=true;
+   await start(jar,"login","",provider);
+   statusUnavailable=true;
+   assert.equal((await send("config","GET",undefined,jar)).body.socialProviders[provider],false,"Confirmed fallback must never enable live-only providers in an outage.");
+   assert.equal((await send("social/start","POST",{provider},jar)).status,503);
+   assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=unavailable$/);
+   assert.equal(network,before,"Settings outage never exchanges OAuth token.");
+   assert.equal((await send("me","GET",undefined,jar)).body.user.role,"guest");
+   statusUnavailable=false;
+ }
  const begun=await start(jar,"login","",provider);
  assert.equal(new URL(begun.body.url).searchParams.get("provider"),provider);
  assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=unverified$/);

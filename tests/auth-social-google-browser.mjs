@@ -21,7 +21,7 @@ const d1 = {
     async run() { return { success: true, meta: { changes: db.prepare(query).run(...values()).changes } }; }
   };
 }};
-const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_GITLAB_ENABLED:"true",AUTH_SOCIAL_TWITCH_ENABLED:"true",AUTH_SOCIAL_BITBUCKET_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
+const env = { AUTH_DB:d1, AUTH_SESSION_SECRET:"d".repeat(64), ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test" };
 globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,"/auth/v1/settings");return Response.json({external:{google:true,github:true,facebook:false,discord:true,azure:true,gitlab:true,twitch:false,bitbucket:true}});};
 const pub = path => readFileSync(new URL("../public/"+path, import.meta.url));
 const html = pub("index.html").toString();

@@ -1189,7 +1189,10 @@ const SOCIAL_LINK_COOKIE="__Host-aryanzz_social_link";
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
 const SOCIAL_PROVIDERS=["google","github","facebook","discord","azure","gitlab","twitch","bitbucket"];
-function socialReady(env,provider){return SOCIAL_PROVIDERS.includes(provider)&&String(env["AUTH_SOCIAL_"+provider.toUpperCase()+"_ENABLED"])==="true"&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
+// Additional providers are opted in through the live Supabase configuration,
+// not through extra Workers bindings (the Free plan has a fixed limit).
+const LIVE_ONLY_SOCIAL_PROVIDERS=new Set(["gitlab","twitch","bitbucket"]);
+function socialReady(env,provider){return SOCIAL_PROVIDERS.includes(provider)&&(LIVE_ONLY_SOCIAL_PROVIDERS.has(provider)||String(env["AUTH_SOCIAL_"+provider.toUpperCase()+"_ENABLED"])==="true")&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
 let providerStatusCache=null;
 async function socialStatuses(env){
  const out=Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,false]));
@@ -1199,10 +1202,12 @@ async function socialStatuses(env){
  // An actual response from Supabase always overrides this fallback, including
  // deliberate deactivation. Unconfigured providers never appear as ready.
  const confirmed=new Set(String(env.AUTH_SOCIAL_CONFIRMED_PROVIDERS||"").split(",").map(p=>p.trim()));
- const fallback=()=>Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,socialReady(env,p)&&confirmed.has(p)]));
+ const fallback=()=>Object.fromEntries(SOCIAL_PROVIDERS.map(p=>[p,socialReady(env,p)&&!LIVE_ONLY_SOCIAL_PROVIDERS.has(p)&&confirmed.has(p)]));
  try{
    const now=Date.now();let current=providerStatusCache;
-   if(!current||current.expires<=now){
+   // Never advertise a live-only provider from the previous settings response.
+   // An outage or deliberate disablement must take effect on the next request.
+   if(!current||current.expires<=now||[...LIVE_ONLY_SOCIAL_PROVIDERS].some(p=>socialReady(env,p))){
      const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/settings",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,accept:"application/json"},signal:AbortSignal.timeout(3500),redirect:"follow"});
      if(!r.ok)return fallback();
      const data=await r.json();if(!data.external||typeof data.external!=="object")return fallback();
@@ -1282,6 +1287,7 @@ async function finishPendingSocialLink(request,env,user,deviceHash){
  await socialSchema(db);
  const row=await db.prepare("SELECT * FROM auth_social_pending_links WHERE link_hash=?1 AND user_id=?2 AND device_hash=?3 AND expires_at>?4").bind(hash,user.id,deviceHash,now).first();
  if(!row||!socialReady(env,row.provider))return {code:"SOCIAL_LINK_EXPIRED",error:"Konfirmasi akun sosial tidak cocok atau kedaluwarsa. Mulai lagi dari tombol masuk sosial."};
+ if(LIVE_ONLY_SOCIAL_PROVIDERS.has(row.provider)&&!(await socialStatuses(env))[row.provider])return {code:"SOCIAL_LINK_UNAVAILABLE",error:"Metode masuk sosial belum tersedia. Coba lagi nanti."};
  const paid=await legacyPaidStatus(env,user.id,deviceHash);
  if(paid!=="paid")return {code:paid==="unknown"?"SOCIAL_LINK_UNAVAILABLE":"SOCIAL_LINK_NOT_REQUIRED",error:paid==="unknown"?"Status paket lama belum dapat dikonfirmasi. Coba lagi nanti.":"Akun ini tidak memerlukan pemulihan paket. Pilih Google, GitHub atau Discord kembali dari Profil."};
  const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(row.email,user.id).first();
@@ -1410,6 +1416,7 @@ async function socialCallback(request,env,setStage=()=>{}){
  if(!flowProvider)return socialStateFailure("expired","flow_provider_missing");
  const provider=flowProvider.provider||"";
  if(!socialReady(env,provider))return socialRedirect("unavailable");
+ if(LIVE_ONLY_SOCIAL_PROVIDERS.has(provider)&&!(await socialStatuses(env))[provider])return socialRedirect("unavailable");
  // Consume exactly one flow atomically. D1 metadata counts database
  // changes, which may include the foreign-key cascade removing its provider
  // row. A valid deletion can therefore report two changes. RETURNING proves
