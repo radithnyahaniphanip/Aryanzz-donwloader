@@ -1,0 +1,79 @@
+// Actual browser fixtures; no live media requests, no protected media ingestion.
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync,statSync} from 'node:fs';
+import {resolve,extname,sep} from 'node:path';
+const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT || 'playwright');
+const root=resolve('public'),origin='https://aryanzz-home-fixture.example';
+const mime={'.js':'application/javascript','.mjs':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
+const browser=await chromium.launch({executablePath:process.env.ARYANZZ_CHROMIUM_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+try{
+ for(const partial of [false,true]){
+  const page=await browser.newPage({viewport:{width:partial?320:390,height:844},isMobile:true});
+  page.setDefaultTimeout(16000);
+  let titleStarted=0,playStarted=0;
+  const pending=[];
+  await page.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.origin!==origin)return route.abort();
+   if(partial&&['/ary-neutral-surfaces.css','/search-session-fix.css','/playlist-workspace.css'].includes(u.pathname))return route.abort();
+   if(['/api/social/search','/api/search'].includes(u.pathname)){
+    titleStarted++;
+    await new Promise(res=>pending.push(res));
+    return route.fulfill({json:{ok:true,results:[{title:'STALE SYNTHETIC TITLE',platform:'youtube',url:'https://www.youtube.com/watch?v=abcdefghijk',searchOnly:true}]}}).catch(()=>{});
+   }
+   if(u.pathname==='/api/playlist/search'||u.pathname==='/api/media/playlist-search'){
+    playStarted++;
+    await new Promise(res=>pending.push(res));
+    return route.fulfill({json:{ok:true,items:[{title:'STALE SYNTHETIC PLAYLIST',url:'https://www.youtube.com/playlist?list=PLFixture0123456789'}]}}).catch(()=>{});
+   }
+   if(u.pathname.startsWith('/api/'))return route.fulfill({json:{ok:true,results:[]}});
+   const file=resolve(root,u.pathname==='/'?'index.html':'.'+u.pathname);
+   if(!file.startsWith(root+sep)||!existsSync(file)||!statSync(file).isFile())return route.fulfill({status:404,body:''});
+   return route.fulfill({contentType:mime[extname(file)]||'application/octet-stream',body:readFileSync(file)});
+  });
+  try{
+   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+   const auth=page.locator('#aryAuthClose');if(await auth.isVisible())await auth.click();
+   await page.waitForFunction(()=>document.getElementById('downloadTitleMode')?.dataset.controlReady==='true');
+   await page.locator('#downloadTitleMode').click();
+   await page.evaluate(()=>window.aryanzzAutoSelectPlatform('all'));
+   const search=page.locator('#titleSearch'),btn=page.locator('#titleSearchBtn');
+   await search.fill('Independent fixture title');await btn.click();
+   await page.waitForFunction(()=>document.getElementById('titleSearchBtn').disabled);
+   for(let i=0;!titleStarted&&i<100;i++)await page.waitForTimeout(50);
+   assert.ok(titleStarted>0);
+   await page.locator('#titleSearchType').selectOption('audio');
+   assert.equal(await btn.isEnabled(),true,'Switching result kinds retires pending work and unlocks search');
+   pending.splice(0).forEach(done=>done());
+   await search.fill('Independent fixture second');await btn.click();
+   await page.locator('#downloadPlaylistMode').click();
+   assert.equal(await btn.isEnabled(),true,'Entering Playlist must not strand Cari button');
+   pending.splice(0).forEach(done=>done());
+   await page.evaluate(()=>window.aryanzzAutoSelectPlatform('youtube'));
+   assert.equal(await page.locator('#playlistModePanel').isVisible(),true);
+   assert.equal(await page.locator('#titleModePanel').isVisible(),false);
+   assert.equal(await page.locator('#linkModePanel').isVisible(),false);
+   await page.locator('#playlistQuery').fill('Independent fixture playlist');
+   await page.locator('#playlistSearchForm').evaluate(f=>f.requestSubmit());
+   await page.waitForFunction(()=>document.getElementById('playlistModePanel').dataset.pending==='true');
+   for(let i=0;!playStarted&&i<100;i++)await page.waitForTimeout(50);
+   assert.ok(playStarted>0);
+   await page.locator('#playlistQuery').fill('https://example.invalid/not-a-playlist');
+   await page.locator('#playlistSearchForm').evaluate(f=>f.requestSubmit());
+   assert.match(await page.locator('#playlistStatus').textContent(),/valid/);
+   pending.splice(0).forEach(done=>done());
+   await page.waitForTimeout(500);
+   assert.match(await page.locator('#playlistStatus').textContent(),/valid/,'Old playlist results cannot overwrite validation');
+   assert.equal(await page.getByText('STALE SYNTHETIC PLAYLIST',{exact:true}).count(),0);
+   const dimensions=await page.locator('#playlistModePanel').evaluate(p=>({w:p.getBoundingClientRect().width,x:p.getBoundingClientRect().right,doc:document.documentElement.clientWidth}));
+   assert.ok(dimensions.w>0&&dimensions.x<=dimensions.doc+1,'Playlist fits viewport');
+   await page.locator('#downloadTitleMode').click();
+   assert.equal(await btn.isEnabled(),true);
+   assert.equal(await page.locator('#titleModePanel').isVisible(),true);
+   assert.equal(await page.locator('#playlistModePanel').isVisible(),false);
+   assert.equal(await page.getByText('STALE SYNTHETIC TITLE',{exact:true}).count(),0);
+   assert.ok(titleStarted>0&&playStarted>0,'Fixture must exercise actual request paths');
+   console.log('PASS home mode races and validation',partial?'partial CSS 320px':'normal 390px');
+  }finally{pending.splice(0).forEach(done=>done());await page.close();}
+ }
+}finally{await browser.close();}
