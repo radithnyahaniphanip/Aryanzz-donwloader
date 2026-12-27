@@ -47,12 +47,12 @@ async function packageGeometry(page,width) {
   return{x:rect.x,y:rect.y,w:rect.width,text:getComputedStyle(e).color,bg:getComputedStyle(e).backgroundImage,cover:cover.getBoundingClientRect().height,cols:getComputedStyle(list).gridTemplateColumns.split(" ").length,overflow:e.scrollWidth>e.clientWidth+2||list.scrollWidth>list.clientWidth+2,items};
  }));
  for(const card of shape){
-  assert.ok(!card.overflow&&card.w>220&&card.cols===2&&card.cover>55,JSON.stringify(card));
+  assert.ok(!card.overflow&&card.w>=100&&card.cols===(width<=520?1:2)&&card.cover>=50,JSON.stringify(card));
   assert.match(card.bg,/rgb\(85, 70, 79\)|rgb\(69, 64, 72\)/);
-  assert.ok(card.items[1].x>card.items[0].x&&Math.abs(card.items[1].y-card.items[0].y)<2,"benefits side by side");
+  if(width<=520)assert.ok(card.items.slice(1).every((item,i)=>item.y>=card.items[i].y+card.items[i].h-1),"benefits remain readable in compact cards");
+  else assert.ok(card.items[1].x>card.items[0].x&&Math.abs(card.items[1].y-card.items[0].y)<2,"benefits side by side");
  }
- if(width<=520)assert.ok(shape.every((c,i)=>i===0||c.y>shape[i-1].y),"full-width readable cards on narrow phones");
- else if(width<=900)assert.ok(shape[0].y===shape[1].y&&shape[0].x<shape[1].x,"two package cards on wider screens");
+ if(width<=900)assert.ok(shape[0].y===shape[1].y&&shape[0].x<shape[1].x&&shape[2].y===shape[3].y&&shape[2].x<shape[3].x&&shape[2].y>shape[0].y,"four package cards occupy two rows of two");
  return shape.map(c=>({w:Math.round(c.w),cols:c.cols,cover:Math.round(c.cover),bg:c.bg}));
 }
 try{
@@ -110,9 +110,10 @@ try{
    await q.locator("#membership"+button).click();
    const boxes=await packageGeometry(q,width);
    if(period==="yearly")before=boxes;
+   assert.ok(await q.locator('#membership').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'no panel overflow');
    const prices=await q.locator("#membershipPlans .ary-membership-plan-price").allTextContents();
    assert.deepEqual(prices,catalog.plans.map(x=>money(x[period+"Price"])));
-   assert.deepEqual(await q.locator("#membershipPlans>.ary-membership-plan").first().locator("li").allTextContents(),catalog.plans[0].periodBenefits[period]);
+   for(let i=0;i<catalog.plans.length;i++)assert.deepEqual(await q.locator('#membershipPlans>.ary-membership-plan').nth(i).locator('li').allTextContents(),catalog.plans[i].periodBenefits[period]);
   }
   assert.ok(!cssReleased,"critical renderer exercised without membership.css");
   if(width===390){
@@ -122,7 +123,7 @@ try{
   }
   releasePayment();await delay(150);
   await ctx.close();
-  console.log("PASS",width,"cold profile retired markup hidden; package catalog before slow config; verified prices, two benefit columns; no CSS flash");
+  console.log("PASS",width,"cold profile retired markup hidden; package catalog before slow config; verified prices, 2x2 package cards; no CSS flash");
  }
  // 3. Cold temporary catalog outage: no invented prices; explicit retry.
  catalogFails=true;const ctx=await createContext(390);
