@@ -266,7 +266,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-st
     const accountButton=$("aryAccountOpen"),accountStatus=$("aryAccountStatus");
     if(accountButton){accountButton.textContent=user?.role==="guest"?"Masuk / Daftar":user?"Akun aktif":"Masuk / Daftar";accountButton.disabled=!!user&&user.role!=="guest";}
     if(accountStatus)accountStatus.textContent=user?.role==="guest"?"Pengunjung":user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Sesi akun belum aktif";
-    const googleLink=$("aryGoogleLink");if(googleLink)googleLink.hidden=!(config?.socialProviders?.google&&user?.role==="member"&&!user?.googleConnected);
+    const googleLink=$("aryGoogleLink");if(googleLink)googleLink.hidden=!(Object.values(config?.socialProviders||{}).some(Boolean)&&user?.role==="member"&&!user?.googleConnected);
     const shortcut=$("aryProfileAccountShortcut");if(shortcut){const registered=!!user&&user.role!=="guest";shortcut.textContent=registered?"Kelola akun":"Masuk / Daftar";shortcut.setAttribute("aria-label",registered?"Lihat pengaturan akun":"Buka akses akun");}
     if (desc) desc.textContent = localOnly ? "ID akun lokal pada browser ini." : "ID akun ARYANZZ.";
     const accountEmail = $("profileAccountEmail"), accountNote = $("profileAccountNote");
@@ -927,11 +927,12 @@ function glassAccountScene(kind){
   }
   window.ARYANZZAccount=Object.freeze({open:openAccount,close:closeAccount,getUser:()=>window.aryanzzAuthUser||null});
   async function beginGoogle(button,intent="login",password=""){
-    if(!config?.socialProviders?.google)return;
+    const provider=button.dataset.socialProvider||button.dataset.socialLink||"google";
+    if(!config?.socialProviders?.[provider])return;
     button.disabled=true;
     try{
       if(intent==="login"&&!window.aryanzzAuthUser?.id){await restoreRegistrationGuest().catch(()=>null);}
-      const result=await post("/api/auth/social/start",{provider:"google",intent,...(intent==="link"?{password}:{})});
+      const result=await post("/api/auth/social/start",{provider,intent,...(intent==="link"?{password}:{})});
       const target=new URL(result.url);
       if(target.origin!=="https://pvyronpfhuirngqvmuhy.supabase.co"||target.pathname!=="/auth/v1/authorize")throw new Error("Tautan Google tidak valid.");
       location.assign(target.href);
@@ -940,14 +941,14 @@ function glassAccountScene(kind){
   function showSocialResult(){
     const url=new URL(location.href),result=url.searchParams.get("social");if(!result)return;
     url.searchParams.delete("social");history.replaceState(history.state,"",url.href);
-    const text={cancelled:"Login Google dibatalkan.",expired:"Sesi Google kedaluwarsa. Silakan coba lagi.",unverified:"Identitas Google belum terverifikasi.",existing:"Akun lama tidak digabung otomatis. Masuk dengan password lama, lalu hubungkan Google dari profil.",device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Google sudah terhubung ke akun lain.",unavailable:"Login Google belum tersedia. Coba lagi nanti."}[result];
+    const text={cancelled:"Proses masuk dibatalkan.",expired:"Sesi masuk kedaluwarsa. Silakan coba lagi.",unverified:"Identitas sosial belum terverifikasi.",existing:"Akun lama tidak digabung otomatis. Masuk dengan password lama, lalu hubungkan akun sosial dari profil.",device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",unavailable:"Metode masuk belum tersedia. Coba lagi nanti."}[result];
     if(text){openAccount("login");say(text,true);}
   }
   async function init() {
     if (!gate) return;
     installPremiumAccountDesign();
-    document.querySelectorAll("[data-ary-google]").forEach(b=>b.addEventListener("click",()=>void beginGoogle(b)));
-    $("aryGoogleLinkForm")?.addEventListener("submit",e=>{e.preventDefault();const input=$("aryGoogleLinkPassword"),password=input.value;input.value="";void beginGoogle(e.currentTarget.querySelector("button"),"link",password);});
+    document.querySelectorAll("[data-social-provider]").forEach(b=>b.addEventListener("click",()=>void beginGoogle(b)));
+    $("aryGoogleLinkForm")?.addEventListener("submit",e=>{e.preventDefault();const input=$("aryGoogleLinkPassword"),password=input.value;input.value="";if(e.submitter)void beginGoogle(e.submitter,"link",password);});
     gate.hidden = true;gate.setAttribute("aria-hidden","true");gate.style.removeProperty("display");
     [["aryRegPassword","aryRegEye"],["aryRegPasswordConfirm","aryRegConfirmEye"],["aryLoginPassword","aryLoginEye"],["aryResetPassword","aryResetEye"],["aryResetPasswordConfirm","aryResetConfirmEye"],["aryLegacyResetPassword","aryLegacyResetEye"],["aryLegacyResetPasswordConfirm","aryLegacyResetConfirmEye"]].forEach(pair => togglePassword(pair[0], pair[1]));
     initStrength("aryRegPassword","aryStrengthBar","aryStrengthLabel"); initStrength("aryResetPassword","aryResetStrengthBar","aryResetStrengthLabel");
@@ -988,7 +989,7 @@ function glassAccountScene(kind){
     } catch(error) {
       if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
     }
-    document.querySelectorAll("[data-ary-google]").forEach(b=>{b.hidden=config.socialProviders?.google!==true;});
+    document.querySelectorAll("[data-social-provider],[data-social-link]").forEach(b=>{b.hidden=config.socialProviders?.[b.dataset.socialProvider||b.dataset.socialLink]!==true;});
     syncRegistrationMode();
     const registerTab = document.querySelector('[data-auth-mode="register"]'); if (registerTab) registerTab.hidden = false;
     const authTabs=$("aryAuthTabs");if(authTabs)authTabs.hidden=false;

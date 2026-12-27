@@ -519,7 +519,7 @@ async function me(request, env) {
     await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?1").bind(await digest(token)).run();
     return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
   }
-  const googleConnected=googleReady(env)&&!!(await env.AUTH_DB.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 AND provider='google' LIMIT 1").bind(row.id).first().catch(()=>null));
+  const googleConnected=SOCIAL_PROVIDERS.some(p=>socialReady(env,p))&&!!(await env.AUTH_DB.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(row.id).first().catch(()=>null));
   return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id)}),googleConnected} });
 }
 async function createLoginName(request,env){
@@ -994,7 +994,23 @@ async function verifyReset(request, env) {
 const SOCIAL_COOKIE="aryanzz_social_flow", SOCIAL_TTL=600000;
 const SOCIAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const SOCIAL_SUPABASE="https://pvyronpfhuirngqvmuhy.supabase.co";
-function googleReady(env){return String(env.AUTH_SOCIAL_GOOGLE_ENABLED)==="true"&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
+const SOCIAL_PROVIDERS=["google","github","facebook"];
+function socialReady(env,provider){return SOCIAL_PROVIDERS.includes(provider)&&String(env["AUTH_SOCIAL_"+provider.toUpperCase()+"_ENABLED"])==="true"&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(String(env.AUTH_SOCIAL_PUBLISHABLE_KEY||""));}
+let providerStatusCache=null;
+async function socialStatuses(env){
+ const out={google:false,github:false,facebook:false};
+ if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p)))return out;
+ try{
+   const now=Date.now();let current=providerStatusCache;
+   if(!current||current.expires<=now){
+     const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/settings",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY},signal:AbortSignal.timeout(5000),redirect:"error"});
+     if(!r.ok)return out;
+     const data=await r.json();current={external:data.external||{},expires:now+90000};providerStatusCache=current;
+   }
+   for(const p of SOCIAL_PROVIDERS)out[p]=socialReady(env,p)&&current.external[p]===true;
+ }catch{}
+ return out;
+}
 function socialCookie(value,age){return SOCIAL_COOKIE+"="+value+"; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age="+age;}
 function socialFlowCookie(request){return (request.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(SOCIAL_COOKIE+"="))?.slice(SOCIAL_COOKIE.length+1)||"";}
 function socialRedirect(result,session=null){
@@ -1006,32 +1022,35 @@ function socialRedirect(result,session=null){
 async function socialSchema(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_identities (provider TEXT NOT NULL,subject TEXT NOT NULL,user_id TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,PRIMARY KEY(provider,subject),FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_flows (flow_hash TEXT PRIMARY KEY,verifier TEXT NOT NULL,device_hash TEXT NOT NULL,session_hash TEXT NOT NULL,link_id TEXT NOT NULL DEFAULT '',expires_at INTEGER NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS auth_social_flow_providers (flow_hash TEXT PRIMARY KEY,provider TEXT NOT NULL,FOREIGN KEY(flow_hash) REFERENCES auth_social_flows(flow_hash) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS auth_social_subject_unique ON auth_social_identities(subject)").run();
 }
 async function socialStart(request,env){
- if(!googleReady(env))return reply({ok:false,code:"SOCIAL_NOT_READY",error:"Login Google belum aktif."},503);
  if(request.headers.get("origin")!==new URL(request.url).origin||new URL(request.url).origin!==SOCIAL_ORIGIN)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak sah."},403);
  if(limited(request,"social-start",8,600000))return reply({ok:false,error:"Terlalu banyak percobaan. Tunggu beberapa menit."},429);
  const b=await bodyOf(request);
- if(b?.provider!=="google")return reply({ok:false,error:"Metode masuk belum tersedia."},400);
+ const provider=String(b?.provider||"");
+ if(!SOCIAL_PROVIDERS.includes(provider))return reply({ok:false,error:"Metode masuk belum tersedia."},400);
+ if(!(await socialStatuses(env))[provider])return reply({ok:false,code:"SOCIAL_NOT_READY",error:"Metode masuk ini belum aktif."},503);
  const deviceHash=await effectiveDeviceHash(request,"",env),token=tokenFrom(request);
  if(!validDeviceHash(deviceHash)||await isDeviceBanned(deviceHash,env))return reply({ok:false,error:"Perangkat belum siap atau akses diblokir."},403);
  let linkId="";
  if(b?.intent==="link"){
    const member=await env.AUTH_DB.prepare("SELECT u.* FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 AND u.role='member' LIMIT 1").bind(await digest(token),Date.now()).first();
    const password=String(b.password||"");
-   if(!member||!password||password.length>128||Number(member.password_iterations)!==ITERATIONS||!equal(await passwordDigest(password,member.password_salt,ITERATIONS),member.password_hash)||await userBan(member.id,env))return reply({ok:false,error:"Masuk dan konfirmasi password akun lama untuk menghubungkan Google."},401);
+   if(!member||!password||password.length>128||Number(member.password_iterations)!==ITERATIONS||!equal(await passwordDigest(password,member.password_salt,ITERATIONS),member.password_hash)||await userBan(member.id,env))return reply({ok:false,error:"Masuk dan konfirmasi password akun lama untuk menghubungkan akun sosial."},401);
    linkId=member.id;
  }
  await socialSchema(env.AUTH_DB);
  const flow=randomHex(32),verifier=randomHex(48),hash=await digest(flow),now=Date.now();
  const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
  await env.AUTH_DB.prepare("DELETE FROM auth_social_flows WHERE expires_at<=?1").bind(now).run();
- await env.AUTH_DB.prepare("INSERT INTO auth_social_flows(flow_hash,verifier,device_hash,session_hash,link_id,expires_at) VALUES(?1,?2,?3,?4,?5,?6)").bind(hash,verifier,deviceHash,await digest(token),linkId,now+SOCIAL_TTL).run();
+ await env.AUTH_DB.batch([env.AUTH_DB.prepare("INSERT INTO auth_social_flows(flow_hash,verifier,device_hash,session_hash,link_id,expires_at) VALUES(?1,?2,?3,?4,?5,?6)").bind(hash,verifier,deviceHash,await digest(token),linkId,now+SOCIAL_TTL),env.AUTH_DB.prepare("INSERT INTO auth_social_flow_providers(flow_hash,provider) VALUES(?1,?2)").bind(hash,provider)]);
  const url=new URL(SOCIAL_SUPABASE+"/auth/v1/authorize");
- url.search=new URLSearchParams({provider:"google",redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",prompt:"select_account"}).toString();
+ url.search=new URLSearchParams({provider,redirect_to:SOCIAL_ORIGIN+"/api/auth/social/callback",code_challenge:challenge,code_challenge_method:"s256",...(provider==="google"?{prompt:"select_account"}:{})}).toString();
  return reply({ok:true,url:url.href},200,{"set-cookie":socialCookie(flow,SOCIAL_TTL/1000),"referrer-policy":"no-referrer"});
 }
-async function socialGoogleUser(code,verifier,env){
+async function socialProviderUser(code,verifier,provider,env){
  const headers={apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,"content-type":"application/json",accept:"application/json"};
  const t=await fetch(SOCIAL_SUPABASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),signal:AbortSignal.timeout(12000),redirect:"error"});
  const data=t.ok?await t.json():null;
@@ -1039,23 +1058,26 @@ async function socialGoogleUser(code,verifier,env){
  const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token},signal:AbortSignal.timeout(12000),redirect:"error"});
  if(!r.ok)return null;
  const u=await r.json(),email=emailOf(u.email);
- const google=Array.isArray(u.identities)&&u.identities.find(i=>i.provider==="google"&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
+ const google=Array.isArray(u.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
  if(!google||!u.email_confirmed_at||!validEmail(email)||!/^[a-f0-9-]{36}$/i.test(u.id||""))return null;
  return {subject:u.id,email,name:String(google.identity_data?.full_name||google.identity_data?.name||email.split("@")[0]).trim().replace(/\s+/g," ").slice(0,80)||"Pengguna ARYANZZ"};
 }
 async function socialCallback(request,env){
- if(!googleReady(env)||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
+ if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p))||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
  const url=new URL(request.url),flow=socialFlowCookie(request),code=url.searchParams.get("code")||"";
  if(!/^[a-f0-9]{64}$/.test(flow)||!code||code.length>512||url.searchParams.has("error"))return socialRedirect("cancelled");
  const db=env.AUTH_DB,hash=await digest(flow),now=Date.now(),deviceHash=await effectiveDeviceHash(request,"",env);
  await socialSchema(db);
  const attempt=await db.prepare("SELECT * FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).first();
  if(!attempt||attempt.device_hash!==deviceHash||attempt.session_hash!==await digest(tokenFrom(request))||await isDeviceBanned(deviceHash,env))return socialRedirect("expired");
+ const flowProvider=await db.prepare("SELECT provider FROM auth_social_flow_providers WHERE flow_hash=?1").bind(hash).first();
+ const provider=flowProvider?.provider||"google";
+ if(!socialReady(env,provider))return socialRedirect("unavailable");
  const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).run();
  if(Number(consumed?.meta?.changes||0)!==1)return socialRedirect("expired");
- const google=await socialGoogleUser(code,attempt.verifier,env);
+ const google=await socialProviderUser(code,attempt.verifier,provider,env);
  if(!google)return socialRedirect("unverified");
- const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.provider='google' AND i.subject=?1 LIMIT 1").bind(google.subject).first();
+ const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
  if(attempt.link_id){
    if(mapped&&mapped.id!==attempt.link_id)return socialRedirect("linked");
@@ -1066,7 +1088,7 @@ async function socialCallback(request,env){
      // a Google account only if that email is not already owned by another local account.
      const conflict=await db.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE AND id<>?2 LIMIT 1").bind(google.email,member.id).first();
      if(conflict)return socialRedirect("existing");
-     try{await db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES('google',?1,?2,?3)").bind(google.subject,member.id,now).run();}catch{return socialRedirect("linked");}
+     try{await db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) VALUES(?1,?2,?3,?4)").bind(provider,google.subject,member.id,now).run();}catch{return socialRedirect("linked");}
    }
    return socialRedirect("connected");
  }
@@ -1083,11 +1105,11 @@ async function socialCallback(request,env){
    const salt=randomHex(16),passwordHash=await passwordDigest(randomHex(48),salt);
    try{
     await db.batch([
-      db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) SELECT 'google',?1,id,?3 FROM auth_users WHERE id=?2 AND role='guest'").bind(google.subject,guest.id,now),
+      db.prepare("INSERT INTO auth_social_identities(provider,subject,user_id,created_at) SELECT ?1,?2,id,?4 FROM auth_users WHERE id=?3 AND role='guest'").bind(provider,google.subject,guest.id,now),
       db.prepare("UPDATE auth_users SET email=?1,full_name=?2,password_salt=?3,password_hash=?4,password_iterations=?5,role='member',updated_at=?6 WHERE id=?7 AND role='guest'").bind(google.email,google.name,salt,passwordHash,ITERATIONS,now,guest.id)
     ]);
    }catch{return socialRedirect("existing");}
-   user=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.provider='google' AND i.subject=?1 AND u.id=?2 AND u.role='member'").bind(google.subject,guest.id).first();
+   user=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 AND u.id=?2 AND u.role='member'").bind(google.subject,guest.id).first();
    if(!user)return socialRedirect("unavailable");
  }
  if(await userBan(user.id,env)||(primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))return socialRedirect("device");
@@ -1118,7 +1140,7 @@ export async function handleAuthRequest(request, env) {
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:registrationReady, emailSandboxMode,
-      publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady, socialProviders:{google:loginReady&&googleReady(env),facebook:false,github:false},
+      publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady, socialProviders:loginReady?await socialStatuses(env):{google:false,facebook:false,github:false},
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
       captchaRequired: loginTurnstileSettings(env).required,
       captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",
