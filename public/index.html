@@ -1885,7 +1885,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <div class="ary-profile-account-actions ary-profile-signin-row">
       <button id="aryAccountOpen" type="button" class="ary-profile2-primary">Masuk / Daftar</button>
       <button id="accountLogout" type="button" class="ary-profile2-secondary" hidden>Keluar akun</button>
-      <span id="aryAccountStatus" role="status">Pengunjung</span>
+      <span id="aryAccountStatus" role="status">Pengunjung</span><details id="aryGoogleLink" hidden><summary>Hubungkan akun Google</summary><form id="aryGoogleLinkForm"><label>Konfirmasi password akun lama<input type="password" id="aryGoogleLinkPassword" autocomplete="current-password" required maxlength="128"></label><button type="submit" class="ary-social-google">Hubungkan Google</button><small role="status" id="aryGoogleLinkStatus"></small></form></details>
     </div>
     <div class="ary-profile2-device-footer">
       <button class="ary-profile2-text-button" id="deviceClearHistory" type="button">Hapus riwayat perangkat</button>
@@ -2221,6 +2221,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
     </div>
     <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
      <div class="ary-auth-form-heading"><b>Buat akun baru</b><small>Semua pengguna dapat mendaftar. Akun baru disimpan ke database server.</small></div>
+     <button type="button" class="ary-social-google" data-ary-google hidden><svg viewBox="0 0 48 48" width="21" height="21" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.63-.15-3.19-.38-4.71H24v9.02h12.94c-.58 2.96-2.24 5.47-4.76 7.15l7.73 6C44.42 37.83 46.98 31.73 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59a14.39 14.39 0 0 1 0-9.18l-7.98-6.19a24.05 24.05 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.98l-7.73-6c-2.15 1.44-4.92 2.29-8.18 2.29-6.26 0-11.57-4.23-13.47-9.72l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Lanjutkan dengan Google</span></button>
      <label for="aryRegName">Nama lengkap
       <input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="name" placeholder="Masukkan nama lengkap" required>
      </label>
@@ -2242,6 +2243,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
     </form>
     <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
      <div class="ary-auth-form-heading"><b>Selamat datang kembali</b><small>Masuk untuk menyambungkan akun dan data aplikasi kamu.</small></div>
+     <button type="button" class="ary-social-google" data-ary-google hidden><svg viewBox="0 0 48 48" width="21" height="21" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.63-.15-3.19-.38-4.71H24v9.02h12.94c-.58 2.96-2.24 5.47-4.76 7.15l7.73 6C44.42 37.83 46.98 31.73 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59a14.39 14.39 0 0 1 0-9.18l-7.98-6.19a24.05 24.05 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.98l-7.73-6c-2.15 1.44-4.92 2.29-8.18 2.29-6.26 0-11.57-4.23-13.47-9.72l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Lanjutkan dengan Google</span></button>
      <label for="aryLoginIdentifier">Nama pengguna atau email
       <input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="Nama pengguna atau email" required>
      </label>

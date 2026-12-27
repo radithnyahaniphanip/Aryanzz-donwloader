@@ -12,6 +12,9 @@ on:
       - 'public/guest-access.js'
       - 'src/auth.js'
       - 'tests/auth-signup-recovery-browser.mjs'
+      - 'tests/auth-social-google-sqlite.mjs'
+      - 'tests/auth-social-google-browser.mjs'
+      - 'migrations/0019_social_google.sql'
       - '.github/workflows/auth-signup-recovery-pr-qa.yml'
 permissions:
   contents: read
@@ -32,3 +35,7 @@ jobs:
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
       - name: Verify signup, recovery and login against isolated D1 data
         run: node tests/auth-signup-recovery-browser.mjs
+      - name: Verify shared Google PKCE, isolated accounts and mobile controls
+        run: |
+          node tests/auth-social-google-sqlite.mjs
+          node tests/auth-social-google-browser.mjs
