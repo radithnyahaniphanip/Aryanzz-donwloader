@@ -477,18 +477,10 @@ const arrow=document.createElement("span");arrow.setAttribute("aria-hidden","tru
 const label=document.createElement("span");label.textContent="Semua alat";
 back.append(arrow,label);
 const controls=document.createElement("div");controls.className="ary-tools-back-controls";
-// Existing bookmarked in-site tools still open safely. Keep a compact
-// direct link to the dedicated public site for the standalone local tools.
-const standalone=document.createElement("a");standalone.className="ary-tool-standalone-link";standalone.target="_blank";standalone.rel="noopener noreferrer";standalone.setAttribute("aria-label","Buka alat versi website terpisah");standalone.title="Buka website alat";standalone.hidden=true;standalone.style.cssText="align-items:center;justify-content:center;width:38px;min-height:38px;border-radius:12px;color:inherit;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);text-decoration:none;vertical-align:middle;margin-inline-end:6px";standalone.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
 controls.append(back);backbar.append(crumb,controls);root.insertBefore(backbar,root.firstChild);
 function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
  backbar.hidden=!active||document.body.dataset.view!=="tool";
- const slug=String(document.body.dataset.aryToolSlug||"");
- const direct=/^[a-z0-9-]+$/.test(slug)&&document.body.dataset.view==="tool"&&(slug.startsWith("lab-")||["v1LightTools","qrTools","securityTools","fileHash","pdfTools"].includes(active?.id));
- standalone.hidden=!direct;standalone.style.display=direct?"inline-flex":"none";
- if(direct){standalone.href="https://aryanzz-tools.aryanz.workers.dev/tools/"+slug;if(!standalone.isConnected)controls.prepend(standalone);}
- else if(standalone.isConnected){standalone.remove();standalone.removeAttribute("href");}
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
  // The observer covers this backbar too. Replacing identical text nodes
  // would schedule another observer batch forever and stall route startup.
