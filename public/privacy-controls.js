@@ -48,7 +48,7 @@ function build(){
  const markStatus=(id,label,tone)=>{const node=$(id);node.textContent=label;node.parentElement.dataset.tone=tone};
  function paintAccount(){
   const user=window.aryanzzAuthUser;
-  if(user&&!user.localOnly&&!user.guest&&String(user.role||"").toLowerCase()!=="guest")markStatus("aryPrivacyAccount","Akun masuk","good");
+  if(user?.id&&!user.localOnly&&!user.guest&&String(user.role||"").toLowerCase()!=="guest")markStatus("aryPrivacyAccount","Akun masuk","good");
   else if(user?.localOnly)markStatus("aryPrivacyAccount","Akun lokal","warn");
   else markStatus("aryPrivacyAccount","Pengunjung","neutral");
  }
@@ -60,9 +60,11 @@ function build(){
   paintAccount();
   markStatus("aryPrivacyServer","Memeriksa…","pending");
   const refresh=$("aryPrivacyRefreshSecurity");refresh.disabled=true;
-  securityCheck=(async()=>{
+  $("aryPrivacySecurityNote").textContent="Memeriksa perlindungan…";
+  securityCheck=Promise.resolve().then(async()=>{
+   const controller=new AbortController();const deadline=setTimeout(()=>controller.abort(),8500);
    try{
-    const response=await fetch("/api/security/status",{cache:"no-store",redirect:"error",headers:{accept:"application/json"},signal:AbortSignal.timeout(8500)});
+    const response=await fetch("/api/security/status",{cache:"no-store",redirect:"error",headers:{accept:"application/json"},signal:controller.signal});
     const data=await response.json();
     const reported=response.ok&&new URL(response.url,location.href).origin===location.origin&&data?.security?.active===true;
     // Check observed response headers, not the server's claim or aggregate
@@ -80,8 +82,8 @@ function build(){
    }catch{
     markStatus("aryPrivacyServer","Tidak dapat diperiksa","warn");
     $("aryPrivacySecurityNote").textContent="Pemeriksaan tidak selesai. Coba lagi saat jaringan stabil.";
-   }finally{refresh.disabled=false;securityCheck=null;}
-  })();
+   }finally{clearTimeout(deadline);}
+  }).finally(()=>{refresh.disabled=false;securityCheck=null});
   return securityCheck;
  }
  $("aryPrivacyRefreshSecurity").addEventListener("click",()=>{void checkSecurity()});
