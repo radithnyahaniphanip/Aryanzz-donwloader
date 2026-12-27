@@ -19,7 +19,9 @@ async function getJSON(url,fetcher,signal,options={}){
  if(signal?.aborted)cancel();else signal?.addEventListener?.("abort",cancel,{once:true});
  let r;
  try{
-  r=await fetcher(String(url),{...options,headers:{accept:"application/json","user-agent":"ARYANZZ/2 open media catalog",...options.headers},redirect:"error",signal:controller.signal});
+  // The production Worker predates fetch_redirect_error. Manual mode
+  // rejects every 3xx via !r.ok below, without following a redirect.
+  r=await fetcher(String(url),{...options,headers:{accept:"application/json","user-agent":"ARYANZZ/2 open media catalog",...options.headers},redirect:"manual",signal:controller.signal});
  }catch(error){
   clearTimeout(timer);signal?.removeEventListener?.("abort",cancel);
   throw Error(controller.signal.aborted?"source_timeout":error?.name==="TypeError"?"source_request_type":"source_network");
@@ -117,7 +119,7 @@ async function oceanVideos(query,fetcher,signal){
  }
  return rows.slice(0,8);
 }
-export async function discoverOpenMedia(request,{fetcher=fetch}={}){
+export async function discoverOpenMedia(request,{fetcher=(...args)=>fetch(...args)}={}){
  if(request.method!=="POST")return out({ok:false,error:"Gunakan POST."},405);
  let body;try{body=await request.json();}catch{return out({ok:false,error:"Permintaan tidak valid."},400);}
  const query=txt(body.query,121),kind=body.kind;

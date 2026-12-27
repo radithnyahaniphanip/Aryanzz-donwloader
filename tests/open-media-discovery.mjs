@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {discoverOpenMedia} from "../src/open-media-discovery.js";
 const rv={id:"rov-test",attributes:{title:"Video segment from DIVE09 recorded for 15 seconds",description:"recorded footage_TEST_ROVHD.mov recorded by the HD camera on the ROV at Wentworth Seamount between 1 m and 2 m. Keywords include: OCTOPUS;",links:[{linkUrl:"https://www.ncei.noaa.gov/data/oceans/oer/video/EX/Video/DIVE/Compressed/EX_ROVHD_Low.mp4"}]}};
 const fetcher=async(raw,options)=>{
+ assert.equal(options.redirect,"manual");
  const u=new URL(raw);
  if(u.hostname==="api.openverse.org"){
   assert.equal(u.searchParams.get("q"),"cat");assert.equal(u.searchParams.get("license"),"cc0,pdm");
@@ -32,4 +33,6 @@ assert.equal((await find("unrelated","audio")).length,0);
 assert.equal((await discoverOpenMedia(request("https://example.com","video"),{fetcher})).status,400);
 const noSignal=await discoverOpenMedia({method:"POST",json:async()=>({query:"cat",kind:"image"})},{fetcher});assert.equal((await noSignal.json()).results.length,1,"Worker without incoming request signal still searches");
 const denied=await discoverOpenMedia(request("cat","image"),{fetcher:async()=>new Response("denied",{status:403})});assert.deepEqual((await denied.json()).providers.map(p=>p.reason),["source_http_403","source_http_403"]);
+let redirects=0;
+const redirect=await discoverOpenMedia(request("cat","image"),{fetcher:async(url,options)=>{redirects++;assert.equal(options.redirect,"manual");return new Response(null,{status:302,headers:{location:"https://untrusted.example/"}});}});assert.deepEqual((await redirect.json()).providers.map(p=>p.reason),["source_http_302","source_http_302"]);assert.equal(redirects,2,"Never follow an upstream redirect");
 console.log("PASS dynamic source filtering, exact query, CC0, rights, ordered chapter playlist, false results and raw video policy; metadata only");
