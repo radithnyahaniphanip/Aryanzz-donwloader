@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import path from "node:path";
+const root=fileURLToPath(new URL("../public/",import.meta.url));
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
+const MIME={".js":"text/javascript",".css":"text/css",".html":"text/html",".json":"application/json",".svg":"image/svg+xml",".webp":"image/webp",".woff2":"font/woff2",".wav":"audio/wav"};
+const server=createServer(async(req,res)=>{try{
+ const url=new URL(req.url,"http://fixture.invalid"),p=url.pathname;
+ if(p.startsWith("/api/")){
+  let data={ok:true,items:[],results:[],data:[]};
+  if(p==="/api/auth/config")data={ok:true,ready:true,registrationReady:true,socialProviders:{google:true,github:true,discord:true}};
+  if(p==="/api/auth/me"||p==="/api/auth/guest/bootstrap")data={ok:true,user:{id:"ARY-QAFX123",role:"guest",age:24}};
+  if(p==="/api/membership/catalog")data={ok:true,plans:[]};
+  if(p==="/api/membership/me")data={ok:true,user:{id:"ARY-QAFX123"},membership:{tier:"free",status:"free"},orders:[]};
+  if(p==="/api/membership/payment-config")data={ok:true,identityReady:true,checkoutEnabled:false};
+  res.writeHead(200,{"content-type":"application/json"}).end(JSON.stringify(data));return;
+ }
+ const name=p==="/"||p.startsWith("/tools")?"index.html":p==="/effects-animation"?"effects-animation.html":p==="/panduan"?"panduan.html":p.slice(1);
+ const file=path.resolve(root,name);if(!file.startsWith(root))throw Error("invalid fixture path");
+ const b=await readFile(file);res.setHeader("content-type",MIME[path.extname(file)]||"application/octet-stream");
+ res.end(name.endsWith(".html")?b.toString().replaceAll("__ARYANZZ_VERSION__","2.0.8900"):b);
+}catch{res.statusCode=404;res.end("not found")}});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const PREF="aryanzz.button-effect.v1";
+const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+async function onlyFixture(ctx){await ctx.route("**/*",r=>r.request().url().startsWith(origin)||r.request().url().startsWith("blob:")?r.continue():r.abort())}
+await onlyFixture(context);
+const select=async(p,id)=>{await p.bringToFront();await p.locator('[data-effect="'+id+'"]').click({force:true});await p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id)};
+const activeEffect=async(p,id)=>p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id);
+const waitLayer=async(p,id)=>p.waitForFunction(id=>document.querySelector("#aryGlobalEffectLayer")?.dataset.effectId===String(id),id);
+try{
+ const studio=await context.newPage();await studio.goto(origin+"/effects-animation");
+ await studio.locator("#effectsGrid .effect-card").first().waitFor();
+ assert.equal(await studio.locator("#effectsGrid .effect-card").count(),100);
+ assert.equal(await studio.evaluate(()=>window.ARYANZZClickEffects.catalogSize),100);
+ assert.equal(await studio.locator("#clearGlobalEffect").isDisabled(),true);
+ const main=await context.newPage();await main.goto(origin);
+ await main.waitForFunction(()=>window.ARYANZZClickEffects&&window.ARYANZZWorkspaceNavigation);
+ assert.equal(await main.locator("#aryEffectHome").count(),0,"Beranda CTA removed");
+ await main.bringToFront();await main.locator('nav [data-nav="allTools"]').click({force:true});
+ await main.locator("#aryEffectMenu").waitFor({state:"visible"});
+ assert.equal(await main.locator("#aryEffectMenu").getAttribute("href"),"/effects-animation","Alat entry preserved");
+ await main.locator('nav [data-nav="home"]').click({force:true});
+ await main.locator("#home").waitFor({state:"visible"});
+ assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0,"no animation before selection");
+ // All 100 selections are made by actual UI clicks. Every selected effect is
+ // subsequently activated by a trusted actual Beranda navigation button click.
+ const nav=main.locator('nav [data-nav="home"]');
+ const label=await nav.innerText();
+ for(let id=1;id<=100;id++){
+  await select(studio,id);
+  await main.bringToFront();await activeEffect(main,id);await nav.click({force:true});
+  await waitLayer(main,id);
+  const result=await main.evaluate(()=>{const l=document.querySelector("#aryGlobalEffectLayer");return {id:Number(l.dataset.effectId),shape:l.dataset.effectShape,path:l.dataset.effectPath,particles:l.querySelectorAll(".fxparticle").length,passive:getComputedStyle(l).pointerEvents,animations:document.querySelector('nav [data-nav="home"]').getAnimations().map(a=>a.effect.getTiming().duration)}});
+  assert.equal(result.id,id);assert.equal(result.passive,"none");assert.ok(result.path);
+  if(id<=90){assert.ok(result.particles>0&&result.particles<=90&&result.shape!=="ui",JSON.stringify(result))}
+  else{assert.equal(result.shape,"ui");assert.equal(result.particles,0);assert.ok(result.animations.includes(650),JSON.stringify(result))}
+  assert.equal(await nav.innerText(),label,"actual button label untouched");if(id%20===0)console.log("Verified selected effects",id,"/ 100");
+ }
+ console.log("PASS 100 actual selected effects activate main Beranda button; 90 real particle variants / 10 real button WAAPI motions");
+ // Preference survives refresh and a distinct independently served same-origin landing page.
+ await studio.bringToFront();await studio.locator("#intensity").press("End");
+ await studio.reload();await studio.waitForFunction(()=>window.ARYANZZClickEffects?.getSelection()?.id===100);
+ assert.equal(await studio.locator("#intensity").inputValue(),"3");assert.match(await studio.locator("#globalEffectStatus").innerText(),/Morph Pill/);
+ const guide=await context.newPage();await guide.goto(origin+"/panduan");
+ await guide.waitForFunction(()=>window.ARYANZZClickEffects?.getSelection()?.id===100);
+ assert.equal(await guide.evaluate(()=>window.ARYANZZClickEffects.getSelection().intensity),3);
+ await guide.close();
+ await main.bringToFront();await main.reload();await activeEffect(main,100);
+ // Test-only native/custom controls verify that the renderer does not touch
+ // actual business actions. No backend calls are made by this fixture.
+ await main.evaluate(()=>{const host=document.createElement("div");host.id="effectsQaControls";host.style.cssText="position:fixed;top:8px;left:8px;z-index:10000000;background:#454048;padding:6px;display:grid;gap:4px";host.innerHTML='<button id="effectsQaNative">Normal button</button><button id="effectsQaDisabled" disabled>Disabled</button><div id="effectsQaAriaDisabled" role="button" aria-disabled="true" tabindex="0">ARIA disabled</div><div id="effectsQaCustom" role="button" tabindex="0">ARIA keyboard</div><p id="effectsQaOutside">Outside</p><form id="effectsQaForm"><button id="effectsQaSubmit" type="submit">Submit</button></form>';document.body.append(host);window.effectsQa={native:0,custom:0,submit:0};host.querySelector("#effectsQaNative").addEventListener("click",()=>effectsQa.native++);host.querySelector("#effectsQaCustom").addEventListener("keydown",e=>{if(e.key==="Enter")effectsQa.custom++});host.querySelector("#effectsQaForm").addEventListener("submit",e=>{e.preventDefault();effectsQa.submit++})});
+ const noLayer=()=>main.waitForFunction(()=>!document.querySelector("#aryGlobalEffectLayer"));
+ await noLayer();await main.locator("#effectsQaOutside").click({force:true});assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);
+ await main.locator("#effectsQaDisabled").click({force:true});assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);
+ await main.locator("#effectsQaAriaDisabled").click({force:true});assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);
+ await main.evaluate(()=>document.querySelector("#effectsQaNative").click());assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);assert.equal(await main.evaluate(()=>effectsQa.native),1);
+ await main.locator("#effectsQaNative").press("Enter");await waitLayer(main,100);assert.equal(await main.evaluate(()=>effectsQa.native),2);await noLayer();
+ await main.locator("#effectsQaNative").press("Space");await waitLayer(main,100);assert.equal(await main.evaluate(()=>effectsQa.native),3);await noLayer();
+ await main.locator("#effectsQaCustom").press("Enter");await waitLayer(main,100);assert.equal(await main.evaluate(()=>effectsQa.custom),1);await noLayer();
+ await main.locator("#effectsQaSubmit").click({force:true});await waitLayer(main,100);assert.equal(await main.evaluate(()=>effectsQa.submit),1);await noLayer();
+ assert.equal(await main.locator("#effectsQaNative").innerText(),"Normal button");
+ // Site preference and OS reduction disable rendering, without changing
+ // selected IDs or trigger semantics. Explicit clear turns off future effects.
+ await studio.bringToFront();await studio.locator("#motionToggle").click({force:true});await main.bringToFront();
+ await main.waitForFunction(()=>document.body.dataset.motion==="off");
+ await main.locator("#effectsQaNative").click({force:true});assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);
+ await studio.bringToFront();await studio.locator("#motionToggle").click({force:true});await main.bringToFront();await main.waitForFunction(()=>document.body.dataset.motion==="on");
+ await main.locator("#effectsQaNative").click({force:true});await waitLayer(main,100);await noLayer();
+ await studio.bringToFront();await studio.locator("#clearGlobalEffect").click({force:true});
+ await main.bringToFront();await main.waitForFunction(()=>window.ARYANZZClickEffects.getSelection()===null);await main.locator("#effectsQaNative").click({force:true});assert.equal(await main.locator("#aryGlobalEffectLayer").count(),0);
+ const reduced=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce",serviceWorkers:"block"});await onlyFixture(reduced);
+ await reduced.addInitScript(key=>localStorage.setItem(key,JSON.stringify({id:1,intensity:3})),PREF);
+ const r=await reduced.newPage();await r.goto(origin);await r.waitForFunction(()=>window.ARYANZZClickEffects?.getSelection()?.id===1);
+ await r.locator('nav [data-nav="home"]').click({force:true});assert.equal(await r.locator("#aryGlobalEffectLayer").count(),0);
+ await reduced.close();
+ console.log("PASS preference persistence across reload and standalone guide; disabled/outside/programmatic clicks ignored; keyboard+form action preserved; finite cleanup, site+OS reduce and clear work");
+}finally{await context.close();await browser.close();await new Promise(r=>server.close(r))}
