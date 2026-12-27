@@ -3,6 +3,8 @@ import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:"playwright");
 import worker from "../src/index.js";
+import {MembershipStore} from "../src/membership-store.js";
+const frameCatalog=await(await new MembershipStore({storage:{}},{}).fetch(new Request("https://fixture.invalid/api/membership/catalog"))).json();
 
 const assets=(path)=>readFileSync(new URL("../public/"+path,import.meta.url));
 const origin="https://aryanzz.test";
@@ -43,7 +45,7 @@ try{
       "/api/ai/status":{ready:true,providers:{auto:true,aryanzz:true}},
       "/api/ai/wallet":{balance:100,membership:{active:false}},
       "/api/ai/threads":{threads:[{id:"local-preview",title:"Fixture preview"}]},
-      "/api/membership/catalog":{plans:[]},
+      "/api/membership/catalog":frameCatalog,
       "/api/membership/me":{membership:{tier:"pro",status:"active"}},
       "/api/search":{results:[{url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ",title:"Local media candidate"}]},
       "/api/ai/thread":{thread:{id:"local-preview"},messages:[{role:"assistant",id:"fixture-code",content:code}]}
