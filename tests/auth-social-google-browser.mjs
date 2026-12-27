@@ -159,6 +159,10 @@ try {
   assert.equal(await linkPage.locator("#aryAuthGate").isVisible(),false,"Paid recovery is a choice, not a forced password page");
   await linkPage.locator("#arySocialRecoveryActions button").filter({hasText:"Pulihkan paket lama"}).click();
   await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
+  assert.equal(await linkPage.locator("#aryAuthTitle").innerText(),"Pulihkan paket lama");
+  assert.equal(await linkPage.locator("#aryRecoveryGlyph").isVisible(),true);
+  assert.equal(await linkPage.locator("#aryCreateSocialAccount").innerText(),"Lanjut tanpa memulihkan");
+  assert.equal(await linkPage.locator("#aryCreateSocialAccount").isVisible(),true);
   assert.equal(await linkPage.locator("#aryLoginIdentifier").isVisible(),false);
   assert.equal(await linkPage.locator("#aryLoginPassword").isVisible(),true);
   await linkPage.reload();await linkPage.locator("#arySocialRecoveryActions").waitFor();
@@ -171,6 +175,52 @@ try {
   assert.equal(await linkPage.locator("#arySocialResult").count(),0,"Stale paid-recovery notice is gone after authenticated login.");
   assert.equal(await linkPage.locator("#arySocialRecoveryActions").count(),0);
   await linkContext.close();
+  // A locally instrumented widget confirms the compact/full-width rendering
+  // variant and that no login request is made without a challenge token.
+  // We never ask a human or the real Turnstile service to solve anything.
+  const captchaContext=await browser.newContext({viewport:{width:320,height:852},isMobile:true,hasTouch:true});
+  await captchaContext.addInitScript(()=>{
+    window.qaCaptchaRenders=[];
+    window.turnstile={
+      render(target,options){
+        window.qaCaptchaRenders.push({size:options.size,action:options.action,width:target.clientWidth});
+        const child=document.createElement("div");child.style.width=options.size==="compact"?"150px":"300px";child.style.height=options.size==="compact"?"140px":"65px";child.textContent="Local CAPTCHA placeholder";target.append(child);return "fixture-id";
+      },remove(){},reset(){}
+    };
+  });
+  await captchaContext.route("**/api/auth/config",route=>route.fulfill({json:{ok:true,ready:true,registrationReady:true,publicAccess:true,captchaRequired:true,captchaSiteKey:"fixture-only-site-key",socialProviders:{google:true,github:true,discord:true}}}));
+  let captchaLoginCalls=0;
+  await captchaContext.route("**/api/auth/login",route=>{captchaLoginCalls++;return route.fulfill({status:403,json:{ok:false,code:"LOGIN_CAPTCHA_REQUIRED"}});});
+  const captchaPage=await captchaContext.newPage();
+  await captchaPage.goto(base+"/tools/my-profile");
+  await captchaPage.locator("#aryAccountOpen").waitFor();
+  await captchaPage.evaluate(()=>window.aryanzzAuthReady);
+  assert.equal(await captchaPage.evaluate(()=>window.qaCaptchaRenders.length),0,"No challenge in closed dialog");
+  await captchaPage.locator("#aryAccountOpen").click();
+  await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===1);
+  const narrow=await captchaPage.evaluate(()=>window.qaCaptchaRenders[0]);
+  assert.equal(narrow.action,"aryanzz_login");assert.equal(narrow.size,"compact");assert(narrow.width>0&&narrow.width<300,"Compact widget for measured sub-300px card");
+  await captchaPage.locator("#aryLoginIdentifier").fill("legacy.fixture");
+  await captchaPage.locator("#aryLoginPassword").fill("CaptchaFixture!2026");
+  await captchaPage.locator("#aryLoginSubmit").click();
+  await captchaPage.locator("#aryAuthMessage").filter({hasText:"Selesaikan verifikasi keamanan terlebih dahulu."}).waitFor();
+  assert.equal(captchaLoginCalls,0);
+  await captchaPage.locator("#aryAuthClose").click();
+  await captchaPage.setViewportSize({width:393,height:852});
+  await captchaPage.locator("#aryAccountOpen").click();
+  await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===2);
+  const phone=await captchaPage.evaluate(()=>window.qaCaptchaRenders[1]);
+  assert.equal(phone.action,"aryanzz_login");assert(phone.width>0);
+  assert.equal(phone.size,phone.width<300?"compact":"flexible","Choose widget configuration by real available card width, not viewport width");
+  await captchaPage.locator("#aryAuthClose").click();
+  await captchaPage.setViewportSize({width:1440,height:852});
+  await captchaPage.locator("#aryAccountOpen").click();
+  await captchaPage.waitForFunction(()=>window.qaCaptchaRenders.length===3);
+  const desktop=await captchaPage.evaluate(()=>window.qaCaptchaRenders[2]);
+  assert.equal(desktop.action,"aryanzz_login");assert(desktop.width>=300,"Wide recovery card can fit flexible Turnstile");
+  assert.equal(desktop.size,"flexible");
+  await captchaContext.close();
+  console.log("PASS responsive CAPTCHA options, no accidental login without token; measured compact "+narrow.width+"px at 320, "+phone.size+" "+phone.width+"px at 393 and flexible "+desktop.width+"px on wide desktop (local widget fixture).");
   console.log("PASS password-only pending social link UI, reload and explicit submission.");
   console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
   console.log("PASS Google button: login and signup, 320/393/1440 widths, direct OAuth navigation without filling password; concurrent social-provider clicks blocked; provider mocked.");
