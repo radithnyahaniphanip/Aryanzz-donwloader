@@ -8,6 +8,7 @@
     catalog: null,
     catalogVerified: false,
     membership: { tier: "free", planName: "Free", status: "free" },
+    membershipOwnerId: "",
     orders: [],
     period: "monthly",
     selectedPlan: null,
@@ -1283,14 +1284,19 @@
     if (!result.response.ok || !result.data.ok || foreignAccount) {
       state.identityReady = false;
       state.checkoutEnabled=false;
-      if(foreignAccount){
+      if(foreignAccount||(state.membershipOwnerId&&state.membershipOwnerId!==currentId)){
         state.membership={tier:"free",planName:"Free",status:"free"};
+        state.membershipOwnerId="";
         state.orders=[];renderOrders();renderCart();
       }
       renderAccount();
+      // Profile independently checks the account ID on this event. Without
+      // notification it could retain a previous Pro status after rejection.
+      window.dispatchEvent(new CustomEvent("aryanzz:membership-updated",{detail:{tier:"free",billingPeriod:"monthly",status:"unavailable"}}));
       return false;
     }
     state.identityReady = true;
+    state.membershipOwnerId=result.data?.user?.id||currentId;
     state.membership = result.data.membership || state.membership;
     state.orders = Array.isArray(result.data.orders) ? result.data.orders : [];
     window.dispatchEvent(new CustomEvent("aryanzz:membership-updated", {detail:{tier: state.membership.tier || "free",billingPeriod:state.membership.billingPeriod || "monthly",status:state.membership.status || "free"}}));
