@@ -1234,7 +1234,7 @@ html body #home#home>.v89-welcome #aryHeroReplay#aryHeroReplay:is(:hover,:active
 </style>
 <style id="arySupportEditorialPremium">
 /* Inline information surfaces: first paint stays complete on unstable networks. */
-#home#home .ary-home-helpzone{width:100%;min-width:0;max-width:100%;margin:22px 0;display:grid;gap:16px;box-sizing:border-box}
+#home#home .ary-home-helpzone{grid-column:1/-1!important;align-self:start;width:100%;min-width:0;max-width:100%;margin:22px 0;display:grid;gap:16px;box-sizing:border-box;container-type:inline-size}
 html[data-ary-ui="glass"] body #home#home .ary-helpzone-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px;min-width:0}
 html[data-ary-ui="glass"] body #home#home .ary-helpzone-heading .section-kicker{display:block;color:#e9bea0!important;font-size:10px!important;letter-spacing:.12em;font-weight:800}
 html[data-ary-ui="glass"] body #home#home .ary-helpzone-heading h2{font-size:clamp(19px,4.5vw,25px)!important;line-height:1.25!important;margin:5px 0 0!important;color:#faf4ed!important;letter-spacing:-.04em;font-weight:760}
@@ -1296,6 +1296,7 @@ html[data-ary-ui="glass"] body #toolsArea#toolsArea :is(#about#about,#help#help)
 html[data-ary-ui="glass"] body #toolsArea#toolsArea :is(#about#about,#help#help).ary-editorial-redesign .ary-editorial-action.secondary{background:#51444e!important;color:#f5e1d3!important;border-color:#a18a94!important}
 html[data-ary-ui="glass"] body #toolsArea#toolsArea :is(#about#about,#help#help).ary-editorial-redesign :is(summary,.ary-editorial-action):focus-visible{outline:3px solid #e9bea0!important;outline-offset:2px!important}
 html[data-ary-ui="glass"] body #toolsArea#toolsArea :is(#about#about,#help#help).ary-editorial-redesign .ary-editorial-footer{margin:0 0 8px!important;padding:12px!important;color:#f1e4da!important;border-color:#a18a9466!important;font-size:11px!important}
+@container (max-width:740px){#home#home :is(.ary-home-support,.ary-home-download-guides .ary-seo-guide-grid){grid-template-columns:minmax(0,1fr)!important}}
 @media(max-width:960px){#home#home :is(.ary-home-support,.ary-home-download-guides .ary-seo-guide-grid){grid-template-columns:minmax(0,1fr)!important}html[data-ary-ui="glass"] body #home#home .ary-home-support .ary-support-card{min-height:67px!important;padding:10px 12px!important}html[data-ary-ui="glass"] body #home#home .ary-home-download-guides .ary-seo-guide-card{min-height:70px!important;padding:9px 11px!important}}
 @media(max-width:560px){#home#home .ary-home-helpzone{gap:12px;margin:18px 0}#home#home .ary-home-download-guides{padding:12px!important}#home#home .ary-home-download-guides .ary-seo-guides-head{display:block}#home#home .ary-home-download-guides .ary-seo-guides-head p{margin-top:6px!important}html[data-ary-ui="glass"] body #toolsArea#toolsArea #about#about.ary-editorial-redesign .ary-about-grid{grid-template-columns:1fr!important}html[data-ary-ui="glass"] body #toolsArea#toolsArea :is(#about#about,#help#help).ary-editorial-redesign .ary-editorial-action{flex:1 1 180px}}
 @media(prefers-reduced-motion:reduce){#home#home .ary-home-helpzone :is(a,button){transition:none!important;animation:none!important;transform:none!important}}
