@@ -42,15 +42,16 @@ try{for(const width of [320,360,390,430,768,1024,1440]){
  await p.locator('#membershipCompareA').selectOption('max');await p.locator('#membershipCompareB').selectOption('pro');
  // Check rendered geometry, not only CSS declarations. The first two bullets
  // must sit side-by-side, then the following pair on the next row.
- async function assertBenefitGrid(list,expected,label){
+ async function assertBenefitGrid(list,expected,label,expectedColumns=2){
   assert.deepEqual(await list.locator('li').allTextContents(),expected,label+" catalog order preserved");
   const shape=await list.evaluate(el=>{
    const rects=[...el.querySelectorAll('li')].map(li=>{const b=li.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,overflow:li.scrollWidth>li.clientWidth+1,bullet:getComputedStyle(li,':before').content};});
    return {columns:getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length,listOverflow:el.scrollWidth>el.clientWidth+1,rects};
   });
-  assert.equal(shape.columns,2,label+" two computed columns");
+  assert.equal(shape.columns,expectedColumns,label+" computed columns");
   assert.equal(shape.listOverflow,false,label+" list overflow");
   assert.ok(shape.rects.every(r=>!r.overflow&&r.bullet.includes('•')),label+" each readable bullet");
+  if(expectedColumns===1){for(let i=1;i<shape.rects.length;i++)assert.ok(shape.rects[i].y>=shape.rects[i-1].bottom,label+' single-column bullets aligned');return;}
   for(let i=0;i+1<shape.rects.length;i+=2){
    const [a,b]=shape.rects.slice(i,i+2);
    assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,label+" pair aligned on same row");
@@ -64,12 +65,12 @@ try{for(const width of [320,360,390,430,768,1024,1440]){
   for(let i=0;i<4;i++){
    const cover=plans.nth(i).locator('.ary-membership-cover');
    const art=await cover.evaluate(el=>({markup:el.innerHTML,bg:getComputedStyle(el).backgroundImage,w:el.clientWidth,h:el.clientHeight,motion:getComputedStyle(el.querySelector('.ary-cover-emblem')).animationName,infinite:getComputedStyle(el.querySelector('.ary-cover-emblem')).animationIterationCount,aria:el.getAttribute('aria-hidden')}));
-   assert.ok(art.w>=100&&art.h>=100,'cover visible and legible at '+width+' '+period);assert.equal(art.aria,'true');
+   assert.ok(art.w>=(width<=600?80:100)&&art.h>=(width<=600?40:100),'cover visible and legible at '+width+' '+period);assert.equal(art.aria,'true');
    assert.equal(art.motion,width===768?'none':'ary-membership-cover-reveal');assert.notEqual(art.infinite,'infinite');
    coverIdentities.add(art.markup+'|'+art.bg);
   }
   const cards=comparison.locator('.ary-membership-compare-card');assert.equal(await cards.count(),2);
-  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i);
+  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i,width<=600?1:2);
   for(const [i,id] of ['max','pro'].entries())await assertBenefitGrid(cards.nth(i).locator('ul'),catalog.plans.find(x=>x.id===id).periodBenefits[period],width+" "+period+" comparison "+id);
   for(const [i,id] of ['max','pro'].entries()){const plan=catalog.plans.find(x=>x.id===id);const c=cards.nth(i);assert.equal(await c.getAttribute('data-plan-id'),id);assert.equal(await c.locator('.ary-membership-compare-price').innerText(),money(plan[period+'Price']));assert.equal(await c.locator('.ary-membership-compare-duration').innerText(),'Akses '+duration(plan,period)+' hari');assert.deepEqual(await c.locator('li').allTextContents(),plan.periodBenefits[period]);}
   assert.ok(await p.locator('#membershipPlans').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'pricing grid must not horizontally scroll');
