@@ -39,10 +39,20 @@ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefin
 try{for(const width of [320,393,430]){
  const ctx=await b.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  // Simulate a failed newest visual stylesheet, not an account or network bypass.
- await ctx.route('**/*',r=>!r.request().url().startsWith(origin)||r.request().url().includes('/ary-neutral-surfaces.css')?r.abort():r.continue());
+ await ctx.route('**/*',r=>!r.request().url().startsWith(origin)||/\/(ary-neutral-surfaces|auth-gate)\.css(?:\?|$)/.test(r.request().url())?r.abort():r.continue());
  const p=await ctx.newPage();await p.goto(origin+'/tools/my-profile?social=expired');await p.locator('#profile').waitFor({state:'visible'});
  const colors=await p.evaluate(()=>({body:getComputedStyle(document.body).backgroundColor,nav:getComputedStyle(document.querySelector('nav.nav [data-nav].active')).backgroundColor,profile:getComputedStyle(document.querySelector('#profile')).backgroundColor,home:document.querySelector('#home').getBoundingClientRect().height,critical:!!document.querySelector('#aryGlassCriticalShell')}));
  assert.equal(colors.body,'rgb(56, 52, 59)');assert.match(colors.nav,/^rgba?\(233, 190, 160(?:, [\d.]+)?\)$/);assert.equal(colors.home,0);assert.equal(colors.critical,true);
- console.log('PASS',width,'warm shell on OAuth return with latest visual CSS unavailable',colors);
+ await p.waitForFunction(()=>window.ARYANZZAccount);
+ await p.evaluate(()=>window.ARYANZZAccount.open('login'));
+ await p.locator('#aryLoginForm').waitFor({state:'visible'});
+ for(const mode of ['login','register']){
+  if(mode==='register')await p.locator('#aryAuthTabs [data-auth-mode="register"]').click();
+  const form=p.locator(mode==='login'?'#aryLoginForm':'#aryRegisterForm');
+  await form.waitFor({state:'visible'});
+  const authColors=await form.evaluate(el=>({main:getComputedStyle(el.closest('.ary-auth-main')).backgroundColor,tab:getComputedStyle(document.querySelector('#aryAuthTabs button.active')).backgroundColor,input:getComputedStyle(el.querySelector('input:not([type=hidden])')).backgroundColor,submit:getComputedStyle(el.querySelector('.ary-auth-submit')).backgroundColor}));
+  assert.equal(authColors.main,'rgb(69, 64, 72)');assert.equal(authColors.tab,'rgb(233, 190, 160)');assert.equal(authColors.input,'rgb(56, 52, 59)');assert.equal(authColors.submit,'rgb(233, 190, 160)');
+ }
+ console.log('PASS',width,'warm OAuth return, login and signup with visual CSS unavailable',colors);
  await ctx.close();
 }}finally{await b.close();await new Promise(r=>server.close(r))}
