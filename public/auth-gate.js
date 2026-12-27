@@ -433,7 +433,7 @@ function glassAccountScene(kind){
     paintPendingSocialLink(paidLink);
   }
   let compactMembershipEpoch=0;
-  let profileNewSlotRequested=false;
+  let profileNewSlotRequested=false,profileSwitchActive=false;
   function paintCompactProfile(user){
     const shell=$("aryCompactProfile");if(!shell)return;
     const member=!!user&&!user.guest&&user.role!=="guest";
@@ -442,7 +442,9 @@ function glassAccountScene(kind){
     const avatar=$("aryCompactAvatar");if(avatar){const initials=String(user?.fullName||user?.username||"A").trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();avatar.textContent=initials||"A";avatar.hidden=!member;}
     $("aryCompactHandle").textContent=member?(user.username?"@"+user.username:"Akun ARYANZZ"):(profileNewSlotRequested?"Pilih akun sosial untuk membuat akun baru. Paket lama tetap tersimpan.":"Lanjutkan dengan akun sosial.");
     $("aryAccountOpen").textContent="Pulihkan paket lama";
-    const social=$("aryProfileSocial");if(social)social.hidden=member||![...social.querySelectorAll("button")].some(b=>!b.hidden);
+    const social=$("aryProfileSocial");if(social)social.hidden=(member&&!profileSwitchActive)||![...social.querySelectorAll("button")].some(b=>!b.hidden);
+    const switchButton=$("aryCompactSwitch");if(switchButton){switchButton.hidden=!member;switchButton.setAttribute("aria-expanded",String(member&&profileSwitchActive));}
+    const switchHint=$("aryCompactSwitchHint");if(switchHint)switchHint.hidden=!member||!profileSwitchActive;
     const mark=$("aryGlassProfileMark");if(mark)mark.textContent=member?(String(user.fullName||"").trim().charAt(0)||"✦").toUpperCase():"✦";
     $("aryAccountOpen").hidden=member;
     $("aryAccountOpen").disabled=false;
@@ -478,7 +480,15 @@ function glassAccountScene(kind){
     installProfileSocial(shell.querySelector("#aryCompactAccess"));
     const security=shell.querySelector("#aryCompactSecurityBody");
     for(const node of [$("aryLoginNameSetup"),profile.querySelector(".ary-account-danger-zone")])if(node)security.append(node);
-    if($("accountLogout"))shell.querySelector("#aryCompactLogout").append($("accountLogout"));
+    if($("accountLogout")){
+      const controls=shell.querySelector("#aryCompactLogout"),button=document.createElement("button"),hint=document.createElement("p"),style=document.createElement("style");
+      button.id="aryCompactSwitch";button.type="button";button.textContent="Ganti akun";button.setAttribute("aria-controls","aryProfileSocial");button.setAttribute("aria-expanded","false");
+      hint.id="aryCompactSwitchHint";hint.hidden=true;hint.textContent="Maksimal 3 akun tambahan per browser. Akun yang sudah terhubung tetap bisa digunakan.";
+      controls.append(button,$("accountLogout"));shell.querySelector("#aryCompactAccess").append(hint);
+      style.textContent="#aryCompactLogout:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px!important}#aryCompactLogout>button{min-width:0!important;width:100%!important;min-height:48px!important;margin:0!important;white-space:normal!important}#aryCompactSwitch{border:1px solid #f4c9b35c!important;border-radius:14px!important;background:linear-gradient(145deg,#f4c9b330,#af90ba1c)!important;color:#fff0dd!important;font-weight:750!important}#aryCompactSwitchHint{font-size:.78rem;line-height:1.5;margin:0;color:inherit;opacity:.85}#aryCompactSwitchHint[hidden]{display:none!important}";
+      document.head.append(style);
+      button.addEventListener("click",()=>{profileSwitchActive=!profileSwitchActive;profileNewSlotRequested=false;clearSocialNotice();paintCompactProfile(window.aryanzzAuthUser||null);if(profileSwitchActive)$("aryProfileSocial")?.querySelector("button:not([hidden])")?.focus({preventScroll:true});});
+    }
     // The deletion dialog needs to sit outside the disclosure, but keep it in
     // the compact subtree so the original modal handlers continue to work.
     if($("aryAccountDeleteDialog"))shell.append($("aryAccountDeleteDialog"));
@@ -1166,9 +1176,10 @@ function glassAccountScene(kind){
     unavailable:"Metode masuk belum tersedia. Coba lagi nanti.",provider:"Penyedia akun menolak proses masuk. Silakan coba lagi.",
     exchange:"Kode masuk tidak berhasil diproses. Mulai masuk dari profil kembali.",
     link_required:"Masuk sosial berhasil diverifikasi. Jika ingin menghubungkan paket ARYANZZ dari akun lama, pulihkan secara terpisah. Kamu juga dapat melanjutkan dengan akun sosial baru.",
+    switch_limit:"Batas 3 akun tambahan pada browser ini tercapai. Masuk dengan akun yang sudah terhubung.",
     session:"Browser tidak membawa sesi awal yang cocok. Buka ARYANZZ di tab Chrome yang sama, lalu mulai masuk kembali dari Profil. Jangan pindah aplikasi atau mode Samaran.",
     age:"Konfirmasi usia diperlukan untuk melanjutkan masuk. Kembali ke halaman pemeriksaan usia, lalu mulai proses masuk kembali.",
-    success:"Berhasil masuk ke akun.",connected:"Akun sosial berhasil terhubung."
+    success:"",connected:"Akun sosial berhasil terhubung."
   });
   function pendingSocialResult(){
     const result=new URL(location.href).searchParams.get("social");
@@ -1180,7 +1191,8 @@ function glassAccountScene(kind){
     const url=new URL(location.href);if(result!=="link_required"){url.searchParams.delete("social");history.replaceState(history.state,"",url.href);}
     const member=!!window.aryanzzAuthUser?.id&&!window.aryanzzAuthUser.guest&&window.aryanzzAuthUser.role!=="guest"&&!window.aryanzzAuthUser.localOnly;
     if(["success","connected"].includes(result)&&!member)result="session";
-    const successful=["success","connected"].includes(result);
+    if(result==="success"){profileSwitchActive=false;clearSocialNotice();return;}
+    const successful=result==="connected";
     const message=socialResultMessages[result],profile=$("aryCompactProfile")||$("aryAccountOpen")?.parentElement;
     if(profile){
       let notice=$("arySocialResult");
@@ -1234,7 +1246,7 @@ function glassAccountScene(kind){
     $("accountLogout")?.addEventListener("click", async () => {
       try { await post("/api/auth/logout", {}); } catch {}
       try { localStorage.removeItem(SESSION_KEY); } catch {}
-      setUser(null);closeAccount();mode("login");
+      profileSwitchActive=false;setUser(null);closeAccount();mode("login");
       if(window.ARYANZZGuestAccess?.restoreGuest){try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}}
       say("Kamu sudah keluar dari akun.");
     });
