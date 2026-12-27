@@ -98,7 +98,8 @@ try{
    await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).click();
    const progress=result.locator(".download-progress-meta");
    await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:12000});
-   const received=Number((await progress.textContent()).match(/Total (\d+)%/)?.[1]);
+   const received=Number(await result.locator(".progress-track").getAttribute("aria-valuenow"));
+   assert.match(await progress.textContent(),/Terunduh\s+[\d.,]+\s+\w+\s*\/\s*[\d.,]+\s+\w+/,"Byte progress must be visible during input download");
    assert.ok(received>0&&received<=50);
    assert.equal(scenario.receives,1);
    assert.equal(downloads.length,0,"No native save before the source arrives");
@@ -120,7 +121,7 @@ try{
     execFileSync("ffmpeg",["-v","error","-xerror","-err_detect","explode","-i",file,"-f","null","-"]);
     assert.match(await progress.textContent(),/320 kbps terverifikasi.*browser/);
     assert.equal(downloads.length,1);
-    console.log("PASS real Android Chromium + WASM: actual 320 kbps Chrome file, "+bytes.length+" bytes, "+proof.frames+" frames, full native FFmpeg decode.");
+    console.log("PASS real "+engine+" + WASM: actual 320 kbps browser file, "+bytes.length+" bytes, "+proof.frames+" frames, full native FFmpeg decode.");
    }else{
     await result.getByRole("button",{name:"Coba lagi",exact:true}).waitFor({state:"visible",timeout:45000});
     assert.equal(downloads.length,0,"A corrupt source must not produce native output or fallback");
