@@ -282,7 +282,7 @@ body{background-color:var(--ary-app-bg)}
 <link rel="stylesheet" href="/workspace-home.css?v=__ARYANZZ_VERSION__">
 
 <link rel="stylesheet" href="/wa-quote-generator.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
-<link rel="stylesheet" href="/workspace-library.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
+<link rel="stylesheet" href="/workspace-library.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-navigation.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/apify-catalog.css?v=__ARYANZZ_VERSION__">
 
@@ -544,6 +544,25 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <link rel="stylesheet" href="/workspace-identities.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ary-neutral-surfaces.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/tool-scene-motion.css?v=__ARYANZZ_VERSION__">
+<style id="aryLibraryOwnerCritical">
+/* Bound inline SVGs and keep failed feature scripts honest while production
+   embeds both exact dedicated stylesheets. No account, network or data writes. */
+#history .ary-library-mark{min-width:0;max-width:60px}
+#history .ary-library-mark svg{width:34px;height:34px;max-width:100%;display:block}
+#owner #ownerCover{position:relative;overflow:hidden}
+#owner .ary-owner-glass-model{width:min(100%,500px);height:100%;max-height:min(100%,250px);display:block;pointer-events:none}
+#owner .ary-owner2-titles,#owner #ownerHandle,#owner #ownerAvatar:not([data-custom-artwork="yes"]){display:none!important}
+#owner :is(#ownerLinkEditor,#securityCenter,#ownerEditProfile)[hidden],#owner .ary-owner2-stats>div[hidden]{display:none!important}
+#history .ary-library-view[hidden]{display:none!important}
+#toolsArea #history .ary-surface-load-state,#toolsArea #owner .ary-surface-load-state{box-sizing:border-box;margin:12px 0;padding:14px;border:1px solid #81717c;border-radius:14px;color:#faf4ed!important;background:#454048!important;font-size:13px;line-height:1.5}
+#toolsArea #history .ary-surface-load-state p,#toolsArea #owner .ary-surface-load-state p{color:#ded5d0!important;margin:0 0 10px;line-height:1.5}
+#toolsArea #history .ary-surface-retry,#toolsArea #owner .ary-surface-retry{min-height:44px;padding:8px 12px;color:#392b29!important;background:#e9bea0!important;border:0;border-radius:10px;font-weight:800}
+#toolsArea #history .ary-surface-error,#toolsArea #owner .ary-surface-error{display:none}
+html[data-ary-library-runtime="ready"] #aryLibraryLoadState,html[data-ary-owner-runtime="ready"] #aryOwnerLoadState{display:none!important}
+html:not([data-ary-library-runtime="ready"]) #toolsArea #history.ary-library-panel.active :is(.ary-library-stats,.ary-library-switch,.ary-library-toolbar,.ary-library-view,.ary-library-backup,.ary-library-note,.ary-library-advanced-backup){display:none!important}
+html[data-ary-library-runtime="error"] #toolsArea #history .ary-surface-loading,html[data-ary-owner-runtime="error"] #toolsArea #owner .ary-surface-loading{display:none!important}
+html[data-ary-library-runtime="error"] #toolsArea #history .ary-surface-error,html[data-ary-owner-runtime="error"] #toolsArea #owner .ary-surface-error{display:block!important}
+</style>
 <style id="aryGlassCriticalShell">
 /* Same palette as the authoritative Glass skin; no stale blue fallback. */
 html[data-ary-ui="glass"] {background:#38343b!important;color-scheme:dark;--ary-comfort-canvas:#38343b;--ary-comfort-accent:#e9bea0;--ary-comfort-raised:#4c454e}
@@ -2239,7 +2258,8 @@ html[data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allToo
   <p id="aryMembersAccessNotice" class="ary-members-empty">Dashboard daftar ID dan perangkat hanya ditampilkan untuk Admin. Kamu tetap bisa mengatur izin data perangkat sendiri di atas.</p>
 </div>
 <div class="panel card ary-library-panel" id="history">
-  <div class="ary-library-hero"><div><span class="section-kicker">KOLEKSI PRIBADI</span><h2>Pustaka</h2><p>Riwayat dan favorit di perangkat ini.</p></div><div class="ary-library-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 4h4"/></svg></div></div>
+  <div class="ary-library-hero"><div><span class="section-kicker">KOLEKSI PRIBADI</span><h2>Pustaka</h2><p>Riwayat dan favorit di perangkat ini.</p></div><div class="ary-library-mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 4h4"/></svg></div></div>
+  <div id="aryLibraryLoadState" class="ary-surface-load-state" role="status" aria-live="polite"><p class="ary-surface-loading">Memuat Pustaka lokal…</p><p class="ary-surface-error">Pustaka belum dapat dimuat. Koleksi lokal tetap tersimpan.</p><button type="button" class="ary-surface-retry" onclick="location.reload()">Muat ulang halaman</button></div>
   <div class="ary-library-stats"><div><b id="aryLibraryHistoryCount">0</b><span>Riwayat</span></div><div><b id="aryLibraryFavoriteCount">0</b><span>Favorit</span></div><div><span class="ary-library-storage"><i></i>Lokal</span></div></div>
   <div class="ary-library-switch" role="tablist" aria-label="Kategori pustaka">
     <button type="button" class="active" id="aryLibraryHistoryTab" role="tab" aria-selected="true" aria-controls="aryLibraryHistoryView">◷ Riwayat <span id="aryLibraryHistoryBadge">0</span></button>
@@ -2546,7 +2566,7 @@ html[data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allToo
   <div class="ary-owner2-shell">
     <main class="ary-owner2-main">
       <section class="ary-owner2-hero">
-        <div class="ary-owner2-cover" id="ownerCover"><span class="ary-owner2-cover-glow"></span><span class="ary-owner2-cover-grid"></span><svg class="ary-owner-glass-model" viewBox="0 0 500 280" aria-hidden="true"><defs><linearGradient id="ary-owner-g-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0c6"/><stop offset=".33" stop-color="#b18f9c"/><stop offset=".68" stop-color="#795766"/><stop offset="1" stop-color="#cb967a"/></linearGradient><linearGradient id="ary-owner-g-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5dfd8" stop-opacity=".62"/><stop offset=".55" stop-color="#c48caa" stop-opacity=".16"/><stop offset="1" stop-color="#e9bea0" stop-opacity=".5"/></linearGradient><radialGradient id="ary-owner-g-glow"><stop stop-color="#e9bea0" stop-opacity=".65"/><stop offset="1" stop-color="#e9bea0" stop-opacity="0"/></radialGradient><filter id="ary-owner-g-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter></defs><ellipse cx="260" cy="240" rx="142" ry="20" fill="#25212b" opacity=".6" filter="url(#ary-owner-g-shadow)"/><ellipse class="g-ring" cx="250" cy="140" rx="194" ry="101" transform="rotate(-17 250 140)" stroke="#e4c5b379" stroke-width="1" fill="none"/><ellipse cx="250" cy="140" rx="170" ry="75" transform="rotate(22 250 140)" stroke="#f0d0cd47" stroke-width="1" fill="none"/><circle cx="252" cy="141" r="124" fill="url(#ary-owner-g-glow)" opacity=".52"/><g class="g-core"><path d="M250 30 352 86v108l-102 56-102-56V86z" fill="url(#ary-owner-g-metal)" fill-opacity=".7" stroke="#f5d9c9" stroke-opacity=".66" stroke-width="1.7"/><path d="M250 43 340 93v94l-90 50-90-50V93z" fill="url(#ary-owner-g-glass)" stroke="#fff4"/><path d="M250 30v111l102 53M148 86l102 55 102-55M250 141l-102 53" fill="none" stroke="#fff7" stroke-width="1.2"/><rect x="198" y="87" width="108" height="108" rx="35" fill="#49404c" fill-opacity=".72" stroke="#f5d4bd9e" stroke-width="2" transform="rotate(-7 252 141)"/><text x="251" y="166" fill="#f5d3b8" font-size="75" text-anchor="middle" font-weight="800" font-family="system-ui">A</text></g><circle cx="104" cy="127" r="4" fill="#ffefd3"/><circle cx="381" cy="102" r="4" fill="#fff1df" opacity=".84"/></svg></div>
+        <div class="ary-owner2-cover" id="ownerCover"><span class="ary-owner2-cover-glow"></span><span class="ary-owner2-cover-grid"></span><svg class="ary-owner-glass-model" width="500" height="280" viewBox="0 0 500 280" aria-hidden="true"><defs><linearGradient id="ary-owner-g-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0c6"/><stop offset=".33" stop-color="#b18f9c"/><stop offset=".68" stop-color="#795766"/><stop offset="1" stop-color="#cb967a"/></linearGradient><linearGradient id="ary-owner-g-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5dfd8" stop-opacity=".62"/><stop offset=".55" stop-color="#c48caa" stop-opacity=".16"/><stop offset="1" stop-color="#e9bea0" stop-opacity=".5"/></linearGradient><radialGradient id="ary-owner-g-glow"><stop stop-color="#e9bea0" stop-opacity=".65"/><stop offset="1" stop-color="#e9bea0" stop-opacity="0"/></radialGradient><filter id="ary-owner-g-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter></defs><ellipse cx="260" cy="240" rx="142" ry="20" fill="#25212b" opacity=".6" filter="url(#ary-owner-g-shadow)"/><ellipse class="g-ring" cx="250" cy="140" rx="194" ry="101" transform="rotate(-17 250 140)" stroke="#e4c5b379" stroke-width="1" fill="none"/><ellipse cx="250" cy="140" rx="170" ry="75" transform="rotate(22 250 140)" stroke="#f0d0cd47" stroke-width="1" fill="none"/><circle cx="252" cy="141" r="124" fill="url(#ary-owner-g-glow)" opacity=".52"/><g class="g-core"><path d="M250 30 352 86v108l-102 56-102-56V86z" fill="url(#ary-owner-g-metal)" fill-opacity=".7" stroke="#f5d9c9" stroke-opacity=".66" stroke-width="1.7"/><path d="M250 43 340 93v94l-90 50-90-50V93z" fill="url(#ary-owner-g-glass)" stroke="#fff4"/><path d="M250 30v111l102 53M148 86l102 55 102-55M250 141l-102 53" fill="none" stroke="#fff7" stroke-width="1.2"/><rect x="198" y="87" width="108" height="108" rx="35" fill="#49404c" fill-opacity=".72" stroke="#f5d4bd9e" stroke-width="2" transform="rotate(-7 252 141)"/><text x="251" y="166" fill="#f5d3b8" font-size="75" text-anchor="middle" font-weight="800" font-family="system-ui">A</text></g><circle cx="104" cy="127" r="4" fill="#ffefd3"/><circle cx="381" cy="102" r="4" fill="#fff1df" opacity=".84"/></svg></div>
         <div class="ary-owner2-identity">
           <div class="ary-owner2-avatar" id="ownerAvatar">A</div>
           <div class="ary-owner2-identity-content">
@@ -2561,13 +2581,14 @@ html[data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allToo
           </div>
         </div>
         <div class="ary-owner2-stats">
-          <div><b id="ownerToolsCount">13</b><span>ALAT &amp; FITUR</span></div>
-          <div><b id="ownerHistoryCount">0</b><span>RIWAYAT</span></div>
+          <div><b id="ownerToolsCount">—</b><span>ALAT &amp; FITUR</span></div>
+          <div hidden><b id="ownerHistoryCount">0</b><span>RIWAYAT</span></div>
           <div><b>FREE</b><span>AKSES PLATFORM</span></div>
         </div>
       </section>
       <section class="ary-owner2-social-section">
         <div class="ary-owner2-section-heading"><div><h2>Kanal Resmi</h2></div><p>Temukan kanal dan ruang pengembangan resmi.</p></div>
+        <div id="aryOwnerLoadState" class="ary-surface-load-state" role="status" aria-live="polite"><p class="ary-surface-loading">Memuat kanal resmi…</p><p class="ary-surface-error">Sebagian kanal belum dapat dimuat.</p><button type="button" class="ary-surface-retry" onclick="location.reload()">Muat ulang halaman</button></div>
         <div class="ary-owner2-social-grid">
           <a class="ary-owner2-social-card" data-owner-link="whatsapp" aria-label="Hubungi pemilik melalui WhatsApp" aria-disabled="true"><span class="ary-owner2-social-icon ary-owner2-wa">✆</span><span class="ary-owner2-social-copy"><b>WhatsApp</b><small class="owner-social-action">Chat WhatsApp</small></span><span class="ary-owner2-social-arrow">↗</span></a>
 
@@ -2642,7 +2663,7 @@ html[data-ary-glass-palette="custom"] body #toolsArea#toolsArea #allTools#allToo
 <script src="/workspace-home.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-layout.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/toolbox-100.js?v=__ARYANZZ_VERSION__"></script>
-<script src="/workspace-library.js?v=__ARYANZZ_VERSION__"></script>
+<script src="/workspace-library.js?v=__ARYANZZ_VERSION__" defer onerror="document.documentElement.dataset.aryLibraryRuntime='error'"></script>
 <script src="/tool-model-covers.js?v=__ARYANZZ_VERSION__"></script><script src="/tool-scene-motion.js?v=__ARYANZZ_VERSION__"></script><script src="/workspace-tools.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/ai-preview-runtime.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/apk-source-parser.js?v=__ARYANZZ_VERSION__" defer></script>
@@ -2831,7 +2852,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 },{once:true});
 
 </script><script src="/link-bypass.js?v=94.0" defer></script><script src="/audio-studio.js?v=92.5" defer></script><script src="/media-studio.js?v=92.0" defer></script>
-<script src="/download-queue.js?v=92.0" defer></script><script src="/local-utility-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/image-studio.js?v=81.5" defer></script><script src="/advanced.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/link-media-kinds.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/motion-studio.js?v=__ARYANZZ_VERSION__" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/download-queue.js?v=92.0" defer></script><script src="/local-utility-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/image-studio.js?v=81.5" defer></script><script src="/advanced.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer onerror="document.documentElement.dataset.aryOwnerRuntime='error'"></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/link-media-kinds.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/motion-studio.js?v=__ARYANZZ_VERSION__" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer id="aryTitleController"></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>

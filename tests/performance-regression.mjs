@@ -8,6 +8,7 @@ const network=read("../public/network-mode.js");
 const serviceWorker=read("../public/sw.js");
 const auth=read("../src/auth.js");
 const html=read("../public/index.html");
+const inlineTheme=read("../scripts/inline-release-theme.mjs");
 const checks=[
  ["Fast link inspection is opt-in at the backend and deep fallback remains available",server.includes('fast:body?.fast===true')&&server.includes('const fast=options.fast===true')&&server.includes('fast?5500:')],
  ["Fast social-link provider success skips slow enrichment, but full mode retains the old fallback",server.includes('if(key==="instagram"&&!fast)')&&server.includes('if(key==="tiktok"&&!isTikTokPhotoRoute){')&&server.includes("if(!fast)await enrichTikTokDuration(normalized,canonicalUrl)")&&server.includes('tikwmFallbackMediaInfo')],
@@ -27,11 +28,12 @@ const checks=[
    serviceWorker.includes("versionedAsset=SHELL.includes(u.pathname+u.search)")&&serviceWorker.includes("const cached=await proof?.cache.match(e.request);")&&serviceWorker.includes("if(cached)return cached;")],
  ["Private APIs and HTML remain network-first despite static cache optimization",
    serviceWorker.includes('if(u.pathname.startsWith("/api/"))return;')&&serviceWorker.includes('e.request.mode==="navigate"')&&serviceWorker.includes('new Request(e.request,{cache:"no-store"})')],
- ["Secondary styles never delay first render while the final Beranda stylesheet stays blocking",
-   ["audio-studio.css","media-studio.css","download-queue.css","image-studio.css","membership.css","workspace-library.css","workspace-tools.css","toolbox-100.css"].every(file=>{
+ ["Secondary non-critical styles never delay first render while the final Beranda stylesheet stays blocking",
+   ["audio-studio.css","media-studio.css","download-queue.css","image-studio.css","membership.css","workspace-tools.css","toolbox-100.css"].every(file=>{
      const escaped=file.replaceAll(".","\\.");
      return new RegExp('<link rel="stylesheet" href="/'+escaped+'\\?[^"]+" media="print" onload="this.media=\\\'all\\\'"').test(html);
    })&&html.includes('<link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">')],
+ ["Owner and Pustaka styles are embedded at their original cascade position (no deferred dependency)",["owner.css","workspace-library.css"].every(file=>inlineTheme.includes('"'+file+'"')&&html.includes('<link rel="stylesheet" href="/'+file+'?v=__ARYANZZ_VERSION__">'))],
  ["D1 moderation checks are concurrent and enforce account, device and linked device-slot bans",
    auth.includes("const [lockOwner,deviceBanned,lineageBan]=await Promise.all([")&&auth.includes("if(!lockOwner&&!deviceBanned&&!lineageBan)return null;")],
  ["Mobile PWA navigation has a bounded timeout and cached offline-first recovery when a workers.dev request stalls",

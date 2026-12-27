@@ -1,0 +1,34 @@
+name: Pustaka and Pemilik cold network mobile QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/index.html'
+      - 'public/workspace-library.*'
+      - 'public/owner.*'
+      - 'public/workspace-identities.css'
+      - 'scripts/inline-release-theme.mjs'
+      - 'tests/library-owner-cold-functional-browser.mjs'
+      - '.github/workflows/library-owner-cold-mobile-qa.yml'
+permissions:
+  contents: read
+jobs:
+  cold-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned mobile test harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa_dir="$RUNNER_TEMP/aryanzz-library-owner-qa"
+          npm install --prefix "$qa_dir" --no-save playwright@1.62.1 @sparticuz/chromium@158.0.1
+          chromium_path="$(node --input-type=module -e "import chromium from '$qa_dir/node_modules/@sparticuz/chromium/build/index.js'; process.stdout.write(await chromium.executablePath())")"
+          echo "PLAYWRIGHT_MODULE=$qa_dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - name: Test actual Pustaka and Pemilik routes across cold-network failures
+        run: node tests/library-owner-cold-functional-browser.mjs
