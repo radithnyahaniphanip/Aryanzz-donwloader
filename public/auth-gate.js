@@ -126,7 +126,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:not([data-recove
       if(epoch!==loginCaptchaEpoch||gate?.hidden||$("aryLoginForm")?.hidden)return;
       if(loginCaptchaWidgetId===null){
         loginCaptchaWidgetId=api.render(target,{
-          sitekey:config.captchaSiteKey,theme:"dark",size:recoveryActive()&&target.clientWidth>0&&target.clientWidth<300?"compact":"flexible",
+          sitekey:config.captchaSiteKey,theme:"dark",size:gate?.dataset?.recoveryOnly==="true"&&target.clientWidth>0&&target.clientWidth<300?"compact":"flexible",
           action:"aryanzz_login",retry:"never",
           "refresh-expired":"manual",
           callback:token=>{
