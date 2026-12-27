@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {handleAuthRequest,moderationGate} from "../src/auth.js";
 import worker from "../src/index.js";
+import {MembershipStore} from "../src/membership-store.js";
 let handler=handleAuthRequest;
 import {readFileSync} from "node:fs";
 const db=new DatabaseSync(":memory:");
@@ -42,6 +43,11 @@ const d1={
  }
 };
 const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",AUTH_SOCIAL_GOOGLE_ENABLED:"true",AUTH_SOCIAL_GITHUB_ENABLED:"true",AUTH_SOCIAL_FACEBOOK_ENABLED:"true",AUTH_SOCIAL_DISCORD_ENABLED:"true",AUTH_SOCIAL_AZURE_ENABLED:"true",AUTH_SOCIAL_CONFIRMED_PROVIDERS:"google,github",AUTH_SOCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+// Real private DO code, memory storage. No payment provider call or charge.
+const paymentFixture=new Map();
+const membershipStore=new MembershipStore({storage:{get:async key=>paymentFixture.get(key)}},{});
+let paymentUnavailable=false;
+env.MEMBERSHIP_STORE={idFromName:name=>name,get:()=>({fetch:request=>paymentUnavailable?Promise.resolve(Response.json({ok:false},{status:503})):membershipStore.fetch(request)})};
 const cookieJar=new Map(),origin="https://aryanzz-donwloader.aryanz.workers.dev";
 function captureCookies(response){
  for(const raw of response.headers.getSetCookie?.()||[]){
@@ -287,7 +293,10 @@ const oldGuest=await send("guest/bootstrap","GET",undefined,oldDevice);
 const oldPassword="ExistingMember!2026";
 const oldClaim=await send("guest/claim","POST",{fullName:"Existing Member QA",username:"qa.linkmember",password:oldPassword,passwordConfirm:oldPassword},oldDevice);
 assert.equal(oldClaim.status,200);
-const oldId=oldGuest.body.user.id;await send("logout","POST",{},oldDevice);
+const oldId=oldGuest.body.user.id;
+// Historical paid/expired receipts preserve the original membership ID.
+paymentFixture.set("orders:"+oldId,[{id:"paid-fixture",status:"paid",paidAt:Date.now()-86400000}]);
+await send("logout","POST",{},oldDevice);
 assert.equal((await send("guest/bootstrap","GET",undefined,oldDevice)).body.code,"ACCOUNT_LOGIN_REQUIRED");
 profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000031",email:"member-link@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"member-link@example.test",email_verified:true,full_name:"Existing Member QA"}}]};
 await start(oldDevice);
@@ -355,6 +364,82 @@ const moderation=await moderationGate(new Request(origin+"/api/auth/me",{headers
 assert.equal(moderation.status,403,"Rotating browser slots cannot evade an account-lineage ban.");
 db.prepare("DELETE FROM auth_user_bans WHERE user_id=?").run(oldId);
 console.log("PASS new-account explicit signup, old member retained, verified OAuth/password switches, shared moderation lineage.");
+// Direct social sign-in on a logged-out *free* legacy device: no password
+// screen, no overwritten legacy account, no transferred membership.
+for(const [provider,n] of [["google",41],["github",42],["discord",43]]){
+  const jar=new Map([["test-ip","198.51.100."+(n+120)]]);
+  const g=await send("guest/bootstrap","GET",undefined,jar);
+  const password="FreeLegacyPassword!2026";
+  const claim=await send("guest/claim","POST",{fullName:"Free legacy "+n,username:"legacy.free."+n,password,passwordConfirm:password},jar);
+  assert.equal(claim.status,200,JSON.stringify(claim.body));
+  const oldId=claim.body.user.id;
+  const oldDeviceCookie=jar.get("aryanzz_device_lock");
+  const email=provider+"-legacy-collision@example.test";
+  // Reproduce old accounts with a normal registered email address.
+  db.prepare("UPDATE auth_users SET email=? WHERE id=?").run(email,oldId);
+  const oldRow=db.prepare("SELECT email,password_hash,password_salt,role FROM auth_users WHERE id=?").get(oldId);
+  paymentFixture.set("orders:"+oldId,[{id:"unpaid-cancelled",status:"cancelled",paidAt:null}]);
+  await send("logout","POST",{},jar);
+  profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca0000"+n,email,email_confirmed_at:"2026-12-27",identities:[{provider,identity_data:{email,email_verified:true,full_name:"Social "+provider}}]};
+  await start(jar,"login","",provider);
+  const callback=await send("social/callback?code=test-code","GET",undefined,jar);
+  assert.match(callback.headers.get("location"),/social=success$/);
+  assert.equal(jar.has("__Host-aryanzz_social_link"),false);
+  const authenticated=await send("me","GET",undefined,jar);
+  assert.equal(authenticated.status,200);assert.equal(authenticated.body.user.fullName,"Social "+provider);
+  const newId=authenticated.body.user.id;assert.notEqual(newId,oldId);
+  assert.equal(authenticated.body.user.email,email,"Verified provider address shown in profile");
+  assert.match(db.prepare("SELECT email FROM auth_users WHERE id=?").get(newId).email,/@guest\.aryanzz\.invalid$/,"Separate internal login address, never merge by email");
+  assert.deepEqual(db.prepare("SELECT email,password_hash,password_salt,role FROM auth_users WHERE id=?").get(oldId),oldRow);
+  assert.notEqual(jar.get("aryanzz_device_lock"),oldDeviceCookie);
+  assert.equal(paymentFixture.has("orders:"+newId),false);
+  await send("logout","POST",{},jar);
+  await start(jar,"login","",provider);
+  assert.match((await send("social/callback?code=test-code","GET",undefined,jar)).headers.get("location"),/social=success$/);
+  assert.equal((await send("me","GET",undefined,jar)).body.user.id,newId);
+}
+const unavailableJar=new Map([["test-ip","198.51.100.170"]]);
+await send("guest/bootstrap","GET",undefined,unavailableJar);
+const unavailableMember=await send("guest/claim","POST",{fullName:"Legacy outage",username:"legacy.outage.2026",password:"OutageLegacy!2026",passwordConfirm:"OutageLegacy!2026"},unavailableJar);
+assert.equal(unavailableMember.status,200);
+const unavailableLock=unavailableJar.get("aryanzz_device_lock");
+await send("logout","POST",{},unavailableJar);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000051",email:"unknown-membership@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"unknown-membership@example.test",email_verified:true,full_name:"Outage User"}}]};
+paymentUnavailable=true;
+const countBeforeUnavailable=db.prepare("SELECT COUNT(*) n FROM auth_users").get().n;
+await start(unavailableJar);
+assert.match((await send("social/callback?code=test-code","GET",undefined,unavailableJar)).headers.get("location"),/social=unavailable$/);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM auth_users").get().n,countBeforeUnavailable);
+assert.equal(unavailableJar.get("aryanzz_device_lock"),unavailableLock);
+assert.equal(unavailableJar.has("__Host-aryanzz_social_link"),false);
+paymentUnavailable=false;
+const legacyD1=unavailableMember.body.user.id;
+db.prepare("INSERT INTO membership_orders(id,user_id,plan_id,amount,status,created_at,paid_at) VALUES(?,?,?,?,?,?,?)").run("paid-legacy-D1",legacyD1,"pro",1000,"paid",Date.now()-50000,Date.now()-40000);
+await start(unavailableJar);
+assert.match((await send("social/callback?code=test-code","GET",undefined,unavailableJar)).headers.get("location"),/social=link_required$/);
+assert.ok(unavailableJar.get("__Host-aryanzz_social_link"));
+console.log("PASS direct Google/GitHub/Discord on free legacy browsers, verified email collision without merge, paid D1 or DO recovery only, unavailable status fail-closed.");
+const liveFree=new Map();
+assert.equal((await entry("/api/age/declare","POST",{age:20},liveFree)).status,200);
+const freeBefore=await entry("/api/auth/guest/bootstrap","GET",undefined,liveFree);
+const freeClaim=await entry("/api/auth/guest/claim","POST",{fullName:"Full worker free legacy",username:"worker.freelegacy",password:"FullWorker!1234",passwordConfirm:"FullWorker!1234"},liveFree);
+assert.equal(freeClaim.status,200,JSON.stringify(freeClaim.body));
+await entry("/api/auth/logout","POST",{},liveFree);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000052",email:"full-worker-free@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"discord",identity_data:{email:"full-worker-free@example.test",email_verified:true,full_name:"Worker Free Social"}}]};
+const fullStart=await entry("/api/auth/social/start","POST",{provider:"discord",intent:"login"},liveFree);
+assert.equal(fullStart.status,200,JSON.stringify(fullStart.body));challenge=new URL(fullStart.body.url).searchParams.get("code_challenge");
+const fullCallback=await entry("/api/auth/social/callback?code=test-code","GET",undefined,liveFree);
+assert.match(fullCallback.headers.get("location"),/social=success$/);
+const fullMember=await entry("/api/auth/me","GET",undefined,liveFree);
+assert.equal(fullMember.status,200);assert.notEqual(fullMember.body.user.id,freeClaim.body.user.id);assert.equal(fullMember.body.user.age,20);
+assert.equal(fullMember.body.user.fullName,"Worker Free Social");
+assert.equal(fullMember.body.user.email,"full-worker-free@example.test");
+const publicProbe=await entry("/api/membership/__aryanzz-oauth-legacy-paid","POST",{userId:fullMember.body.user.id,deviceHash:"a".repeat(64)},liveFree);
+assert.equal(publicProbe.status,404);assert.equal(Object.hasOwn(publicProbe.body,"paid"),false,"No public membership-status probing.");
+
+console.log("PASS actual Worker entry point with age cookie: social-first free legacy callback returned a verified, distinct member session.");
+
+
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
