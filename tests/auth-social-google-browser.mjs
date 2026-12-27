@@ -7,7 +7,9 @@ import { handleAuthRequest } from "../src/auth.js";
 const { chromium } = await import(process.env.ARYANZZ_TAP_PLAYWRIGHT || "playwright");
 const db = new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys=ON");
-const d1 = { prepare(sql) {
+const d1 = {
+  async batch(stmts){db.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},
+  prepare(sql) {
   const indexes = [...sql.matchAll(/\?(\d+)/g)].map(match => Number(match[1]) - 1);
   const query = sql.replace(/\?\d+/g, "?");
   let args = [];
@@ -117,7 +119,8 @@ try {
   const okPage=await okContext.newPage();
   await okPage.goto(base+"/tools/my-profile?social=success");
   await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
-  await okPage.waitForFunction(()=>document.getElementById("arySocialResult")?.textContent==="Berhasil masuk ke akun.");
+  await okPage.waitForFunction(()=>!new URL(location.href).searchParams.has("social")&&!document.getElementById("arySocialResult"));
+  assert.equal(await okPage.locator("#arySocialResult").count(),0,"No redundant login-success notice");
   assert.equal(new URL(okPage.url()).pathname,"/tools/my-profile");
   assert.equal(new URL(okPage.url()).search,"");
   assert.equal(await okPage.locator("#home").evaluate(el=>el.hidden),true);
@@ -133,6 +136,13 @@ try {
     });
     assert.deepEqual(measurements,{rowFit:true,nonOverlap:true,widthFits:true},"Profile row geometry "+width);
   }
+  await okPage.locator("#aryCompactSwitch").click();
+  assert.equal(await okPage.locator("#aryCompactSwitch").getAttribute("aria-expanded"),"true");
+  assert.equal(await okPage.locator("#aryProfileSocial").isVisible(),true);
+  assert.match(await okPage.locator("#aryCompactSwitchHint").innerText(),/3 akun tambahan/);
+  assert.equal(await okPage.locator("#aryCompactName").innerText(),"Social QA","No logout merely opening switch.");
+  await okPage.locator("#aryCompactSwitch").click();
+  assert.equal(await okPage.locator("#aryProfileSocial").isVisible(),false);
   await okPage.reload();await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
   await okContext.close();
   const failContext=await browser.newContext({viewport:{width:320,height:852},isMobile:true,hasTouch:true});

@@ -5,7 +5,8 @@ import {readFileSync} from "node:fs";
 const db=new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys=ON");
 const records=[];
-const d1={prepare(sql){let bind=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>+m[1]-1);
+let batchQueue=Promise.resolve();
+const d1={batch(stmts){const task=batchQueue.then(async()=>{db.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());db.exec("COMMIT");return out;}catch(error){db.exec("ROLLBACK");throw error;}});batchQueue=task.catch(()=>{});return task;},prepare(sql){let bind=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>+m[1]-1);
  const statement=sql.replace(/\?\d+/g,"?");
  const args=()=>indexes.length?indexes.map(i=>bind[i]):bind;
  return {bind(...v){bind=v;return this;},

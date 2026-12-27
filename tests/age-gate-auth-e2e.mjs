@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import worker from "../src/index.js";
 const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON;");
-const d1={prepare(sql){let args=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>+m[1]-1),query=sql.replace(/\?\d+/g,"?");const values=()=>indexes.length?indexes.map(i=>args[i]):args;return {bind(...x){args=x;return this},async first(){return db.prepare(query).get(...values())||null},async all(){return {results:db.prepare(query).all(...values())}},async run(){return {meta:{changes:db.prepare(query).run(...values()).changes}}}}}};
+const d1={async batch(stmts){db.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},prepare(sql){let args=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>+m[1]-1),query=sql.replace(/\?\d+/g,"?");const values=()=>indexes.length?indexes.map(i=>args[i]):args;return {bind(...x){args=x;return this},async first(){return db.prepare(query).get(...values())||null},async all(){return {results:db.prepare(query).all(...values())}},async run(){return {meta:{changes:db.prepare(query).run(...values()).changes}}}}}};
 const origin="https://aryanzz.test",env={AUTH_DB:d1,AUTH_SESSION_SECRET:"age-test-secret-".repeat(4),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",ARYANZZ_AGE_GATE:"enabled",ASSETS:{fetch:async()=>new Response("<html>main</html>",{headers:{"content-type":"text/html"}})}};
 let n=0;const jar=new Map();
 async function call(path,method="GET",body){
