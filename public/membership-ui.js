@@ -6,6 +6,7 @@
   const byId = id => document.getElementById(id);
   const state = {
     catalog: null,
+    catalogVerified: false,
     membership: { tier: "free", planName: "Free", status: "free" },
     orders: [],
     period: "monthly",
@@ -538,8 +539,12 @@
 
   function renderPlans(motion, selectedPlanId) {
     const grid = byId("membershipPlans");
-    grid.replaceChildren();
     const plans = state.catalog && Array.isArray(state.catalog.plans) ? state.catalog.plans : [];
+    // Keep the catalog's loading/error panel visible until the server has
+    // actually returned an offer. A period tap during loading is safe.
+    if (!plans.length) return;
+    grid.setAttribute?.("aria-busy","false");
+    grid.replaceChildren();
     plans.forEach(plan => {
       const price = priceForPeriod(plan, state.period);
       const card = make("article", "ary-membership-plan" + (plan.id === "pro" ? " is-popular" : ""));
@@ -970,6 +975,7 @@
   async function submitCheckout(event) {
     event?.preventDefault?.();
     if (!state.selectedPlan || state.checkoutBusy || state.activeOrderId) return;
+    if(!state.catalogVerified){setMessage("Perbarui daftar paket sebelum membuat tagihan.","warning");return;}
     // Never reach the create endpoint during a known provider cooldown.
     // Timer expiry only re-enables a manual readiness check / one user choice.
     let trakteerMode = state.paymentConfig?.provider === "Trakteer";
@@ -1266,10 +1272,21 @@
     pollLoop();
   }
 
+  let membershipReadEpoch=0;
   async function refreshMe() {
-    const result = await api("/api/membership/me", { method: "GET" });
-    if (!result.response.ok || !result.data.ok) {
+    const epoch=++membershipReadEpoch,userId=window.aryanzzAuthUser?.id||"";
+    const result = await boundedRead("/api/membership/me");
+    // A slow response from a previous account must never paint its package.
+    const currentId=window.aryanzzAuthUser?.id||"";
+    if(epoch!==membershipReadEpoch||userId!==currentId)return false;
+    const foreignAccount=!!(result.data?.user?.id&&currentId&&result.data.user.id!==currentId);
+    if (!result.response.ok || !result.data.ok || foreignAccount) {
       state.identityReady = false;
+      state.checkoutEnabled=false;
+      if(foreignAccount){
+        state.membership={tier:"free",planName:"Free",status:"free"};
+        state.orders=[];renderOrders();renderCart();
+      }
       renderAccount();
       return false;
     }
@@ -1397,7 +1414,11 @@ ${isTrakteer
   async function waitForGuestIdentity() {
     if (window.aryanzzAuthUser && window.aryanzzAuthUser.id) return true;
     if (window.aryanzzGuestReady && typeof window.aryanzzGuestReady.then === "function") {
-      try { await window.aryanzzGuestReady; } catch {}
+      // A blocked identity bootstrap must not indefinitely hold the catalog.
+      let timeout;
+      try {
+        await Promise.race([window.aryanzzGuestReady,new Promise(resolve=>{timeout=setTimeout(resolve,8000)})]);
+      } catch {} finally {clearTimeout(timeout)}
       return !!(window.aryanzzAuthUser && window.aryanzzAuthUser.id);
     }
     return await new Promise(resolve => {
@@ -1414,27 +1435,88 @@ ${isTrakteer
     });
   }
 
+  async function boundedRead(path, timeoutMs=12000) {
+    const controller=typeof AbortController==="function"?new AbortController():null;
+    let timeout;
+    try {
+      return await Promise.race([
+        api(path,{method:"GET",...(controller?{signal:controller.signal}:{})}),
+        new Promise(resolve=>{timeout=setTimeout(()=>{
+          controller?.abort();resolve({response:{ok:false},data:{},networkFailure:true});
+        },timeoutMs)})
+      ]);
+    } catch {
+      return {response:{ok:false},data:{},networkFailure:true};
+    } finally {clearTimeout(timeout)}
+  }
+
+  let catalogFlight=null;
+  function paintCatalogLoading(kind) {
+    const notice=byId("membershipCatalogState"),retry=byId("membershipCatalogRetry");
+    const grid=byId("membershipPlans"),manual=byId("membershipCatalogReload");
+    grid?.setAttribute?.("aria-busy",String(kind==="loading"&&!state.catalog));
+    if(!notice)return;
+    notice.hidden=kind==="ready"||kind==="loading"&&!!state.catalog;
+    const title=notice.querySelector("strong"),copy=notice.querySelector("p");
+    if(title)title.textContent=kind==="error"?(state.catalog?"Daftar paket belum diperbarui":"Daftar paket belum bisa dimuat"):"Memuat daftar paket…";
+    if(copy)copy.textContent=kind==="error"?(state.catalog?"Harga terakhir yang terverifikasi masih ditampilkan. Checkout menunggu pemeriksaan terbaru.":"Periksa koneksi lalu coba lagi. Harga dan manfaat tidak diganti dengan data lama."):"Harga dan manfaat diperiksa dari server ARYANZZ.";
+    if(retry)retry.hidden=kind!=="error";
+    if(manual)manual.hidden=true;
+  }
+
+  function ensureCatalog() {
+    if(catalogFlight)return catalogFlight;
+    paintCatalogLoading("loading");
+    catalogFlight=(async()=>{
+      const result=await boundedRead("/api/membership/catalog");
+      if(result.response.ok&&result.data.ok&&Array.isArray(result.data.plans)&&result.data.plans.length){
+        state.catalog=result.data;
+        state.catalogVerified=true;
+        restoreCart();
+        renderPlans();
+        paintCatalogLoading("ready");
+        return true;
+      }
+      state.catalogVerified=false;
+      state.checkoutEnabled=false;
+      paintCatalogLoading("error");
+      return false;
+    })().finally(()=>{catalogFlight=null});
+    return catalogFlight;
+  }
+
+  let loadEpoch=0;
   async function load() {
+    const epoch=++loadEpoch;
+    // Public catalog starts independently of guest/session/payment backends.
+    // Don't make users wait for a slow payment-config response to see prices.
+    const catalogPromise=ensureCatalog();
     await waitForGuestIdentity();
-    const [catalogResult, configResult] = await Promise.all([
-      api("/api/membership/catalog", { method: "GET" }),
-      api("/api/membership/payment-config", { method: "GET" })
+    if(epoch!==loadEpoch)return;
+    const [catalogOk, configResult] = await Promise.all([
+      catalogPromise,
+      boundedRead("/api/membership/payment-config")
     ]);
-    if (catalogResult.response.ok && catalogResult.data.ok) state.catalog = catalogResult.data;
+    if(epoch!==loadEpoch)return;
     const config = configResult.data || {};
     state.paymentConfig = config;
     const trakteerMode = String(config.provider || "").toLowerCase() === "trakteer";
     byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
     if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
-    if (state.catalog) restoreCart();
-    state.checkoutEnabled = !!(configResult.response.ok && config.checkoutEnabled && config.identityReady);
+    state.checkoutEnabled = !!(catalogOk && configResult.response.ok && config.checkoutEnabled && config.identityReady);
     renderCart();
     if (!state.catalog) {
       setMessage("Katalog membership belum dapat dimuat.", "error");
       return;
     }
-    renderPlans();
     await refreshMe();
+    if(epoch!==loadEpoch)return;
+    if(!catalogOk){
+      state.checkoutEnabled=false;
+      renderCart();
+      setMessage("Daftar paket belum dapat diperbarui. Coba lagi untuk verifikasi harga dan checkout.", "warning");
+      return;
+    }
 
     if (!state.identityReady) {
       state.checkoutEnabled = false;
@@ -1448,9 +1530,11 @@ ${isTrakteer
     }
     if (!state.checkoutEnabled) {
       const missing = Array.isArray(config.missing) ? config.missing.join(", ") : config.provider === "Trakteer" ? "TRAKTEER_CREATOR_URL + TRAKTEER_WEBHOOK_TOKEN" : "AIRPAY_API_KEY";
-      setMessage(config.merchantBlocked
-        ? "QRIS sementara tidak tersedia. Coba metode lain atau kembali nanti."
-        : "Paket sudah ditampilkan, tetapi checkout belum aktif. Konfigurasi yang diperlukan: " + missing + ".", "warning");
+      setMessage(configResult.networkFailure
+        ? "Paket sudah ditampilkan. Sambungan checkout belum siap; coba lagi saat jaringan stabil."
+        : config.merchantBlocked
+          ? "QRIS sementara tidak tersedia. Coba metode lain atau kembali nanti."
+          : "Paket sudah ditampilkan, tetapi checkout belum aktif. Konfigurasi yang diperlukan: " + missing + ".", "warning");
     }
 
     if (config.rateLimited && !trakteerMode) {
@@ -1523,6 +1607,9 @@ ${isTrakteer
     } finally { button.disabled = false; }
   });
 
+  byId("membershipCatalogRetry")?.addEventListener("click",()=>{
+    load().catch(()=>paintCatalogLoading("error"));
+  });
   byId("membershipMonthly").addEventListener("click", () => setPeriod("monthly"));
   byId("membershipWeekly").addEventListener("click", () => setPeriod("weekly"));
   byId("membershipYearly").addEventListener("click", () => setPeriod("yearly"));
