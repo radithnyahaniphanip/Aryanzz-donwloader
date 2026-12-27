@@ -246,16 +246,13 @@ export async function moderationGate(request,env){
   // Both bans are independent. Checking them in parallel saves a D1
   // round-trip on every returning visitor's HTML navigation while still
   // enforcing both checks before any page or protected API response.
-  const [lockOwner,deviceBanned]=await Promise.all([
+  const [lockOwner,deviceBanned,lineageBan]=await Promise.all([
     env.AUTH_DB.prepare("SELECT d.user_id FROM auth_device_lock_accounts d JOIN auth_user_bans b ON b.user_id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(deviceHash).first(),
-    isDeviceBanned(deviceHash,env)
+    isDeviceBanned(deviceHash,env),
+    (async()=>{try{
+      return await env.AUTH_DB.prepare("SELECT d.user_id FROM auth_device_slot_lineage current JOIN auth_device_slot_lineage sibling ON sibling.root_hash=current.root_hash JOIN auth_device_lock_accounts d ON d.lock_hash=sibling.slot_hash LEFT JOIN auth_user_bans b ON b.user_id=d.user_id LEFT JOIN auth_banned_devices bd ON bd.user_id=d.user_id WHERE current.slot_hash=?1 AND (b.user_id IS NOT NULL OR bd.user_id IS NOT NULL) LIMIT 1").bind(deviceHash).first();
+    }catch(error){if(/no such table/i.test(String(error?.message||"")))return null;throw error;}})()
   ]);
-  let lineageBan=null;
-  if(!lockOwner&&!deviceBanned){
-    try{
-      lineageBan=await env.AUTH_DB.prepare("SELECT d.user_id FROM auth_device_slot_lineage current JOIN auth_device_slot_lineage sibling ON sibling.root_hash=current.root_hash JOIN auth_device_lock_accounts d ON d.lock_hash=sibling.slot_hash LEFT JOIN auth_user_bans b ON b.user_id=d.user_id LEFT JOIN auth_banned_devices bd ON bd.user_id=d.user_id WHERE current.slot_hash=?1 AND (b.user_id IS NOT NULL OR bd.user_id IS NOT NULL) LIMIT 1").bind(deviceHash).first();
-    }catch(error){if(!/no such table/i.test(String(error?.message||"")))throw error;}
-  }
   if(!lockOwner&&!deviceBanned&&!lineageBan)return null;
   const blockedId=String(lockOwner?.user_id||lineageBan?.user_id||"");
   const url=new URL(request.url);
