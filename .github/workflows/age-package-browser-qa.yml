@@ -15,6 +15,7 @@ on:
       - 'migrations/0021_age_eligibility.sql'
       - 'tests/age-gate-*.mjs'
       - 'tests/package-profile-glass-browser.mjs'
+      - 'tests/auth-return-first-paint.mjs'
       - '.github/workflows/age-package-browser-qa.yml'
 permissions:
   contents: read
@@ -43,3 +44,4 @@ jobs:
           node tests/age-gate-auth-e2e.mjs
           node tests/age-gate-mobile-browser.mjs
           node tests/package-profile-glass-browser.mjs
+          node tests/auth-return-first-paint.mjs
