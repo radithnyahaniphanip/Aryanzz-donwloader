@@ -612,18 +612,32 @@ function glassAccountScene(kind){
     }
     return registrationGuestRequest;
   }
+  let registrationNeedsNewSlot=false;
   function recoverExistingRegistration(error){
     if(!["ACCOUNT_LOGIN_REQUIRED","ACCOUNT_ALREADY_ACTIVATED","NOT_A_GUEST","PRIMARY_DEVICE_ACCOUNT"].includes(error?.code))return false;
-    // This response says the device already has an account, not which ID
-    // owns it. Do not prefill from a cached or local-only guest identity.
+    registrationNeedsNewSlot=true;
     if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"){
-      for(const id of ["aryRegAssignedId","aryRegPassword","aryRegPasswordConfirm"]){
-        const input=$(id);if(input)input.value="";
-      }
-      mode("login");
-      say("Perangkat ini sudah terhubung ke akun. Masuk dengan nama pengguna dan password akunmu, atau pilih Lupa password?");
+      if($("aryRegAssignedId"))$("aryRegAssignedId").value="";
+      say("Daftar akun baru di perangkat ini. Akun lama dan Paket yang sudah dibayar tetap disimpan.");
     }
     return true;
+  }
+  async function prepareSignupGuest(){
+    let guest=null;
+    try{guest=await restoreRegistrationGuest();}
+    catch(error){if(!recoverExistingRegistration(error))throw error;}
+    if(guest?.ok&&guest.user?.role==="member")registrationNeedsNewSlot=true;
+    if(registrationNeedsNewSlot){
+      const next=await post("/api/auth/guest/new",{confirm:true});
+      if(!next?.ok||next.user?.role!=="guest")throw new Error("Sesi akun baru belum tersedia. Coba lagi.");
+      registrationNeedsNewSlot=false;paintPendingSocialLink(false);clearPendingSocialUrl();
+      // Update local UI to use only the newly issued guest, never the old
+      // logged-in account or its package while signup is being completed.
+      window.ARYANZZAccountOpen=true;setUser({...next.user,guest:true},false);
+      try{localStorage.setItem("aryanzz.public.guest.id.v1",next.user.id);}catch{}
+      return next;
+    }
+    return guest;
   }
   async function ensureAssignedId(){
     if(selectedRegisterMethod()==="email")return;
@@ -631,8 +645,9 @@ function glassAccountScene(kind){
     if(!input)return;
     try{
       const guest=await restoreRegistrationGuest();
-      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"&&guest?.ok&&guest.user?.role==="guest"&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user?.id||"")))
-        input.value=String(guest.user.id);
+      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"&&guest?.ok&&guest.user?.role==="guest"&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user?.id||""))){
+        registrationNeedsNewSlot=false;input.value=String(guest.user.id);
+      }else if(guest?.user?.role==="member"){recoverExistingRegistration({code:"ACCOUNT_ALREADY_ACTIVATED"});}
     }catch(error){recoverExistingRegistration(error);}
   }
   async function register(event){
@@ -650,7 +665,7 @@ function glassAccountScene(kind){
     if(password!==confirm)return say("Konfirmasi password belum sama.",true);
     registrationPending=true;syncRegistrationMode();
     try{
-      const guest=await restoreRegistrationGuest();
+      const guest=await prepareSignupGuest();
       if(gate?.hidden||gate?.dataset.authStep!=="aryRegisterForm")return;
       if(guest?.ok&&guest.user?.role&&guest.user.role!=="guest"){
         recoverExistingRegistration({code:"ACCOUNT_ALREADY_ACTIVATED"});return;
@@ -706,6 +721,25 @@ function glassAccountScene(kind){
       say(error.message,true);
     }
   }
+  let pendingSocialLink=false;
+  function paintPendingSocialLink(active){
+    pendingSocialLink=!!active;
+    const identifier=$("aryLoginIdentifier"),label=identifier?.closest("label"),submit=$("aryLoginSubmit");
+    if(label)label.hidden=pendingSocialLink;
+    if(identifier)identifier.disabled=pendingSocialLink;
+    if(submit)submit.textContent=pendingSocialLink?"Hubungkan & masuk":"Masuk";
+    let cancel=$("aryCancelSocialLink");
+    if(!cancel&&submit){
+      cancel=document.createElement("button");cancel.id="aryCancelSocialLink";cancel.type="button";cancel.className="ary-auth-link";
+      cancel.textContent="Masuk biasa tanpa menghubungkan";
+      cancel.addEventListener("click",()=>{paintPendingSocialLink(false);clearPendingSocialUrl();say("");});
+      submit.insertAdjacentElement("afterend",cancel);
+    }
+    if(cancel)cancel.hidden=!pendingSocialLink;
+  }
+  function clearPendingSocialUrl(){
+    const url=new URL(location.href);if(url.searchParams.get("social")==="link_required"){url.searchParams.delete("social");history.replaceState(history.state,"",url.href);}
+  }
   async function login(event) {
     event.preventDefault();
     const enteredIdentifier=$("aryLoginIdentifier").value.trim(),password=$("aryLoginPassword").value;
@@ -718,8 +752,8 @@ function glassAccountScene(kind){
       ?verifiedPostResetLoginId:enteredIdentifier;
     if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
-    if (!identifier || !password) return say("Masukkan nama pengguna atau email dan password.", true);
-    if(!validUsername(identifier)&&!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
+    if ((!identifier&&!pendingSocialLink) || !password) return say(pendingSocialLink?"Masukkan password akun ARYANZZ lama.":"Masukkan nama pengguna atau email dan password.", true);
+    if(!pendingSocialLink&&!validUsername(identifier)&&!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
       return say("Gunakan nama pengguna, email terverifikasi, atau identitas login lama.",true);
     if(turnstileReady()&&!loginCaptchaToken){
       void setupLoginChallenge();
@@ -729,8 +763,9 @@ function glassAccountScene(kind){
     try {
       if (config.ready) {
         try {
-          const result = await post("/api/auth/login", { identifier, password, turnstileToken:loginCaptchaToken, deviceHash: await currentDeviceHash() });
-          setUser(result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
+          const result = await post("/api/auth/login", { identifier:pendingSocialLink?"":identifier, password, turnstileToken:loginCaptchaToken, deviceHash: await currentDeviceHash(),...(pendingSocialLink?{linkSocial:true}:{}) });
+          if(result.linkedSocial){paintPendingSocialLink(false);clearPendingSocialUrl();}
+          setUser(result.linkedSocial?{...result.user,googleConnected:true}:result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
           say(result.message || "Berhasil masuk.");
           return;
         } catch (error) {
@@ -757,7 +792,7 @@ function glassAccountScene(kind){
     } catch (error) { if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED")showModerationBlock(error.message);else say(error.message, true); }
     finally {
       if(config.ready&&turnstileReady())resetLoginChallenge();
-      button.disabled = false; button.textContent = "Masuk";
+      button.disabled = false; button.textContent = pendingSocialLink?"Hubungkan & masuk":"Masuk";
     }
   }
   async function startLegacyMigration() {
@@ -941,6 +976,7 @@ function glassAccountScene(kind){
   async function beginGoogle(button,intent="login",password=""){
     const provider=button.dataset.socialProvider||button.dataset.socialLink||"google";
     if(socialStartPending||!config?.socialProviders?.[provider])return;
+    if(pendingSocialLink){paintPendingSocialLink(false);clearPendingSocialUrl();}
     socialStartPending=true;
     socialStartControls=[...document.querySelectorAll("[data-social-provider],[data-social-link]")].map(node=>[node,node.disabled]);
     if(!socialStartControls.some(([node])=>node===button))socialStartControls.push([button,button.disabled]);
@@ -948,7 +984,10 @@ function glassAccountScene(kind){
     button.disabled=true;
     try{
       const current=window.aryanzzAuthUser;
-      if(intent==="login"&&(!current?.id||current.guest||current.role==="guest"||current.localOnly)){
+      if(intent==="login"&&gate?.dataset.authStep==="aryRegisterForm"){
+        const guest=await prepareSignupGuest();
+        if(!guest?.ok||guest.user?.role!=="guest"||guest.localOnly)throw new Error("Sesi akun baru belum siap. Coba lagi.");
+      }else if(intent==="login"&&(!current?.id||current.guest||current.role==="guest"||current.localOnly)){
         // A local guest ID is not a D1 session. Keep the genuine guest
         // cookie available for first-time social account activation.
         try{
@@ -973,6 +1012,7 @@ function glassAccountScene(kind){
     device:"Gunakan akun utama yang sudah terhubung ke perangkat ini.",linked:"Identitas sosial sudah terhubung ke akun lain.",
     unavailable:"Metode masuk belum tersedia. Coba lagi nanti.",provider:"Penyedia akun menolak proses masuk. Silakan coba lagi.",
     exchange:"Kode masuk tidak berhasil diproses. Mulai masuk dari profil kembali.",
+    link_required:"Akun sosial sudah terverifikasi. Masukkan password ARYANZZ lama sekali untuk menghubungkan akun ini. Paket dan data kamu tetap sama.",
     session:"Browser tidak membawa sesi awal yang cocok. Buka ARYANZZ di tab Chrome yang sama, lalu mulai masuk kembali dari Profil. Jangan pindah aplikasi atau mode Samaran.",
     age:"Konfirmasi usia diperlukan untuk melanjutkan masuk. Kembali ke halaman pemeriksaan usia, lalu mulai proses masuk kembali.",
     success:"Berhasil masuk ke akun.",connected:"Akun sosial berhasil terhubung."
@@ -984,7 +1024,7 @@ function glassAccountScene(kind){
   function showSocialResult(){
     let result=pendingSocialResult();if(!result)return;
     if(location.pathname==="/")window.ARYANZZWorkspaceNavigation?.openRoute("my-profile","replace");
-    const url=new URL(location.href);url.searchParams.delete("social");history.replaceState(history.state,"",url.href);
+    const url=new URL(location.href);if(result!=="link_required"){url.searchParams.delete("social");history.replaceState(history.state,"",url.href);}
     const member=!!window.aryanzzAuthUser?.id&&!window.aryanzzAuthUser.guest&&window.aryanzzAuthUser.role!=="guest"&&!window.aryanzzAuthUser.localOnly;
     if(["success","connected"].includes(result)&&!member)result="session";
     const successful=["success","connected"].includes(result);
@@ -994,6 +1034,7 @@ function glassAccountScene(kind){
       if(!notice){notice=document.createElement("p");notice.id="arySocialResult";notice.style.cssText="padding:12px 16px;border:1px solid currentColor;border-radius:12px;line-height:1.5;font-size:.87rem;margin:12px 0";profile.append(notice);}
       notice.setAttribute("role",successful?"status":"alert");notice.textContent=message;
     }
+    if(result==="link_required"){openAccount("login");paintPendingSocialLink(true);say(message);return;}
     if(!successful&&!member){openAccount("login");say(message,true);}
   }
   async function init() {
