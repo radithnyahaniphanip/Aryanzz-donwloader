@@ -117,6 +117,16 @@ function showPanel(id,options={}){
  for(const key of ["aryToolId","aryToolTitle","aryToolSlug","aryGuideId","aryToolCategory","aryToolIcon"]){if(identity[key])document.body.dataset[key]=identity[key];else delete document.body.dataset[key];}
  const view=isHome?"home":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="history"?"library":panelId==="allTools"?"tools":"tool";
  document.body.dataset.view=view;
+ // The standalone panel normally has its own return bar. If the catalog
+ // script failed to load, keep the main navigation reachable instead of
+ // trapping an eligible user on a panel with no way back.
+ if(view==="tool"&&!toolEmbedMode&&!document.querySelector(".ary-tools-backbar")){
+  nav.style.setProperty("display","flex","important");
+  nav.dataset.aryNavigationRescue="1";
+ }else if(nav.dataset.aryNavigationRescue==="1"){
+  nav.style.removeProperty("display");
+  delete nav.dataset.aryNavigationRescue;
+ }
  home.hidden=!isHome;
  home.inert=!isHome;
  home.setAttribute("aria-hidden",String(!isHome));
