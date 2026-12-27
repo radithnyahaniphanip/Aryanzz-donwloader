@@ -6,6 +6,7 @@ let handler=handleAuthRequest;
 import {readFileSync} from "node:fs";
 const db=new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys = ON;");
+let cascadeConsumes=0;
 const d1={
  async batch(stmts){db.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},
  prepare(sql){
@@ -17,9 +18,26 @@ const d1={
   const values=()=>indexes.length?indexes.map(i=>args[i]):args;
   return {
    bind(...entries){args=entries;return this;},
-   async first(){return db.prepare(query).get(...values())||null;},
+   async first(){
+     const before=db.prepare("SELECT total_changes() AS n").get().n;
+     const row=db.prepare(query).get(...values())||null;
+     if(/^DELETE FROM auth_social_flows WHERE flow_hash=/i.test(sql)&&row){
+       assert.equal(db.prepare("SELECT total_changes() AS n").get().n-before,2,"Deleting the flow also deletes the provider child");
+       cascadeConsumes++;
+     }
+     return row;
+   },
    async all(){return {results:db.prepare(query).all(...values())};},
-   async run(){const result=db.prepare(query).run(...values());return {success:true,meta:{changes:result.changes}};}
+   async run(){
+     const before=db.prepare("SELECT total_changes() AS n").get().n;
+     const result=db.prepare(query).run(...values());
+     const affected=db.prepare("SELECT total_changes() AS n").get().n-before;
+     // D1 reports database changes, potentially including foreign-key cascades.
+     // Simulate that observed production difference for the single-use flow.
+     const changes=/^DELETE FROM auth_social_flows WHERE flow_hash=/i.test(sql)?affected:result.changes;
+     if(changes!==result.changes)console.log("Fixture: direct rows",result.changes,"including cascades",changes);
+     return {success:true,meta:{changes}};
+   }
   };
  }
 };
@@ -223,6 +241,23 @@ assert.match((await entry(callback,"GET",undefined,untouched)).headers.get("loca
 assert.equal(network,callsBefore+2);
 assert.equal((await entry("/api/auth/me","GET",undefined,foreign)).body.user.role,"guest");
 console.log("PASS actual exported Worker with age gate: Chrome cross-site GET, rotated same-guest session, host cookie only; rejects missing state/device/age/session, conflicting state, foreign account and replay.");
+// Simultaneous redirects with the exact same valid state must not exchange
+// the provider code twice. One claim succeeds, the other is rejected.
+const concurrent=new Map([["test-ip","198.51.100.111"]]);
+const concurrentGuest=await send("guest/bootstrap","GET",undefined,concurrent);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000022",email:"concurrent@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"concurrent@example.test",email_verified:true,full_name:"Concurrent QA"}}]};
+await start(concurrent);
+const peer=new Map(concurrent),beforeConcurrent=network;
+const concurrentResults=await Promise.all([
+ send("social/callback?code=test-code","GET",undefined,concurrent),
+ send("social/callback?code=test-code","GET",undefined,peer)
+]);
+assert.deepEqual(concurrentResults.map(r=>new URL(r.headers.get("location")).searchParams.get("social")).sort(),["expired","success"]);
+assert.equal(network-beforeConcurrent,2,"Exactly one token + identity exchange");
+const winner=concurrentResults[0].headers.get("location").endsWith("success")?concurrent:peer;
+assert.equal((await send("me","GET",undefined,winner)).body.user.id,concurrentGuest.body.user.id);
+assert.ok(cascadeConsumes>=10,"Successful parent deletions with provider cascades exercised");
+console.log("PASS",cascadeConsumes,"cascade-backed claims and simultaneous callback single-use");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
