@@ -100,7 +100,7 @@ try {
   await page.locator("#aryProfileSocial").waitFor();
   assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"Opening Profile never forces a signup modal");
   assert.equal(await page.locator("#aryProfileSocial button:visible").count(),3);
-  assert.equal(await page.locator("#aryAccountOpen").innerText(),"Pulihkan akun lama");
+  assert.equal(await page.locator("#aryAccountOpen").innerText(),"Pulihkan paket lama");
   await page.locator("#aryProfileSocial [data-social-provider=google]").click();
   await page.waitForFunction(()=>document.querySelector("#aryProfileSocial [data-social-provider=discord]")?.disabled===true);
   await page.locator("#aryProfileSocial [data-social-provider=discord]").dispatchEvent("click");
@@ -112,8 +112,8 @@ try {
   // same browser scripts that were previously losing the social query.
   const base=`http://127.0.0.1:${server.address().port}`;
   const okContext=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
-  await okContext.route("**/api/auth/me",route=>route.fulfill({json:{ok:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Social QA",email:"social@example.test",username:"socialqa"}}}));
-  await okContext.route("**/api/membership/me",route=>route.fulfill({json:{ok:true,membership:{status:"free",tier:"free"}}}));
+  await okContext.route("**/api/auth/me",route=>route.fulfill({json:{ok:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Social QA",email:"verified.social.user.with.long.email@example.test",username:"socialqa",age:21}}}));
+  await okContext.route("**/api/membership/me",route=>route.fulfill({json:{ok:true,user:{id:"ARY-ABCDEFG123"},membership:{status:"free",tier:"free"}}}));
   const okPage=await okContext.newPage();
   await okPage.goto(base+"/tools/my-profile?social=success");
   await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
@@ -122,6 +122,17 @@ try {
   assert.equal(new URL(okPage.url()).search,"");
   assert.equal(await okPage.locator("#home").evaluate(el=>el.hidden),true);
   assert.equal(await okPage.locator("#aryAuthGate").evaluate(el=>el.hidden),true);
+  assert.equal(await okPage.locator("#aryCompactEmail").innerText(),"verified.social.user.with.long.email@example.test");
+  assert.equal(await okPage.locator("#aryCompactAge").innerText(),"21 tahun");
+  await okPage.waitForFunction(()=>document.getElementById("aryCompactMembershipStatus")?.textContent==="Free");
+  for(const width of [320,360,393]){
+    await okPage.setViewportSize({width,height:852});
+    const measurements=await okPage.locator("#aryCompactMembership").evaluate(el=>{
+      const rows=[...el.querySelectorAll(".ary-compact-row")].map(node=>({row:node.getBoundingClientRect().toJSON(),content:[...node.children].map(child=>child.getBoundingClientRect().toJSON())}));
+      return {rowFit:rows.every(({row,content})=>content.every(c=>c.left>=row.left-1&&c.right<=row.right+1&&c.top>=row.top-1&&c.bottom<=row.bottom+1)),nonOverlap:rows.every(({row},i)=>!i||row.top>=rows[i-1].row.bottom-1),widthFits:el.scrollWidth<=el.clientWidth+1};
+    });
+    assert.deepEqual(measurements,{rowFit:true,nonOverlap:true,widthFits:true},"Profile row geometry "+width);
+  }
   await okPage.reload();await okPage.waitForFunction(()=>document.getElementById("aryCompactName")?.textContent==="Social QA");
   await okContext.close();
   const failContext=await browser.newContext({viewport:{width:320,height:852},isMobile:true,hasTouch:true});
@@ -144,13 +155,21 @@ try {
     linked=true;return r.fulfill({json:{ok:true,linkedSocial:true,user:{id:"ARY-ABCDEFG123",role:"member",fullName:"Linked Browser QA",username:"linkedqa"}}});
   });
   const linkPage=await linkContext.newPage();await linkPage.goto(base+"/tools/my-profile?social=link_required");
+  await linkPage.locator("#arySocialRecoveryActions").waitFor();
+  assert.equal(await linkPage.locator("#aryAuthGate").isVisible(),false,"Paid recovery is a choice, not a forced password page");
+  await linkPage.locator("#arySocialRecoveryActions button").filter({hasText:"Pulihkan paket lama"}).click();
   await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
   assert.equal(await linkPage.locator("#aryLoginIdentifier").isVisible(),false);
   assert.equal(await linkPage.locator("#aryLoginPassword").isVisible(),true);
-  await linkPage.reload();await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
+  await linkPage.reload();await linkPage.locator("#arySocialRecoveryActions").waitFor();
+  assert.equal(await linkPage.locator("#aryAuthGate").isVisible(),false);
+  await linkPage.locator("#arySocialRecoveryActions button").filter({hasText:"Pulihkan paket lama"}).click();
+  await linkPage.locator("#aryLoginSubmit").filter({hasText:"Hubungkan & masuk"}).waitFor();
   await linkPage.locator("#aryLoginPassword").fill("OldPassword!2026");await linkPage.locator("#aryLoginSubmit").click();
   await linkPage.waitForFunction(()=>window.aryanzzAuthUser?.id==="ARY-ABCDEFG123");
   assert.equal(new URL(linkPage.url()).search,"");assert.equal(await linkPage.locator("#aryAuthGate").isVisible(),false);
+  assert.equal(await linkPage.locator("#arySocialResult").count(),0,"Stale paid-recovery notice is gone after authenticated login.");
+  assert.equal(await linkPage.locator("#arySocialRecoveryActions").count(),0);
   await linkContext.close();
   console.log("PASS password-only pending social link UI, reload and explicit submission.");
   console.log("PASS Profile callback routing: verified member persists after reload; legacy Home failure and missing session remain visible on Profile.");
