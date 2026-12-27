@@ -394,7 +394,7 @@ function glassAccountScene(kind){
   function installProfileSocial(profileAccess){
     if(!profileAccess||$("aryProfileSocial"))return;
     const group=document.createElement("div");group.id="aryProfileSocial";group.className="ary-social-options";group.hidden=true;group.setAttribute("aria-label","Masuk dengan akun sosial");
-    for(const provider of ["google","github","discord"]){
+    for(const provider of ["google","github","discord","azure","gitlab","twitch"]){
       const original=document.querySelector('#aryLoginForm [data-social-provider="'+provider+'"]');if(!original)continue;
       const button=original.cloneNode(true);button.removeAttribute("id");button.dataset.profileSocial="true";button.hidden=true;group.append(button);
     }
@@ -404,7 +404,7 @@ function glassAccountScene(kind){
       #aryProfileSocial:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       #aryProfileSocial[hidden],#aryProfileSocial button[hidden]{display:none!important}
       #aryProfileSocial button{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:46px;border:1px solid #a18a9466;border-radius:14px;background:rgba(255,255,255,.075);color:#faf4ed;font:650 14px/1.25 system-ui,sans-serif;padding:9px;cursor:pointer;transition:background .2s,transform .18s}
-      #aryProfileSocial .ary-social-google{grid-column:1/-1;background:linear-gradient(120deg,#ffd6b8,#e9bea0);color:#392b29;border-color:#f8d6b580}
+      #aryProfileSocial [data-social-provider="google"]{grid-column:1/-1;background:linear-gradient(120deg,#ffd6b8,#e9bea0);color:#392b29;border-color:#f8d6b580}
       #aryProfileSocial button:active:not(:disabled){transform:scale(.98)}
       #aryProfileSocial button:focus-visible{outline:2px solid #e9bea0;outline-offset:2px}
       #aryProfileSocial button:disabled{opacity:.6}
