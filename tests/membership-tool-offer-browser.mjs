@@ -70,7 +70,7 @@ try{for(const width of [320,360,390,430,768,1024,1440]){
    coverIdentities.add(art.markup+'|'+art.bg);
   }
   const cards=comparison.locator('.ary-membership-compare-card');assert.equal(await cards.count(),2);
-  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i,width<=600?1:2);
+  for(let i=0;i<4;i++)await assertBenefitGrid(plans.nth(i).locator('ul'),catalog.plans[i].periodBenefits[period],width+" "+period+" plan "+i,2);
   for(const [i,id] of ['max','pro'].entries())await assertBenefitGrid(cards.nth(i).locator('ul'),catalog.plans.find(x=>x.id===id).periodBenefits[period],width+" "+period+" comparison "+id);
   for(const [i,id] of ['max','pro'].entries()){const plan=catalog.plans.find(x=>x.id===id);const c=cards.nth(i);assert.equal(await c.getAttribute('data-plan-id'),id);assert.equal(await c.locator('.ary-membership-compare-price').innerText(),money(plan[period+'Price']));assert.equal(await c.locator('.ary-membership-compare-duration').innerText(),'Akses '+duration(plan,period)+' hari');assert.deepEqual(await c.locator('li').allTextContents(),plan.periodBenefits[period]);}
   assert.ok(await p.locator('#membershipPlans').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'pricing grid must not horizontally scroll');
