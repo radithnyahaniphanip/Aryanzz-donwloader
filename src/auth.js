@@ -1124,10 +1124,17 @@ async function socialCallback(request,env){
  if(await isDeviceBanned(deviceHash,env))return socialRedirect("device");
  if(!(await matchingSocialSession(request,env,attempt,now)))return socialStateFailure("session","active_session_mismatch");
  const flowProvider=await db.prepare("SELECT provider FROM auth_social_flow_providers WHERE flow_hash=?1").bind(hash).first();
- const provider=flowProvider?.provider||"";
+ // A parallel callback may have consumed the parent and cascaded its provider
+ // before this read. Treat it as spent, never try a second provider exchange.
+ if(!flowProvider)return socialStateFailure("expired","flow_provider_missing");
+ const provider=flowProvider.provider||"";
  if(!socialReady(env,provider))return socialRedirect("unavailable");
- const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).run();
- if(Number(consumed?.meta?.changes||0)!==1)return socialStateFailure("expired","flow_consumed");
+ // Consume exactly one flow atomically. D1 metadata counts database
+ // changes, which may include the foreign-key cascade removing its provider
+ // row. A valid deletion can therefore report two changes. RETURNING proves
+ // ownership of the deleted parent itself; a replay returns no row.
+ const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2 RETURNING flow_hash").bind(hash,now).first();
+ if(consumed?.flow_hash!==hash)return socialStateFailure("expired","flow_consumed");
  const google=await socialProviderUser(code,attempt.verifier,provider,env);
  if(google.failure)return socialRedirect(google.failure);
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
