@@ -120,6 +120,7 @@ const toolCards=[...home.matchAll(/<button\b(?=[^>]*class="tool\b)[^>]*>([\s\S]*
   const button=match[0],attrs=button.slice(0,button.indexOf(">")+1);
   if(!/(?:data-panel|data-guide-open)=["']/.test(attrs))return null;
   const title=(button.slice(button.indexOf(">")+1).match(/<b>([\s\S]*?)<\/b>/i)?.[1]||"").replace(/&amp;/g,"&").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+  if(/data-panel="membership"/.test(attrs))return "membership-aryanzz"; // stable URL; catalog label is now Paket
   return title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
 }).filter(Boolean);
 const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar", ORIGIN + "/tools", ...toolCards.map(slug=>ORIGIN+"/tools/"+slug)];

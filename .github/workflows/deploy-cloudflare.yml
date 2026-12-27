@@ -889,7 +889,8 @@ jobs:
         timeout-minutes: 2
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-youtube-home-feed-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-youtube-home-feed-smoke.mjs
       - name: Securely pair APK compiler secret via signed GitHub OIDC
         # Runner proves its repository/workflow/ref to Railway using a
         # GitHub-signed JWT. Neither the token nor pairing key goes in Git.
@@ -925,7 +926,7 @@ jobs:
       - name: Verify actual Gradle APK and downloadable binary
         if: contains(github.event.head_commit.message, 'test(apk-live)')
         continue-on-error: true
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-apk-builder-smoke.mjs
+        run: node tests/live-apk-builder-smoke.mjs
       - name: Deploy secondary ARYANZZ workers.dev endpoint
         continue-on-error: true
         env:
@@ -979,17 +980,20 @@ jobs:
       - name: Verify live Cloudflare deployment
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-release-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-release-smoke.mjs
       - name: Verify ARYANZZ Music remains in development mode
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           MUSIC_EXPECT_PUBLIC: "false"
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-tube-private-smoke.mjs
+        run: node tests/live-tube-private-smoke.mjs
       - name: Verify live Donghua catalogue, metadata, posters and episode servers
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-donghua-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-donghua-smoke.mjs
       - name: One-shot live auth lifecycle QA (creates disposable synthetic account)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[AUTH-LIVE-QA]')
         # A failed real signup/login/reset is a release regression, never a
@@ -998,25 +1002,29 @@ jobs:
         env:
           ARYANZZ_LIVE_AUTH_QA: "yes"
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-auth-e2e-qa.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-auth-e2e-qa.mjs
       - name: Verify live D1 guest identity and Membership readiness (read-only)
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-guest-membership-readiness.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-guest-membership-readiness.mjs
       - name: Verify ARYANZZ AI Studio and private D1 history (read-only AI inference)
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-ai-studio-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-ai-studio-smoke.mjs
       - name: Probe real Workers AI engines and Shiro membership gate (diagnostic)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Chat Stability') || contains(github.event.head_commit.message, '[AI-LIVE-QA]')
         continue-on-error: true
         timeout-minutes: 8
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ARYANZZ_LIVE_AUTH_QA: "yes"
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-ai-inference-probe.mjs
+        run: node tests/live-ai-inference-probe.mjs
       - name: Install Playwright for live desktop and Android-emulation QA
         timeout-minutes: 5
         run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
@@ -1026,40 +1034,46 @@ jobs:
       - name: Verify direct media formats and desktop/Android browser behavior
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-browser-compatibility.mjs
+        run: node tests/live-browser-compatibility.mjs
       - name: Verify ARYANZZ AI chat layout on 360px/390px phones and desktop
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-ai-studio-layout.mjs
+        run: node tests/live-ai-studio-layout.mjs
       - name: Verify secondary Cloudflare Worker and public guest access
         continue-on-error: true
         env:
           WORKER_URL: https://aryanzz-backup.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
         run: |
-          node --import ./tests/live-age-qa-session.mjs tests/live-release-smoke.mjs
-          node --import ./tests/live-age-qa-session.mjs tests/live-public-access-smoke.mjs
+          node tests/live-release-smoke.mjs
+          node tests/live-public-access-smoke.mjs
       - name: Verify live YouTube and all-platform title search
         if: success()
         continue-on-error: true
         timeout-minutes: 3
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-title-search-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-title-search-smoke.mjs
       - name: Verify public access has no login or registration overlay
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
           EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-public-access-smoke.mjs
+        run: node tests/live-public-access-smoke.mjs
       - name: Verify production D1, Turnstile and AirPay membership config
         if: success() && env.ARYANZZ_D1_READY == 'true'
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-runtime-config-smoke.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-runtime-config-smoke.mjs
       - name: Create automatic recovery checkpoint
         if: success()
         continue-on-error: true
@@ -1091,21 +1105,24 @@ jobs:
         timeout-minutes: 2
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-tiktok-user-link.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-tiktok-user-link.mjs
       - name: Diagnose TikTok Photo Mode public image endpoints
         if: success()
         continue-on-error: true
         timeout-minutes: 3
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-tiktok-photo-diagnostics.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-tiktok-photo-diagnostics.mjs
       - name: Diagnose user-supplied Instagram post image extraction and download
         if: success()
         continue-on-error: true
         timeout-minutes: 2
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-instagram-image-link.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-instagram-image-link.mjs
       - name: Diagnose TikWM and Instagram public embed fallbacks
         # External media byte checks require a separately reviewed, rights-cleared fixture.
         if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
@@ -1113,7 +1130,8 @@ jobs:
         timeout-minutes: 2
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-provider-fallbacks.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-provider-fallbacks.mjs
       - name: Diagnose the two user-supplied Threads share links (live public media)
         # External media byte checks require a separately reviewed, rights-cleared fixture.
         if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
@@ -1121,7 +1139,8 @@ jobs:
         timeout-minutes: 4
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-threads-user-links.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-threads-user-links.mjs
       - name: Full diagnostic matrix for all dedicated provider choices
         # External media byte checks require a separately reviewed, rights-cleared fixture.
         if: github.event_name == 'workflow_dispatch' && vars.ARYANZZ_RIGHTS_CLEARED_SOURCE_QA == 'true' && success()
@@ -1129,7 +1148,8 @@ jobs:
         timeout-minutes: 18
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node --import ./tests/live-age-qa-session.mjs tests/live-platform-matrix.mjs
+          NODE_OPTIONS: --import=./tests/live-age-qa-session.mjs
+        run: node tests/live-platform-matrix.mjs
       - name: Upload 20-dedicated-provider diagnostic matrix
         if: always() && hashFiles('platform-matrix.json') != ''
         uses: actions/upload-artifact@v4
