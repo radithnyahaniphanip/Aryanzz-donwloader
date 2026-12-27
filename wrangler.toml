@@ -39,6 +39,9 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
+# Public client key for the existing Shiro Supabase Auth project; no service-role or OAuth secret.
+AUTH_SOCIAL_GOOGLE_ENABLED = "true"
+AUTH_SOCIAL_PUBLISHABLE_KEY = "sb_publishable_CaeHWcUAEKZVg56IWZ0lWA_gWTSsljq"
 # ARYANZZ Music remains in private development until playback, UI, privacy and release QA are approved.
 ARYANZZ_TUBE_PUBLIC_RELEASE = "true"
 ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"

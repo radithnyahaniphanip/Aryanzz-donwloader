@@ -1243,3 +1243,8 @@ html body #profile#profile.ary-profile-compact #aryCompactProfile .ary-profile2-
 #aryCompactSecurityBody{display:grid;gap:12px;margin-top:14px}
 #aryCompactProfile #accountLogout{min-height:46px;width:100%;border-radius:12px}
 @media(max-width:380px){.ary-compact-identity{padding:16px}.ary-compact-membership{grid-template-columns:auto minmax(0,1fr)}#aryCompactMembershipOpen{grid-column:2;justify-self:start;padding:4px 0}}
+/* Google uses its official mark; keep the surrounding surface in Glass. */
+.ary-social-google[hidden],#aryGoogleLink[hidden]{display:none!important}
+.ary-social-google{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;width:100%;border:1px solid rgba(233,190,160,.28);border-radius:15px;background:rgba(255,250,244,.08);color:inherit;font:inherit;font-weight:650;cursor:pointer;transition:transform .18s,background .18s}
+.ary-social-google:hover{background:rgba(233,190,160,.15)}.ary-social-google:active{transform:scale(.985)}.ary-social-google:disabled{opacity:.55;cursor:wait}
+#aryGoogleLink{flex-basis:100%;margin-top:8px}#aryGoogleLink summary{cursor:pointer;color:inherit}#aryGoogleLinkForm{display:grid;gap:8px;margin-top:12px}#aryGoogleLinkForm input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid #8f7c72;color:inherit}
