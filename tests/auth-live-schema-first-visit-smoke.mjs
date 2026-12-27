@@ -9,7 +9,7 @@ const d1={prepare(sql){let bind=[];const indexes=[...sql.matchAll(/\?(\d+)/g)].m
  const statement=sql.replace(/\?\d+/g,"?");
  const args=()=>indexes.length?indexes.map(i=>bind[i]):bind;
  return {bind(...v){bind=v;return this;},
-  async first(){return db.prepare(statement).get(...args())||null;},
+  async first(){records.push(sql);return db.prepare(statement).get(...args())||null;},
   async all(){return {results:db.prepare(statement).all(...args())};},
   async run(){const result=db.prepare(statement).run(...args());records.push(sql);
    // A Cloudflare D1 compatibility layer need not expose .meta.changes.
