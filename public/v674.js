@@ -1,5 +1,25 @@
 /* ARYANZZ V67.6 — UI controls */
 (()=>{"use strict";
+// Older WebKit/Gecko do not expose AbortSignal.any or timeout. Keep bounded
+// cancellation without changing platform requests, source validation or permissions.
+function mediaAbortSignal(parents=[],ms=0){
+ const controller=new AbortController();let timer;
+ const cleanup=()=>{clearTimeout(timer);for(const p of parents)p.removeEventListener("abort",cancel);};
+ const cancel=event=>{const p=event?.target;controller.abort(p?.reason||new DOMException("Unduhan dibatalkan.","AbortError"));};
+ controller.signal.addEventListener("abort",cleanup,{once:true});
+ for(const p of parents){if(p.aborted){cancel({target:p});return controller.signal;}p.addEventListener("abort",cancel,{once:true});}
+ if(ms>0)timer=setTimeout(()=>controller.abort(new DOMException("Waktu pemeriksaan habis.","TimeoutError")),ms);
+ return controller.signal;
+}
+function saveTitleFile(container,href,filename,label){
+ if(window.ARYANZZBrowserDownload?.ready)return window.ARYANZZBrowserDownload.ready(container,href,filename,label);
+ const link=document.createElement("a");const supported="download" in link;
+ link.href=href;link.download=filename;link.rel="noopener noreferrer";
+ link.className="tag";link.textContent=label;
+ if(!supported)link.target="_blank";
+ container.append(link);if(supported){try{link.click()}catch{}}
+ return link;
+}
 
 function initSearch(){
 const a=$("downloadLinkMode"),b=$("downloadTitleMode"),x=$("linkModePanel"),y=$("titleModePanel"),picker=$("platformPicker");
@@ -492,7 +512,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
    const response=await fetch("/api/platform/info",{
     method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
     body:JSON.stringify({url:post.href,expectedPlatform:source,fast}),
-    signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(fast?19000:28000)]),
+    signal:mediaAbortSignal([ctl.signal],fast?19000:28000),
     cache:"no-store"
    });
    const data=await response.json().catch(()=>({error:"Respons provider bukan JSON."}));
@@ -521,7 +541,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
    throw new Error("Tautan sumber file MP4 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(link.href);probe.searchParams.set("probe","1");
   const validation=await fetch(probe.href,{
-    signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(18000)]),
+    signal:mediaAbortSignal([ctl.signal],18000),
     headers:{accept:"application/json"},cache:"no-store"
   });
   const proof=await validation.json().catch(()=>({}));
@@ -529,11 +549,8 @@ async function downloadSearchResultMp4(item,platform,button,status){
     !String(proof.mimeType||"").toLowerCase().startsWith("video/mp4"))
    throw new Error(proof.error||"File yang dikembalikan bukan MP4 asli yang terverifikasi.");
   if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
-  const download=document.createElement("a");
-  download.href=link.href;
-  download.download=(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
-  document.body.append(download);download.click();download.remove();
-  status.textContent="MP4 "+(media.height?media.height+"p ":"")+"diverifikasi · unduhan diserahkan ke Chrome.";
+  status.textContent="MP4 "+(media.height?media.height+"p ":"")+"terverifikasi. Jika unduhan belum muncul, tekan Simpan.";
+  saveTitleFile(status,link.href,(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4","⬇ Simpan MP4");
  }catch(error){
   if(!ctl.signal.aborted&&requestNumber===searchRequestId){
    status.textContent="MP4 langsung belum tersedia. Membuka pemeriksa lengkap agar ARYANZZ dapat mencoba format lain yang benar-benar tersedia…";
@@ -563,16 +580,13 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   const probe=new URL(file.href);
   probe.searchParams.set("probe","1");
   const result=await fetch(probe.href,{cache:"no-store",
-   headers:{accept:"application/json"},signal:AbortSignal.timeout(15000)});
+   headers:{accept:"application/json"},signal:mediaAbortSignal([],15000)});
   const check=await result.json().catch(()=>({}));
   if(!result.ok||check.valid!==true||String(check.extension||"").toLowerCase()!=="mp3"||
    !String(check.mimeType||"").toLowerCase().startsWith("audio/mpeg"))
    throw Error(check.error||"File MP3 belum terverifikasi dan mungkin sudah kedaluwarsa.");
-  const link=document.createElement("a");
-  link.href=file.href;
-  link.download=(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
-  document.body.append(link);link.click();link.remove();
-  feedback.textContent="File MP3 asli terverifikasi. Unduhan diteruskan ke browser.";
+  feedback.textContent="File MP3 asli terverifikasi. Jika unduhan belum muncul, tekan Simpan.";
+  saveTitleFile(feedback,file.href,(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3","⬇ Simpan MP3");
  }catch(error){
   feedback.textContent="Tautan MP3 lama tidak valid: "+String(error?.message||error).slice(0,120);
   // Retry only the exact original provider, never a similarly titled remix.
@@ -801,14 +815,14 @@ function normalizeSintelManifest(payload){
 async function fetchCuratedOriginalMp4(file,signal,onBusy){
  if(file.origin!==location.origin||file.pathname!=="/api/open-video/file")throw Error("Tautan MP4 asli tidak valid.");
  const options={cache:"no-store",credentials:"same-origin",redirect:"error",signal};
- signal.throwIfAborted();
+ if(signal.aborted)throw signal.reason||new DOMException("Unduhan dibatalkan.","AbortError");
  const response=await fetch(file.href,options);
  const seconds=response.headers.get("Retry-After");
  if(response.status!==503||response.url!==file.href||
     response.headers.get("X-ARYANZZ-Media-State")!=="curated-busy"||
     !/^(?:[1-9]|1[0-5])$/.test(seconds||""))return response;
  await response.body?.cancel().catch(()=>{});
- signal.throwIfAborted();
+ if(signal.aborted)throw signal.reason||new DOMException("Unduhan dibatalkan.","AbortError");
  onBusy(Number(seconds));
  await new Promise((resolve,reject)=>{
   const abort=()=>{clearTimeout(timer);reject(signal.reason);};
@@ -816,7 +830,7 @@ async function fetchCuratedOriginalMp4(file,signal,onBusy){
   signal.addEventListener("abort",abort,{once:true});
   if(signal.aborted){signal.removeEventListener("abort",abort);abort();}
  });
- signal.throwIfAborted();
+ if(signal.aborted)throw signal.reason||new DOMException("Unduhan dibatalkan.","AbortError");
  return fetch(file.href,options);
 }
 function showSintelOriginals(formats,earthrise=false){
@@ -855,7 +869,7 @@ function showSintelOriginals(formats,earthrise=false){
  download.addEventListener("click",async()=>{
   const f=formats.get(Number(select.value));if(!f||task)return;
   const ctl=new AbortController();task=ctl;
-  const signal=AbortSignal.any([ctl.signal,AbortSignal.timeout(90000)]);
+  const signal=mediaAbortSignal([ctl.signal],90000);
   download.disabled=true;select.disabled=true;cancel.hidden=false;progress.hidden=false;progress.removeAttribute("value");
   status.textContent="Memeriksa MP4 asli "+f.height+(earthrise?"p dari NASA SVS…":"p dari Blender Foundation…");
   try{
@@ -880,7 +894,7 @@ function showSintelOriginals(formats,earthrise=false){
    status.textContent="Mengambil MP4 asli "+f.height+"p…";
    try{
     while(true){
-     signal.throwIfAborted();
+     if(signal.aborted)throw signal.reason||new DOMException("Unduhan dibatalkan.","AbortError");
      const {value,done}=await reader.read();if(done)break;
      if(offset+value.byteLength>buffer.length)throw Error("Ukuran file melebihi bukti yang diterbitkan.");
      buffer.set(value,offset);offset+=value.byteLength;
@@ -894,15 +908,14 @@ function showSintelOriginals(formats,earthrise=false){
    }
    progress.removeAttribute("value");status.textContent="Memastikan file sama persis dengan MP4 asli…";
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),v=>v.toString(16).padStart(2,"0")).join("");
-   signal.throwIfAborted();
+   if(signal.aborted)throw signal.reason||new DOMException("Unduhan dibatalkan.","AbortError");
    if(digest!==f.sha256)throw Error("Isi file berbeda dari bukti asli. Tidak ada file yang dikirim.");
    if(disposed)return;
    clearBlob();
    blobUrl=URL.createObjectURL(new Blob([buffer],{type:"video/mp4"}));
-   const link=make("a");link.href=blobUrl;link.download=(earthrise?"earthrise-window-reflection-":"sintel_trailer-")+f.height+"p.mp4";
-   document.body.append(link);link.click();link.remove();
-   revokeTimer=setTimeout(clearBlob,60000);
-   status.textContent="MP4 asli "+f.height+"p diserahkan ke Chrome. Lihat daftar Unduhan untuk penyimpanan.";
+   status.textContent="MP4 asli "+f.height+"p terverifikasi. Jika unduhan belum muncul, tekan Simpan.";
+   saveTitleFile(status,blobUrl,(earthrise?"earthrise-window-reflection-":"sintel_trailer-")+f.height+"p.mp4","⬇ Simpan MP4");
+   revokeTimer=setTimeout(()=>{clearBlob();if(!disposed)status.textContent="Tautan simpan sudah kedaluwarsa. Ulangi pemeriksaan.";},10*60*1000);
   }catch(error){
    if(!disposed)status.textContent=ctl.signal.aborted?"Unduhan dibatalkan.":
     signal.aborted?"Waktu pengambilan file habis. Ulangi saat koneksi siap.":String(error?.message||"MP4 asli belum tersedia.").slice(0,140);
@@ -919,7 +932,7 @@ async function offerSintelAudio(query,kind,source,requestId,controller){
  try{
   const mod=await import("/curated-sintel-audio.mjs");
   if(!mod.isExactSintelAudio(query,kind,source)||requestId!==searchRequestId||controller.signal.aborted)return;
-  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(4500)]);
+  const signal=mediaAbortSignal([controller.signal],4500);
   const response=await fetch("/api/open-audio/search?q="+encodeURIComponent(query),
    {cache:"no-store",credentials:"same-origin",redirect:"error",signal});
   if(!response.ok)return;
@@ -933,7 +946,7 @@ async function offerSintelOriginals(query,kind,source,requestId,controller){
  const earthrise=exactEarthriseVideo(query,kind,source);
  if(!earthrise&&!exactSintelVideo(query,kind,source))return;
  try{
-  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(4500)]);
+  const signal=mediaAbortSignal([controller.signal],4500);
   const response=await fetch("/api/open-video/search?q="+encodeURIComponent(query),{cache:"no-store",credentials:"same-origin",signal});
   if(!response.ok)return;
   const payload=await response.json();
@@ -990,7 +1003,7 @@ const parallelYoutube=selected==="all"&&kind==="video";
 const primaryController=parallelYoutube?new AbortController():null;
 let primaryGraceTimer;
 const supplemental=parallelYoutube?fetch("/api/search",{...options,body:JSON.stringify({query:q}),
- signal:AbortSignal.any([signal,AbortSignal.timeout(11000)])}).then(async response=>{
+ signal:mediaAbortSignal([signal],11000)}).then(async response=>{
  const payload=await response.json().catch(()=>({}));
  if(!response.ok||payload.ok===false)return null;
  const valid=(Array.isArray(payload.results)?payload.results:[]).some(item=>searchResultBelongsTo(item,"youtube"));
@@ -1000,7 +1013,7 @@ const supplemental=parallelYoutube?fetch("/api/search",{...options,body:JSON.str
 let response;
 try{
  response=await fetch(requestUrl,primaryController
-  ?{...requestOptions,signal:AbortSignal.any([signal,primaryController.signal])}:requestOptions);
+  ?{...requestOptions,signal:mediaAbortSignal([signal,primaryController.signal])}:requestOptions);
  data=await response.json().catch(()=>({}));
 }catch(error){
  if(!parallelYoutube||signal.aborted)throw error;
