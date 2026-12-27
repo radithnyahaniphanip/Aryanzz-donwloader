@@ -126,7 +126,7 @@ html body #aryAuthGate#aryAuthGate#aryAuthGate.ary-auth-compact:is([data-auth-st
       if(epoch!==loginCaptchaEpoch||gate?.hidden||$("aryLoginForm")?.hidden)return;
       if(loginCaptchaWidgetId===null){
         loginCaptchaWidgetId=api.render(target,{
-          sitekey:config.captchaSiteKey,theme:"dark",size:"flexible",
+          sitekey:config.captchaSiteKey,theme:"dark",size:recoveryActive()&&target.clientWidth>0&&target.clientWidth<300?"compact":"flexible",
           action:"aryanzz_login",retry:"never",
           "refresh-expired":"manual",
           callback:token=>{
@@ -424,9 +424,13 @@ function glassAccountScene(kind){
       @media(prefers-reduced-motion:reduce){#aryProfileSocial button{transition:none!important}}
     `;document.head.append(style);
   }
-  function openLegacyRecovery(){
-    openAccount("login");
-    if(gate)gate.dataset.recoveryOnly="true";
+  function openLegacyRecovery(event){
+    const paidLink=pendingSocialResult()==="link_required";
+    const opener=event?.currentTarget;
+    openAccount("login",true);
+    if(opener?.isConnected)premiumAccountOpener=opener;
+    clearRecoverySecret();
+    paintPendingSocialLink(paidLink);
   }
   let compactMembershipEpoch=0;
   let profileNewSlotRequested=false;
@@ -496,7 +500,7 @@ function glassAccountScene(kind){
     gate.classList.add("ary-auth-premium","ary-auth-compact");
     const aside=gate.querySelector(".ary-auth-aside");if(aside&&!aside.querySelector(".g-sculpture"))aside.insertAdjacentHTML("beforeend",glassAccountScene("auth"));
     const logo=gate.querySelector(".ary-auth-logo");if(logo)logo.textContent="A";
-    installPremiumKeyboard();installCapsLockNotice();
+    installPremiumKeyboard();installCapsLockNotice();installRecoveryDesign();
     [["aryRegPassword","aryRegPasswordConfirm"],["aryResetPassword","aryResetPasswordConfirm"],["aryLegacyResetPassword","aryLegacyResetPasswordConfirm"]].forEach(pair=>installPasswordGuidance(...pair));
     setText(".ary-auth-brand small","RUANG AKUN");
     setText(".ary-auth-aside-kicker","RUANG AKUN PRIBADI");
@@ -529,6 +533,95 @@ function glassAccountScene(kind){
     installCompactProfile(profile);
 
   }
+  // A dedicated visual only for the optional legacy recovery dialog. Keep
+  // the same forms, security checks, handlers, field IDs and modal keyboard
+  // behavior. Nothing here changes authentication or package entitlements.
+  function installRecoveryDesign(){
+    const intro=$("aryAuthIntro");
+    if(!intro||$("aryRecoveryGlyph"))return;
+    const glyph=document.createElement("div");glyph.id="aryRecoveryGlyph";glyph.setAttribute("aria-hidden","true");
+    glyph.innerHTML='<svg viewBox="0 0 80 80" fill="none" aria-hidden="true"><circle class="ary-recovery-orbit" cx="40" cy="40" r="34" stroke="currentColor" stroke-width=".8" stroke-dasharray="3 5" opacity=".58"/><path d="M24 35V29a16 16 0 0 1 32 0v6" stroke="#ffe4cf" stroke-width="3.5" stroke-linecap="round"/><rect x="16" y="34" width="48" height="32" rx="11" fill="#e9bea0" fill-opacity=".21" stroke="#f5cfb0" stroke-width="2"/><path d="M40 44a4 4 0 0 0-2 7.5V56h4v-4.5A4 4 0 0 0 40 44Z" fill="#fae2cd"/><circle cx="67" cy="17" r="3" fill="#ffe4cf"/></svg>';
+    intro.prepend(glyph);
+    const style=document.createElement("style");style.id="aryRecoveryDesignCSS";
+    style.textContent=`
+      #aryRecoveryGlyph{display:none}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"]{display:grid!important;place-items:center!important;align-items:center!important;justify-items:center!important;padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important;background:radial-gradient(ellipse at 50% 25%,#76556739,transparent 65%),rgba(38,32,40,.88)!important;backdrop-filter:blur(18px)!important;overflow:auto!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"][hidden]{display:none!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-shell.ary-auth-layout{position:relative!important;display:block!important;box-sizing:border-box!important;width:min(100%,430px)!important;max-width:430px!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:calc(100dvh - 24px)!important;overflow:auto!important;grid-template-columns:none!important;padding:0!important;border-radius:27px!important;border:1px solid #ba9eaa90!important;background:radial-gradient(ellipse at 50% 0%,#906a8059,transparent 48%),linear-gradient(155deg,#524451,#3c3640 60%,#4b4047)!important;box-shadow:0 22px 90px #201922b0,inset 0 1px #e7c7bc35!important;animation:aryLegacyCardIn .34s cubic-bezier(.18,.78,.23,1) both;overscroll-behavior:contain}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-aside{position:absolute!important;z-index:4!important;inset:10px 10px auto auto!important;height:auto!important;min-height:0!important;max-height:none!important;width:auto!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;overflow:visible!important;pointer-events:none!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-brand,.ary-auth-main){background:transparent!important;border:0!important;box-shadow:none!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-brand{display:flex!important;justify-content:flex-end!important;padding:0!important;min-height:0!important;height:auto!important;width:auto!important;gap:0!important;margin:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-aside-copy,.ary-auth-aside-foot,.ary-auth-aside .g-sculpture,.ary-auth-brand>*:not(#aryAuthClose),.ary-auth-form-heading,.ary-auth-main-foot,#aryLoginCaptchaPanel>.ary-auth-step-note:not(#aryLoginCaptchaStatus),#aryResetStartForm>.ary-auth-step-note:not(#aryResetEmailHint)){display:none!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryAuthClose{position:static!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;margin:0!important;padding:0!important;pointer-events:auto!important;background:#f6ded514!important;border:1px solid #bfa1ad70!important;border-radius:14px!important;color:#faf4ed!important;font:24px/1 system-ui,sans-serif!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-main{display:block!important;min-height:0!important;height:auto!important;max-height:none!important;min-width:0!important;padding:22px 24px 22px!important;overflow:visible!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-main-inner{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryRecoveryGlyph{display:grid!important;place-items:center;width:75px;height:75px;margin:0 auto 12px;border-radius:25px;background:radial-gradient(circle at 45% 22%,#e9bea035,transparent 65%),linear-gradient(145deg,#9f728b66,#54434f);border:1px solid #d6b5b198;box-shadow:inset 0 1px #ffddbd66,0 9px 27px #2019224a;color:#f8d5b8;animation:aryLegacyGlyphIn .48s .08s cubic-bezier(.2,.8,.2,1) both}
+      #aryRecoveryGlyph svg{width:57px;height:57px;overflow:visible}
+      #aryRecoveryGlyph .ary-recovery-orbit{transform-origin:40px 40px;animation:aryLegacyOrbit 1.1s .13s ease-out both}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-intro{text-align:center!important;margin:0 0 20px!important;padding:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryAuthTitle{font-size:clamp(23px,6vw,29px)!important;line-height:1.18!important;margin:0 0 7px!important;overflow-wrap:break-word!important;color:#faf4ed!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-intro p{font-size:13px!important;line-height:1.45!important;color:#e0d3d6!important;margin:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-form:not([hidden]){gap:12px!important;padding:0!important;animation:aryLegacyFormIn .25s ease-out both}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-form>label,.ary-auth-password){min-width:0!important;max-width:100%!important;gap:7px!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(input:not([type=hidden]),.ary-auth-password button){min-height:49px!important;border:1px solid #bf9eac6b!important;border-radius:15px!important;background:#efcfce11!important;color:#faf4ed!important;box-sizing:border-box!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-form input:not([type=hidden]){font-size:16px!important;max-width:100%!important;min-width:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-submit{min-height:51px!important;border-radius:15px!important;background:linear-gradient(135deg,#f3d3b8,#d6a3a3)!important;color:#332730!important;border:1px solid #ffe1c77a!important;box-shadow:0 8px 26px #21182052!important;font-size:15px!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryLoginCaptchaPanel{padding:8px 0 2px!important;border:0!important;background:transparent!important;border-radius:0!important;max-width:100%!important;min-width:0!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryLoginCaptcha{box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;padding:0!important;border:0!important;background:transparent!important;overflow:auto!important;justify-content:center!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-captcha-label,#aryLoginCaptchaStatus){font-size:12px!important;line-height:1.4!important;overflow-wrap:anywhere!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryCreateSocialAccount{border:1px solid #bca1aa85!important;border-radius:13px!important;min-height:46px!important;background:#d9b9ba13!important;text-decoration:none!important;font-size:13px!important;color:#faf4ed!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-link,#aryForgotPassword){min-height:40px!important;padding:7px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:13px!important;color:#f5d0b7!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-inline-actions{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;margin:0!important;gap:4px!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryAuthMessage:not(:empty){margin:12px 0 0!important;padding:10px 12px!important;border:1px solid #afc9ab50!important;border-radius:12px!important;background:#b9d9aa0e!important;color:#c2e7bc!important;font-size:13px!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryAuthMessage.is-error:not(:empty){border-color:#e9a1a56b!important;background:#efa5ae13!important;color:#ffe1e5!important}
+      html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(input,button,a,select):focus-visible{outline:2px solid #ffe0c5!important;outline-offset:2px!important}
+      @keyframes aryLegacyCardIn{from{opacity:.35;transform:translateY(13px) scale(.985)}to{opacity:1;transform:none}}
+      @keyframes aryLegacyGlyphIn{from{opacity:.5;transform:scale(.82) rotate(-7deg)}to{opacity:1;transform:none}}
+      @keyframes aryLegacyOrbit{from{transform:rotate(-64deg)}to{transform:rotate(0)}}
+      @keyframes aryLegacyFormIn{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:none}}
+      @media(max-width:360px){html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] .ary-auth-main{padding:17px 15px 18px!important}html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] #aryRecoveryGlyph{width:65px;height:65px;margin-bottom:9px}#aryRecoveryGlyph svg{width:51px;height:51px}}
+      @media(prefers-reduced-motion:reduce){html body #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-shell,.ary-auth-form,#aryRecoveryGlyph,.ary-recovery-orbit,.ary-auth-submit){animation:none!important;transition:none!important}}
+      html body[data-motion=off] #aryAuthGate#aryAuthGate.ary-auth-premium.ary-auth-compact[data-recovery-only="true"] :is(.ary-auth-shell,.ary-auth-form,#aryRecoveryGlyph,.ary-recovery-orbit,.ary-auth-submit){animation:none!important;transition:none!important}
+    `;document.head.append(style);
+  }
+  function recoveryActive(){return gate?.dataset.recoveryOnly==="true";}
+  function recoverySubmitText(){return pendingSocialLink?"Hubungkan & masuk":recoveryActive()?"Pulihkan akun":"Masuk";}
+  function clearRecoverySecret(){
+    const input=$("aryLoginPassword"),eye=$("aryLoginEye");
+    if(input){input.value="";input.type="password";}
+    if(eye){eye.innerHTML=eyeSvg(false);eye.dataset.visible="false";eye.setAttribute("aria-pressed","false");eye.setAttribute("aria-label","Lihat password");eye.title="Lihat password";}
+  }
+  function setRecoveryFieldCopy(active){
+    for(const id of ["aryLoginIdentifier","aryResetEmail"]){
+      const input=$(id),label=input?.closest("label");
+      if(!input||!label)continue;
+      const node=Array.from(label.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
+      if(!node)continue;
+      if(active){
+        if(!input.dataset.recoveryLabel)input.dataset.recoveryLabel=node.textContent;
+        if(!input.dataset.recoveryPlaceholder)input.dataset.recoveryPlaceholder=input.placeholder;
+        node.textContent="Nama pengguna, email, atau ID";
+        input.placeholder="Identitas akun lama";
+      }else if(input.dataset.recoveryLabel){
+        node.textContent=input.dataset.recoveryLabel;input.placeholder=input.dataset.recoveryPlaceholder||"";
+        delete input.dataset.recoveryLabel;delete input.dataset.recoveryPlaceholder;
+      }
+    }
+  }
+  function updateRecoveryCopy(step){
+    if(!recoveryActive())return;
+    const copy={
+      aryLoginForm:[pendingSocialLink?"Pulihkan paket lama":"Pulihkan akun lama",pendingSocialLink?"Konfirmasi password akun lama.":"Gunakan akun ARYANZZ lama."],
+      aryResetStartForm:["Atur ulang password","Verifikasi akun dan perangkat asal."],
+      aryLegacyVerifyForm:["Pindahkan akun lama","Masukkan kode verifikasi email."],
+      aryResetVerifyForm:["Password baru","Buat password untuk akun terverifikasi."],
+      aryRegisterVerifyForm:["Verifikasi akun","Masukkan kode verifikasi."]
+    }[step];
+    if(!copy)return;
+    $("aryAuthTitle").textContent=copy[0];
+    const note=$("aryAuthIntro")?.querySelector("p");if(note)note.textContent=copy[1];
+    const submit=$("aryLoginSubmit");if(step==="aryLoginForm"&&submit&&!submit.disabled)submit.textContent=recoverySubmitText();
+  }
   function showStep(id) {
     // One and only one active form: hidden HTML alone was overridden by
     // legacy layout rules on mobile. Explicit display/inert prevents a
@@ -547,7 +640,7 @@ function glassAccountScene(kind){
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
     const localHint = $("aryAuthModeHint");
     if(localHint) localHint.hidden = id !== "aryRegisterForm";
-    updatePremiumAuthCopy(id);
+    updatePremiumAuthCopy(id);updateRecoveryCopy(id);
     premiumPasswordRefreshers.forEach(refresh=>refresh());
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
@@ -768,18 +861,19 @@ function glassAccountScene(kind){
     const identifier=$("aryLoginIdentifier"),label=identifier?.closest("label"),submit=$("aryLoginSubmit");
     if(label)label.hidden=pendingSocialLink;
     if(identifier)identifier.disabled=pendingSocialLink;
-    if(submit)submit.textContent=pendingSocialLink?"Hubungkan & masuk":"Masuk";
+    if(submit)submit.textContent=recoverySubmitText();
     let cancel=$("aryCancelSocialLink");
     if(!cancel&&submit){
       cancel=document.createElement("button");cancel.id="aryCancelSocialLink";cancel.type="button";cancel.className="ary-auth-link";
-      cancel.textContent="Masuk biasa tanpa menghubungkan";
-      cancel.addEventListener("click",()=>{paintPendingSocialLink(false);clearPendingSocialUrl();clearSocialNotice();say("");});
+      cancel.textContent="Masuk dengan akun lama lain";
+      cancel.addEventListener("click",()=>{paintPendingSocialLink(false);clearPendingSocialUrl();clearSocialNotice();clearRecoverySecret();say("");$("aryLoginIdentifier")?.focus({preventScroll:true});});
       submit.insertAdjacentElement("afterend",cancel);
     }
     if(cancel)cancel.hidden=!pendingSocialLink;
     let fresh=$("aryCreateSocialAccount");
-    if(!fresh&&submit){fresh=document.createElement("button");fresh.id="aryCreateSocialAccount";fresh.type="button";fresh.className="ary-auth-link";fresh.textContent="Buat akun baru tanpa menghapus akun lama";fresh.addEventListener("click",continueNewSocialAccount);submit.insertAdjacentElement("afterend",fresh);}
+    if(!fresh&&submit){fresh=document.createElement("button");fresh.id="aryCreateSocialAccount";fresh.type="button";fresh.className="ary-auth-link";fresh.textContent="Lanjut tanpa memulihkan";fresh.addEventListener("click",continueNewSocialAccount);submit.insertAdjacentElement("afterend",fresh);}
     if(fresh)fresh.hidden=!pendingSocialLink;
+    updateRecoveryCopy(gate?.dataset.authStep);
   }
   function clearSocialNotice(){
     $("arySocialResult")?.remove();
@@ -809,7 +903,7 @@ function glassAccountScene(kind){
       return say("Gunakan nama pengguna, email terverifikasi, atau identitas login lama.",true);
     if(turnstileReady()&&!loginCaptchaToken){
       void setupLoginChallenge();
-      return say("Selesaikan verifikasi keamanan sebelum masuk. Jika ingin mendaftar akun baru, pilih Daftar.",true);
+      return say(recoveryActive()?"Selesaikan verifikasi keamanan terlebih dahulu.":"Selesaikan verifikasi keamanan sebelum masuk. Jika ingin mendaftar akun baru, pilih Daftar.",true);
     }
     const button = $("aryLoginSubmit"); button.disabled = true; button.textContent = "Memeriksa…";
     try {
@@ -819,6 +913,7 @@ function glassAccountScene(kind){
           // A successful authenticated account replaces the previous
           // callback notice, including a manual legacy-password login.
           paintPendingSocialLink(false);clearPendingSocialUrl();clearSocialNotice();
+          if(recoveryActive())clearRecoverySecret();
           setUser(result.linkedSocial?{...result.user,googleConnected:true}:result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
           say(result.message || "Berhasil masuk.");
           return;
@@ -846,7 +941,7 @@ function glassAccountScene(kind){
     } catch (error) { if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED")showModerationBlock(error.message);else say(error.message, true); }
     finally {
       if(config.ready&&turnstileReady())resetLoginChallenge();
-      button.disabled = false; button.textContent = pendingSocialLink?"Hubungkan & masuk":"Masuk";
+      button.disabled = false; button.textContent = recoverySubmitText();
     }
   }
   async function startLegacyMigration() {
@@ -1005,10 +1100,11 @@ function glassAccountScene(kind){
     } catch (error) { say(error.message, true); }
     finally { button.disabled = false; button.textContent = "Simpan password baru"; }
   }
-  function openAccount(initialMode="login"){
+  function openAccount(initialMode="login",legacyRecovery=false){
     if(gate?.hidden&&!gate.contains(document.activeElement))premiumAccountOpener=document.activeElement;
     window.ARYANZZAccountOpen=true;
-    if(gate){delete gate.dataset.recoveryOnly;gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
+    if(gate){if(legacyRecovery)gate.dataset.recoveryOnly="true";else delete gate.dataset.recoveryOnly;gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
+    setRecoveryFieldCopy(legacyRecovery);
     mode(initialMode==="register"?"register":"login");
     // Focus a non-input control to expose the dialog to keyboard and screen-reader users,
     // without summoning the Android keyboard prematurely.
@@ -1017,6 +1113,7 @@ function glassAccountScene(kind){
   function closeAccount(){
     resetLoginChallenge(true);
     window.ARYANZZAccountOpen=false;
+    if(recoveryActive()){clearRecoverySecret();paintPendingSocialLink(false);setRecoveryFieldCopy(false);}
     if(gate){delete gate.dataset.recoveryOnly;gate.hidden=true;gate.setAttribute("aria-hidden","true");}
     if(premiumAccountOpener?.isConnected&&!premiumAccountOpener.disabled)premiumAccountOpener.focus({preventScroll:true});
     premiumAccountOpener=null;
@@ -1098,7 +1195,7 @@ function glassAccountScene(kind){
       if(profile){
         const actions=document.createElement("div");actions.id="arySocialRecoveryActions";
         const recover=document.createElement("button");recover.type="button";recover.textContent="Pulihkan paket lama";
-        recover.addEventListener("click",()=>{openLegacyRecovery();paintPendingSocialLink(true);say("Masukkan password akun ARYANZZ lama untuk memulihkan paket.");});
+        recover.addEventListener("click",openLegacyRecovery);
         const fresh=document.createElement("button");fresh.type="button";fresh.textContent="Lanjutkan dengan akun sosial baru";
         fresh.addEventListener("click",continueNewSocialAccount);
         actions.append(recover,fresh);profile.append(actions);
@@ -1131,10 +1228,7 @@ function glassAccountScene(kind){
     $("aryBackToLoginFromRegister")?.addEventListener("click", () => mode("login")); $("aryBackToLoginFromLegacy")?.addEventListener("click", () => mode("login"));
     $("aryLegacyMigrate")?.addEventListener("click", startLegacyMigration);
     if($("aryLegacyMigrate"))$("aryLegacyMigrate").hidden = true;
-    $("aryAccountOpen")?.addEventListener("click",()=>{
-      openLegacyRecovery();
-      if(pendingSocialResult()==="link_required"){paintPendingSocialLink(true);say("Masukkan password akun ARYANZZ lama untuk memulihkan paket.");}
-    });
+    $("aryAccountOpen")?.addEventListener("click",openLegacyRecovery);
     $("aryAuthClose")?.addEventListener("click",closeAccount);
     gate.addEventListener("click",event=>{if(event.target===gate)closeAccount();});
     $("accountLogout")?.addEventListener("click", async () => {
