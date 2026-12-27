@@ -75,8 +75,25 @@ const profileMarkup = profileStart >= 0 && ownerStart > profileStart ? html.slic
 const colorStudioStart = html.indexOf('id="colorStudio"');
 const colorStudioCount = (html.match(/id="colorStudio"/g) || []).length;
 
+// Count actual opening-tag attributes, not CSS attribute selectors,
+// data-plan-id or JavaScript/attribute-value strings containing "id=".
+function elementIds(markup) {
+  const source=markup.replace(/<!--[\s\S]*?-->/g,"")
+    .replace(/(<(script|style|textarea|title)\b(?:[^>"']|"[^"]*"|'[^']*')*>)[\s\S]*?<\/\2\s*>/gi,"$1");
+  const ids=[];
+  for(const [, ,attributes] of source.matchAll(/<([A-Za-z][\w:.-]*)(?=[\s/>])((?:[^"'<>]|"[^"]*"|'[^']*')*)>/g)){
+    for(const [,name,quoted,single,bare] of attributes.matchAll(/(?:^|\s)([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g)){
+      const value=quoted??single??bare;
+      if(name.toLowerCase()==="id"&&value)ids.push(value);
+    }
+  }
+  return ids;
+}
+// Two actual duplicate element IDs remain detectable even with mixed quote
+// styles and whitespace, while fake identifiers in CSS/JS/data are ignored.
+assert.deepEqual(elementIds(`<div id = "real" data-plan-id="wrong" title="id=wrong"></div><style id="sheet">[data-plan-id="wrong"]{color:red}</style><script>const s='<div id="wrong">';</script><!-- <div id="wrong"> --><p ID=real></p>`),["real","sheet","real"]);
 const idCounts = new Map();
-for (const match of html.matchAll(/\bid=["']([^"']+)["']/g)) idCounts.set(match[1], (idCounts.get(match[1]) || 0) + 1);
+for (const id of elementIds(html)) idCounts.set(id, (idCounts.get(id) || 0) + 1);
 const duplicateIds = [...idCounts].filter(([, count]) => count > 1).map(([id]) => id);
 
 assert.doesNotThrow(()=>new Function(workspaceNavigationJs),"Dedicated tool navigation JavaScript must parse");
