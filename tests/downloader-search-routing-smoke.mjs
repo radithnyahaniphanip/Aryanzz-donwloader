@@ -123,7 +123,7 @@ for(const detail of [1,0]){
  linkTab.addEventListener("click",()=>update(linkTab));
  const playlistControls=playlist.slice(playlist.indexOf("function activate("),playlist.indexOf("// One platform-change"));
  runInNewContext("let modeOn=false;\n"+playlistControls,{
-  linkTab,titleTab,tab,panel,query,document:{body,querySelector:()=>mediaCard},window:{},
+  linkTab,titleTab,tab,panel,query,document:{body,querySelector:()=>mediaCard,dispatchEvent(event){assert.equal(event.type,"aryanzz:playlist-mode");}},window:{},Event,
   $:id=>nodes[id],reset(){},setStatus(){}
  });
  tab.dispatchClick(detail);
