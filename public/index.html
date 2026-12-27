@@ -11,7 +11,7 @@ html[data-ary-route-pending] #aryRouteBoot{position:fixed;inset:0;display:grid;p
 #aryRouteBoot button{display:none;border:1px solid #ae9a98;border-radius:12px;background:#51464f;color:#faf3ed;padding:10px 16px;font:inherit;cursor:pointer}
 #aryRouteBoot[data-stalled] button{display:block}
 </style>
-<script id="aryRouteFirstPaint">(()=>{const root=document.documentElement;try{const path=location.pathname.replace(/\/+$/,"")||"/",status=new URLSearchParams(location.search).get("social");if(!/^\/tools(?:\/|$)/.test(path)&&!(path==="/"&&/^(?:success|connected|cancelled|expired|unverified|existing|device|linked|unavailable|exchange|provider|session)$/.test(status||"")))return;root.dataset.aryRoutePending="true";const timer=setTimeout(()=>{const notice=document.getElementById("aryRouteBoot");if(notice&&root.hasAttribute("data-ary-route-pending")){notice.dataset.stalled="true";notice.querySelector("small").textContent="Koneksi memuat halaman lebih lama dari biasanya.";notice.querySelector("button").onclick=()=>location.reload()}},12000);document.addEventListener("aryanzz:panel-opened",()=>{clearTimeout(timer);root.removeAttribute("data-ary-route-pending")},{once:true})}catch{root.removeAttribute("data-ary-route-pending")}})();</script>
+<script id="aryRouteFirstPaint">(()=>{const root=document.documentElement;try{const path=location.pathname.replace(/\/+$/,"")||"/",status=new URLSearchParams(location.search).get("social");if(!/^\/tools(?:\/|$)/.test(path)&&!(path==="/"&&/^(?:success|connected|cancelled|expired|unverified|existing|device|linked|unavailable|exchange|provider|session|age|context|mismatch)$/.test(status||"")))return;root.dataset.aryRoutePending="true";const timer=setTimeout(()=>{const notice=document.getElementById("aryRouteBoot");if(notice&&root.hasAttribute("data-ary-route-pending")){notice.dataset.stalled="true";notice.querySelector("small").textContent="Koneksi memuat halaman lebih lama dari biasanya.";notice.querySelector("button").onclick=()=>location.reload()}},12000);document.addEventListener("aryanzz:panel-opened",()=>{clearTimeout(timer);root.removeAttribute("data-ary-route-pending")},{once:true})}catch{root.removeAttribute("data-ary-route-pending")}})();</script>
 <meta name="description" content="Unduh video online, audio MP3, dan gambar dari tautan publik yang didukung. Kelola media dan gunakan alat kreatif ARYANZZ dari HP maupun komputer.">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="googlebot" content="index,follow">
@@ -315,74 +315,74 @@ body{background-color:var(--ary-app-bg)}
 <style id="aryanzz-v22-force-visual">
 /* ARYANZZ V2.2 FORCE VISUAL LAYER — inline fallback, independent of cached CSS */
 :root{
- --ary-v2-bg:#080813;--ary-v2-surface:#121329;--ary-v2-surface-2:#18213a;
- --ary-v2-line:rgba(159,139,255,.34);--ary-v2-text:#f7f7ff;--ary-v2-muted:#a7abc9;
- --ary-v2-cyan:#49e5e2;--ary-v2-blue:#6da7ff;--ary-v2-violet:#a78bfa;
+ --ary-v2-bg:#38343b;--ary-v2-surface:#454048;--ary-v2-surface-2:#55464f;
+ --ary-v2-line:rgba(233,190,160,.34);--ary-v2-text:#faf4ed;--ary-v2-muted:#ded5d0;
+ --ary-v2-cyan:#e9bea0;--ary-v2-blue:#e9bea0;--ary-v2-violet:#cfb5c4;
 }
-html{background:#080813!important}
+html{background:#38343b!important}
 body{
  background:
-  radial-gradient(900px 520px at 92% -12%,rgba(145,91,255,.25),transparent 66%),
-  radial-gradient(760px 540px at -12% 58%,rgba(36,181,204,.14),transparent 68%),
-  radial-gradient(520px 420px at 70% 110%,rgba(78,75,190,.12),transparent 72%),
-  #080813!important;
- color:#f7f7ff!important;
+  radial-gradient(900px 520px at 92% -12%,rgba(233,190,160,.25),transparent 66%),
+  radial-gradient(760px 540px at -12% 58%,rgba(233,190,160,.14),transparent 68%),
+  radial-gradient(520px 420px at 70% 110%,rgba(129,113,124,.12),transparent 72%),
+  #38343b!important;
+ color:#faf4ed!important;
 }
 body:before{
  opacity:.48!important;
- background-image:linear-gradient(rgba(156,143,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(156,143,255,.055) 1px,transparent 1px)!important;
+ background-image:linear-gradient(rgba(233,190,160,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(233,190,160,.055) 1px,transparent 1px)!important;
  background-size:38px 38px!important;
  animation:aryV22Ambient 28s linear infinite!important;
 }
 body .app-shell.wrap{max-width:1220px!important;padding-top:18px!important}
 body #home>.v674-top{
  min-height:76px!important;padding:12px 17px!important;border-radius:25px!important;
- border:1px solid rgba(161,139,255,.48)!important;
- background:linear-gradient(112deg,rgba(22,18,48,.97),rgba(12,31,48,.96) 60%,rgba(10,48,55,.94))!important;
- box-shadow:0 18px 48px rgba(0,0,0,.38),0 0 28px rgba(132,94,255,.12),inset 0 1px rgba(255,255,255,.1)!important;
+ border:1px solid rgba(233,190,160,.48)!important;
+ background:linear-gradient(112deg,rgba(56,52,59,.97),rgba(56,52,59,.96) 60%,rgba(76,69,78,.94))!important;
+ box-shadow:0 18px 48px rgba(0,0,0,.38),0 0 28px rgba(233,190,160,.12),inset 0 1px rgba(255,255,255,.1)!important;
 }
 body #home>.v674-top:after{
  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
- background:linear-gradient(105deg,transparent 18%,rgba(190,169,255,.12) 48%,transparent 70%);
+ background:linear-gradient(105deg,transparent 18%,rgba(233,190,160,.12) 48%,transparent 70%);
  transform:translateX(-120%);animation:aryV22Sweep 8s ease-in-out infinite!important;
 }
 body #home>.v674-top .v674-logo{
  width:62px!important;height:62px!important;flex-basis:62px!important;border-radius:21px!important;
- border:1px solid rgba(183,164,255,.72)!important;
- background:linear-gradient(140deg,#7657ff 0%,#386bd9 48%,#19c7c9 100%)!important;
- box-shadow:0 0 0 5px rgba(129,100,255,.09),0 12px 34px rgba(84,102,255,.32)!important;
+ border:1px solid rgba(233,190,160,.72)!important;
+ background:linear-gradient(140deg,#c89e9f 0%,#e9bea0 48%,#d2b6aa 100%)!important;
+ box-shadow:0 0 0 5px rgba(233,190,160,.09),0 12px 34px rgba(233,190,160,.32)!important;
 }
-body #home>.v674-top .v674-logo:before{inset:-8px!important;border-color:rgba(91,225,224,.45)!important;animation:aryV22Halo 3.8s ease-in-out infinite!important}
+body #home>.v674-top .v674-logo:before{inset:-8px!important;border-color:rgba(233,190,160,.45)!important;animation:aryV22Halo 3.8s ease-in-out infinite!important}
 body #home>.v674-top .v674-brand>span:last-child{font-size:19px!important;letter-spacing:.13em!important}
-body #home>.v674-top .v674-brand small{color:#b7c5e8!important;letter-spacing:.28em!important}
+body #home>.v674-top .v674-brand small{color:#ded5d0!important;letter-spacing:.28em!important}
 body #home>.v674-top .v674-version{
- border-color:rgba(161,139,255,.48)!important;background:rgba(93,69,174,.22)!important;
- color:#e4ddff!important;box-shadow:inset 0 1px rgba(255,255,255,.08)!important;
+ border-color:rgba(233,190,160,.48)!important;background:rgba(129,113,124,.22)!important;
+ color:#faf4ed!important;box-shadow:inset 0 1px rgba(255,255,255,.08)!important;
 }
 body #home>.v89-welcome{
  min-height:318px!important;grid-template-columns:minmax(0,1fr) 112px!important;gap:24px!important;
  padding:clamp(28px,5vw,48px)!important;border-radius:34px!important;
- border:1px solid rgba(161,139,255,.52)!important;
+ border:1px solid rgba(233,190,160,.52)!important;
  background:
-  radial-gradient(280px 250px at 92% 14%,rgba(73,229,226,.2),transparent 72%),
-  radial-gradient(440px 340px at 0% 110%,rgba(128,87,255,.25),transparent 72%),
-  linear-gradient(122deg,#191438 0%,#172440 54%,#10404a 100%)!important;
- box-shadow:0 26px 76px rgba(0,0,0,.4),0 0 45px rgba(113,89,255,.12),inset 0 1px rgba(255,255,255,.1)!important;
+  radial-gradient(280px 250px at 92% 14%,rgba(233,190,160,.2),transparent 72%),
+  radial-gradient(440px 340px at 0% 110%,rgba(233,190,160,.25),transparent 72%),
+  linear-gradient(122deg,#59444e 0%,#654f66 54%,#99766d 100%)!important;
+ box-shadow:0 26px 76px rgba(0,0,0,.4),0 0 45px rgba(233,190,160,.12),inset 0 1px rgba(255,255,255,.1)!important;
 }
 body #home>.v89-welcome:before{
  opacity:.75!important;
  background:
-  linear-gradient(135deg,transparent 34%,rgba(173,157,255,.13) 34.2%,transparent 34.7%),
-  linear-gradient(135deg,transparent 66%,rgba(79,229,225,.11) 66.2%,transparent 66.7%)!important;
+  linear-gradient(135deg,transparent 34%,rgba(233,190,160,.13) 34.2%,transparent 34.7%),
+  linear-gradient(135deg,transparent 66%,rgba(233,190,160,.11) 66.2%,transparent 66.7%)!important;
  animation:aryV22PanelGlow 12s ease-in-out infinite alternate!important;
 }
 body #home>.v89-welcome:after{
  width:380px!important;height:380px!important;right:-120px!important;bottom:-210px!important;
- border-color:rgba(110,225,231,.36)!important;
- box-shadow:0 0 0 26px rgba(116,99,255,.07),0 0 0 58px rgba(72,222,222,.045),0 0 75px rgba(64,204,214,.12)!important;
+ border-color:rgba(233,190,160,.36)!important;
+ box-shadow:0 0 0 26px rgba(233,190,160,.07),0 0 0 58px rgba(233,190,160,.045),0 0 75px rgba(233,190,160,.12)!important;
 }
 body #home>.v89-welcome .v89-welcome-kicker{
- color:#9bf2e9!important;font-size:10px!important;letter-spacing:.23em!important;
+ color:#efd2b9!important;font-size:10px!important;letter-spacing:.23em!important;
 }
 
 body #home>.v89-welcome .ary-v1-hero-title{
@@ -390,81 +390,81 @@ body #home>.v89-welcome .ary-v1-hero-title{
  letter-spacing:-.075em!important;line-height:.98!important;
 }
 body #home>.v89-welcome .ary-v1-hero-gradient{
- background:linear-gradient(95deg,#b9a5ff 0%,#70c6ff 48%,#75f0dd 100%)!important;
+ background:linear-gradient(95deg,#efd2b9 0%,#e9bea0 48%,#e8d5c9 100%)!important;
  -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;
  text-shadow:none!important;
 }
-body #home>.v89-welcome p{max-width:44ch!important;color:#c2cbe2!important;font-size:14px!important;line-height:1.8!important}
+body #home>.v89-welcome p{max-width:44ch!important;color:#ded5d0!important;font-size:14px!important;line-height:1.8!important}
 body #home>.v89-welcome .v89-welcome-mark{
  width:104px!important;height:104px!important;flex-basis:104px!important;padding:17px!important;
- border:1px solid rgba(189,175,255,.72)!important;border-radius:31px!important;
- background:linear-gradient(145deg,rgba(130,96,255,.42),rgba(26,178,190,.3))!important;
- box-shadow:0 0 0 8px rgba(130,96,255,.08),0 20px 50px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.18)!important;
+ border:1px solid rgba(233,190,160,.72)!important;border-radius:31px!important;
+ background:linear-gradient(145deg,rgba(233,190,160,.42),rgba(129,113,124,.3))!important;
+ box-shadow:0 0 0 8px rgba(233,190,160,.08),0 20px 50px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.18)!important;
  animation:aryV22MarkFloat 5s ease-in-out infinite!important;
 }
-body #home>.v89-welcome .v89-welcome-mark svg{filter:drop-shadow(0 0 14px rgba(105,230,225,.7))!important}
+body #home>.v89-welcome .v89-welcome-mark svg{filter:drop-shadow(0 0 14px rgba(233,190,160,.7))!important}
 body #home .v674-download{
  margin-top:22px!important;padding:clamp(20px,4vw,34px)!important;border-radius:31px!important;
- border:1px solid rgba(140,145,255,.43)!important;
- background:linear-gradient(145deg,rgba(20,21,43,.98),rgba(13,28,46,.98) 62%,rgba(10,42,49,.98))!important;
- box-shadow:0 26px 70px rgba(0,0,0,.38),0 0 34px rgba(119,96,255,.09),inset 0 1px rgba(255,255,255,.08)!important;
+ border:1px solid rgba(233,190,160,.43)!important;
+ background:linear-gradient(145deg,rgba(56,52,59,.98),rgba(56,52,59,.98) 62%,rgba(56,52,59,.98))!important;
+ box-shadow:0 26px 70px rgba(0,0,0,.38),0 0 34px rgba(233,190,160,.09),inset 0 1px rgba(255,255,255,.08)!important;
 }
 body #home .v674-download:before{
- background:radial-gradient(circle,rgba(136,105,255,.24),rgba(56,202,213,.06) 44%,transparent 72%)!important;
+ background:radial-gradient(circle,rgba(233,190,160,.24),rgba(233,190,160,.06) 44%,transparent 72%)!important;
 }
-body #home .v674-download .v674-download-heading{border-bottom-color:rgba(159,143,255,.24)!important}
-body #home .v674-download .v674-download-heading h2{color:#f8f6ff!important}
+body #home .v674-download .v674-download-heading{border-bottom-color:rgba(233,190,160,.24)!important}
+body #home .v674-download .v674-download-heading h2{color:#faf4ed!important}
 body #home .v674-download .v674-download-mark{
- border-color:rgba(165,145,255,.5)!important;background:linear-gradient(145deg,rgba(117,83,255,.32),rgba(37,174,189,.24))!important;
- color:#d8f8ff!important;box-shadow:0 0 22px rgba(116,100,255,.15)!important;
+ border-color:rgba(233,190,160,.5)!important;background:linear-gradient(145deg,rgba(233,190,160,.32),rgba(129,113,124,.24))!important;
+ color:#faf4ed!important;box-shadow:0 0 22px rgba(233,190,160,.15)!important;
 }
 body #home .v674-download .v674-mode-switch{
- border-color:rgba(155,143,255,.28)!important;background:rgba(7,10,25,.78)!important;
+ border-color:rgba(233,190,160,.28)!important;background:rgba(56,52,59,.78)!important;
 }
 body #home .v674-download .v674-mode-switch button.active{
- border-color:rgba(165,145,255,.58)!important;
- background:linear-gradient(110deg,rgba(118,85,255,.42),rgba(28,173,190,.28))!important;
- color:#fff!important;box-shadow:0 8px 24px rgba(98,87,222,.18),inset 0 1px rgba(255,255,255,.1)!important;
+ border-color:rgba(233,190,160,.58)!important;
+ background:linear-gradient(110deg,rgba(233,190,160,.42),rgba(129,113,124,.28))!important;
+ color:#fff!important;box-shadow:0 8px 24px rgba(233,190,160,.18),inset 0 1px rgba(255,255,255,.1)!important;
 }
 body #home .v674-download .field{
- border-color:rgba(146,151,220,.36)!important;background:rgba(5,12,27,.9)!important;
+ border-color:rgba(233,190,160,.36)!important;background:rgba(56,52,59,.9)!important;
  border-radius:15px!important;color:#fff!important;
 }
 body #home .v674-download .field:focus{
- border-color:#8f83ff!important;box-shadow:0 0 0 4px rgba(130,105,255,.17)!important;
+ border-color:#d4ab98!important;box-shadow:0 0 0 4px rgba(233,190,160,.17)!important;
 }
 body #home .v674-download button.primary,
 body #home .v674-download .primary{
- border:1px solid rgba(194,181,255,.45)!important;
- background:linear-gradient(105deg,#7858ff 0%,#477de9 52%,#17bfc4 100%)!important;
- color:#fff!important;box-shadow:0 10px 28px rgba(86,91,235,.3)!important;
+ border:1px solid rgba(233,190,160,.45)!important;
+ background:linear-gradient(105deg,#e9bea0 0%,#d4ab98 52%,#e8d5c9 100%)!important;
+ color:#fff!important;box-shadow:0 10px 28px rgba(233,190,160,.3)!important;
 }
 body #home .v674-download .v736-platform{
- border:1px solid rgba(147,153,220,.24)!important;
- background:linear-gradient(145deg,rgba(28,31,61,.96),rgba(13,33,50,.96))!important;
+ border:1px solid rgba(233,190,160,.24)!important;
+ background:linear-gradient(145deg,rgba(76,69,78,.96),rgba(56,52,59,.96))!important;
  border-radius:16px!important;box-shadow:0 8px 22px rgba(0,0,0,.18)!important;
 }
 body #home .v674-download .v736-platform:focus-visible,
 body #home .v674-download .v736-platform:hover{
- border-color:rgba(114,225,225,.65)!important;box-shadow:0 0 0 2px rgba(114,225,225,.1),0 12px 26px rgba(63,113,210,.18)!important;
+ border-color:rgba(233,190,160,.65)!important;box-shadow:0 0 0 2px rgba(233,190,160,.1),0 12px 26px rgba(129,113,124,.18)!important;
 }
 body #toolsArea #allTools .tool{
- border:1px solid rgba(147,139,231,.28)!important;
- background:linear-gradient(145deg,rgba(25,26,54,.98),rgba(12,31,47,.98))!important;
+ border:1px solid rgba(233,190,160,.28)!important;
+ background:linear-gradient(145deg,rgba(56,52,59,.98),rgba(56,52,59,.98))!important;
  box-shadow:0 12px 28px rgba(0,0,0,.22)!important;
 }
-body #toolsArea #allTools .tool:hover{border-color:rgba(90,222,222,.55)!important;transform:translateY(-3px)!important}
+body #toolsArea #allTools .tool:hover{border-color:rgba(233,190,160,.55)!important;transform:translateY(-3px)!important}
 body .nav{
- border:1px solid rgba(165,145,255,.42)!important;
- background:rgba(12,13,31,.94)!important;
- box-shadow:0 18px 52px rgba(0,0,0,.48),0 0 28px rgba(125,96,255,.16),inset 0 1px rgba(255,255,255,.1)!important;
+ border:1px solid rgba(233,190,160,.42)!important;
+ background:rgba(56,52,59,.94)!important;
+ box-shadow:0 18px 52px rgba(0,0,0,.48),0 0 28px rgba(233,190,160,.16),inset 0 1px rgba(255,255,255,.1)!important;
 }
 body .nav button.active{
- border-color:rgba(163,144,255,.62)!important;
- background:linear-gradient(120deg,rgba(121,83,255,.42),rgba(29,176,189,.28))!important;
+ border-color:rgba(233,190,160,.62)!important;
+ background:linear-gradient(120deg,rgba(233,190,160,.42),rgba(129,113,124,.28))!important;
  color:#fff!important;
 }
-body .nav button.active .nav-icon{color:#9af4e8!important}
+body .nav button.active .nav-icon{color:#e9bea0!important}
 @keyframes aryV22Ambient{to{background-position:38px 38px,38px 38px}}
 @keyframes aryV22Sweep{0%,72%,100%{transform:translateX(-120%)}86%{transform:translateX(120%)}}
 @keyframes aryV22Halo{0%,100%{opacity:.35;transform:scale(.96)}50%{opacity:.95;transform:scale(1.1)}}
@@ -488,12 +488,13 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
  body:before,body #home>.v674-top:after{animation:none!important}
  body #home>.v89-welcome .v89-welcome-mark,body #home>.v674-top .v674-logo:before{animation:none!important}
 }
+</style>
 
 <style id="aryanzz-wordmark-auth-fix">
 body #home>.v674-top .v674-brand>span:last-child{text-transform:none!important}
 body #home>.v674-top .v674-brand>span:last-child small{text-transform:uppercase!important}
 .ary-auth-logo{background:transparent!important;border:0!important;overflow:visible!important}
-.ary-auth-logo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(36,111,255,.32))}
+.ary-auth-logo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(233,190,160,.24))}
 </style>
 <link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">
 
@@ -522,7 +523,7 @@ body #home>.v674-top .v674-logo{
 body #home>.v674-top .v674-logo img{
   display:block!important;width:100%!important;height:100%!important;
   object-fit:contain!important;border-radius:24%!important;
-  filter:drop-shadow(0 8px 18px rgba(34,112,255,.34))!important;
+  filter:drop-shadow(0 8px 18px rgba(233,190,160,.24))!important;
 }
 body #home>.v89-welcome .v89-welcome-mark{
   display:grid!important;place-items:center!important;padding:0!important;
@@ -531,7 +532,7 @@ body #home>.v89-welcome .v89-welcome-mark{
 body #home>.v89-welcome .v89-welcome-mark img{
   display:block!important;width:100%!important;height:100%!important;
   object-fit:contain!important;
-  filter:drop-shadow(0 10px 22px rgba(37,104,255,.34))!important;
+  filter:drop-shadow(0 10px 22px rgba(233,190,160,.24))!important;
 }
 @media(prefers-reduced-motion:reduce){
   body #home>.v89-welcome .v89-welcome-mark img{filter:none!important}
@@ -543,6 +544,20 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <link rel="stylesheet" href="/workspace-identities.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ary-neutral-surfaces.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/tool-scene-motion.css?v=__ARYANZZ_VERSION__">
+<style id="aryGlassCriticalShell">
+/* Same palette as the authoritative Glass skin; no stale blue fallback. */
+html[data-ary-ui="glass"] {background:#38343b!important;color-scheme:dark;--ary-comfort-canvas:#38343b;--ary-comfort-accent:#e9bea0;--ary-comfort-raised:#4c454e}
+html[data-ary-ui="glass"] body {background:#38343b!important;color:#faf4ed!important}
+html[data-ary-ui="glass"] body :is(#home,#profile,#aryAuthGate,#toolsArea) ::selection{background:#e9bea0!important;color:#382a24!important}
+html[data-ary-ui="glass"] body :is(#home,#profile,#aryAuthGate,#toolsArea) :is(input,select,textarea):not([type="color"]){accent-color:#e9bea0;caret-color:#faf4ed}
+html[data-ary-ui="glass"] body nav.nav.nav{background:#454048!important;border-color:#81717c66!important}
+html[data-ary-ui="glass"] body nav.nav.nav :is([data-nav].active,[aria-current="page"]){background:#e9bea0!important;color:#382a24!important;border-color:transparent!important}
+html[data-ary-ui="glass"] body nav.nav.nav [data-nav].active :is(span,svg,i){color:#382a24!important;-webkit-text-fill-color:#382a24!important}
+html[data-ary-ui="glass"] body #aryAuthGate#aryAuthGate.ary-auth-premium .ary-social-options button:not(:disabled):is(:active,:hover,:focus-visible){background:#594951!important;color:#faf4ed!important;border-color:#e9bea0!important}
+html[data-ary-ui="glass"] body #aryAuthGate#aryAuthGate.ary-auth-premium :is(button,a,input,select):focus-visible{outline-color:#e9bea0!important}
+html[data-ary-ui="glass"] body[data-view="profile"] #profile#profile{background:#38343b!important;color:#faf4ed!important}
+html[data-ary-ui="glass"][data-ary-glass-palette="custom"] body nav.nav.nav :is([data-nav].active,[aria-current="page"]){background:var(--ary-accent,#e9bea0)!important}
+</style>
 <script src="/early-activation.js?v=__ARYANZZ_VERSION__" defer></script>
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div id="aryRouteBoot" role="status" aria-live="polite"><b>Memuat ARYANZZ</b><small>Membuka halaman yang kamu pilih…</small><button type="button">Coba muat ulang</button></div>
