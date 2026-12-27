@@ -234,9 +234,9 @@ async function bindVerifiedLoginDevice(userId,request,env){
   const mapped=await env.AUTH_DB.prepare("SELECT d.user_id,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(lockHash).first();
   if(mapped&&mapped.user_id!==userId){
     if(mapped.role!=="guest")return false;
-    const changed=await env.AUTH_DB.prepare("UPDATE auth_device_lock_accounts SET user_id=?1,last_seen_at=?2 WHERE lock_hash=?3 AND user_id=?4")
-      .bind(userId,now,lockHash,mapped.user_id).run();
-    return Number(changed?.meta?.changes||0)===1;
+    const changed=await env.AUTH_DB.prepare("UPDATE auth_device_lock_accounts SET user_id=?1,last_seen_at=?2 WHERE lock_hash=?3 AND user_id=?4 RETURNING user_id")
+      .bind(userId,now,lockHash,mapped.user_id).first();
+    return changed?.user_id===userId;
   }
   if(!mapped)return rememberDeviceLock(userId,request,env);
   return true;
@@ -391,7 +391,6 @@ async function guestBootstrap(request,env){
   if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function"||String(env.AUTH_SESSION_SECRET||"").length<32)
     return reply({ok:false,code:"GUEST_ACCESS_NOT_READY",error:"Akses publik sedang menyiapkan database keamanan. Coba muat ulang beberapa saat lagi."},503);
   const existingLock=deviceLockTokenFrom(request),lockToken=existingLock||randomHex(32),lockHash=await digest(lockToken.toLowerCase()),now=Date.now();
-  await ensureSwitchLedger(env.AUTH_DB,lockHash);
   let user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(lockHash).first();
   if(!user){
     const currentToken=tokenFrom(request);
@@ -399,6 +398,7 @@ async function guestBootstrap(request,env){
       user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 LIMIT 1").bind(await digest(currentToken),now).first();
     }
   }
+  if(user?.role==="member")await ensureSwitchLedger(env.AUTH_DB,lockHash);
   if(!user){
     for(let attempt=0;attempt<6&&!user;attempt++){
       const id=accountId(),email="guest-"+id.toLowerCase()+"@guest.aryanzz.invalid",salt=randomHex(16),passwordHash=randomHex(32);
@@ -462,7 +462,8 @@ async function ensureSwitchLedger(db,lockHash){
  const rootExpr="COALESCE((SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=NEW.lock_hash),NEW.lock_hash)";
  const insertLock="INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT "+rootExpr+",NEW.user_id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+rootExpr+") THEN 1 ELSE 0 END WHERE EXISTS(SELECT 1 FROM auth_users WHERE id=NEW.user_id AND role='member');";
  const promoteRoot="COALESCE(l.root_hash,d.lock_hash)";
- await db.batch([
+ const existing=await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='auth_switch_member_promote'").first();
+ if(!existing)await db.batch([
    db.prepare("CREATE TABLE IF NOT EXISTS auth_device_slot_lineage (slot_hash TEXT PRIMARY KEY,root_hash TEXT NOT NULL,created_at INTEGER NOT NULL)"),
    db.prepare("CREATE INDEX IF NOT EXISTS auth_device_slot_root_idx ON auth_device_slot_lineage(root_hash)"),
    db.prepare("CREATE TABLE IF NOT EXISTS auth_switch_roots(root_hash TEXT PRIMARY KEY)"),
@@ -473,8 +474,9 @@ async function ensureSwitchLedger(db,lockHash){
    db.prepare("CREATE TRIGGER IF NOT EXISTS auth_switch_member_promote AFTER UPDATE OF role ON auth_users WHEN NEW.role='member' AND OLD.role='guest' BEGIN INSERT OR IGNORE INTO auth_switch_members(root_hash,user_id,charged) SELECT DISTINCT "+promoteRoot+",NEW.id,CASE WHEN EXISTS(SELECT 1 FROM auth_switch_members WHERE root_hash="+promoteRoot+") THEN 1 ELSE 0 END FROM auth_device_lock_accounts d LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=d.lock_hash WHERE d.user_id=NEW.id; END")
  ]);
  if(!lockHash)return null;
- const row=await db.prepare("SELECT root_hash FROM auth_device_slot_lineage WHERE slot_hash=?1").bind(lockHash).first();
+ const row=await db.prepare("SELECT COALESCE(l.root_hash,?1) AS root_hash,r.root_hash AS initialized FROM (SELECT 1) x LEFT JOIN auth_device_slot_lineage l ON l.slot_hash=?1 LEFT JOIN auth_switch_roots r ON r.root_hash=COALESCE(l.root_hash,?1)").bind(lockHash).first();
  const root=row?.root_hash||lockHash;
+ if(row?.initialized)return root;
  // Seed historical authorizations and mark the root in the same transaction.
  // This never retrospectively charges users or exposes historical IDs.
  await db.batch([
