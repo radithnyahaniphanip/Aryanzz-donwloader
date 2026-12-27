@@ -13,7 +13,7 @@ assert.ok(source.includes("translate.googleapis.com"),"Free Google public endpoi
 assert.ok(ui.includes("const refs=collectNodes(true);"),"Restoring language also covers unopened pages");
 assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-readable language names");
 assert.ok(ui.includes('fetch("/api/i18n/translate"'),"UI should translate every visible interface string");
-assert.match(html,/^<!doctype html>\s*<html lang="id" translate="no" class="notranslate"(?:\s+data-ary-ui="glass")?>/,"The public homepage must start in Indonesian and resist browser auto-translation");
+assert.match(html,/^<!doctype html>\s*<html lang="id" translate="no" class="notranslate"(?:\s+data-ary-ui="glass")?(?:\s+data-ary-update-mode="automatic")?>/,"The public homepage must start in Indonesian and resist browser auto-translation");
 assert.ok(html.includes('<meta name="google" content="notranslate">'),"Google Translate must not rewrite the Indonesian homepage automatically");
 assert.ok(html.includes("Alat Media Kreatif Online")&&html.includes("Unduh video online, audio MP3")&&!html.includes("Creative Media Tools Online")&&!html.includes("Download video online"),"Homepage metadata must use Indonesian copy consistently");
 const home=html.slice(html.indexOf('<section id="home"'),html.indexOf('<section id="toolsArea"'));

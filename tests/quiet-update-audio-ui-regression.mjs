@@ -35,7 +35,7 @@ assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">'
 
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
-assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
+assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Diagnostic manual update action remains supported");
 assert.ok(!updates.includes("function showNotice(version)"),"Update flow no longer creates a blocking popup");
 assert.ok(!updates.includes("announcePublishedRelease"),"Published release notes do not create a home-screen popup");
 assert.ok(notifications.includes('n.action?.type==="update-install"'),"Notification cards display the install action");

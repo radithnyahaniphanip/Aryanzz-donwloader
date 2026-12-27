@@ -1,4 +1,5 @@
 (()=>{"use strict";
+const automatic=document.documentElement.dataset.aryUpdateMode==="automatic";
 const NOTIF_KEY="aryanzz.privacy.notifications.v1",LEGACY_THEME_KEY="aryanzz.privacy.appearance.v1";
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
@@ -27,7 +28,7 @@ function build(){
  <button type="button" class="tag" id="aryPrivacyRefreshSecurity">↻ Periksa ulang</button></section>
  <section class="ary-privacy-setting"><h3>🔐 Akun dan perangkat</h3><p>Kelola akun, riwayat perangkat, dan izin lokasi melalui Profil. Izin kamera, mikrofon, serta lokasi presisi ditentukan oleh browser dan perangkat.</p><button type="button" class="tag" id="aryPrivacyOpenProfile">Buka Profil & perangkat</button></section>
  <section class="ary-privacy-setting"><h3>🗂️ Data lokal</h3><p>Riwayat unduhan dan favorit dapat tersimpan di browser. Menghapus riwayat lokal tidak menghapus berkas yang sudah diunduh, akun online, atau transaksi Membership.</p><button type="button" class="tag" id="aryPrivacyClearHistory">Hapus riwayat unduhan lokal</button></section>
- <section class="ary-privacy-setting"><h3>🔔 Privasi notifikasi</h3><label class="ary-privacy-toggle"><input type="checkbox" id="aryPrivacyNotifyEnabled"><span>Izinkan notifikasi update, perbaikan, fitur baru, dan unduhan di website</span></label><p>Notifikasi hanya tampil di dalam ARYANZZ; ini tidak mengaktifkan push browser.</p><button type="button" class="tag" id="aryPrivacyClearNotifications">Hapus riwayat notifikasi</button></section>
+ <section class="ary-privacy-setting"><h3>🔔 Privasi notifikasi</h3><label class="ary-privacy-toggle"><input type="checkbox" id="aryPrivacyNotifyEnabled"><span>${automatic?"Izinkan catatan unduhan di Pusat keamanan":"Izinkan notifikasi update, perbaikan, fitur baru, dan unduhan di website"}</span></label><p>${automatic?"Pembaruan berjalan otomatis tanpa pemberitahuan. Catatan ini dibuka secara manual.":"Notifikasi hanya tampil di dalam ARYANZZ; ini tidak mengaktifkan push browser."}</p><button type="button" class="tag" id="aryPrivacyClearNotifications">Hapus riwayat notifikasi</button></section>
 
  <p id="aryPrivacyStatus" class="ary-privacy-status" role="status" aria-live="polite"></p>`;
  tools.append(privacy);
@@ -77,11 +78,12 @@ function build(){
  bell.type="button";bell.className="ary-notif-bell";bell.setAttribute("data-ary-notif-trigger","");
  bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");bell.setAttribute("aria-label","Buka pusat notifikasi");
  bell.innerHTML='<span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span><b id="aryNotifBadge" hidden>0</b>';
- (document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top"))?.append(bell);
+ if(automatic){bell.hidden=true;bell.style.display="none";privacy.append(bell);}
+ else (document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top"))?.append(bell);
  const desktopBell=document.createElement("button");desktopBell.type="button";
  desktopBell.className="ary-desktop-notif-trigger";desktopBell.setAttribute("data-ary-notif-trigger","");desktopBell.setAttribute("aria-controls","aryNotifications");desktopBell.setAttribute("aria-expanded","false");desktopBell.setAttribute("aria-label","Buka pusat notifikasi");
  desktopBell.innerHTML='<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M10 20h4"/></svg></span><span>Notifikasi</span>';
- button.after(desktopBell);
+ if(!automatic)button.after(desktopBell);
  const notice=document.createElement("aside");notice.id="aryNotifications";
  notice.className="ary-notifications-panel";notice.hidden=true;
  notice.setAttribute("role","dialog");notice.setAttribute("aria-label","Pusat notifikasi");

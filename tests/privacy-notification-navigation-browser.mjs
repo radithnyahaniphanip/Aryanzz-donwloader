@@ -44,17 +44,19 @@ try{
    await button.click();await panel.waitFor({state:'visible'});await p.keyboard.press('Escape');await panel.waitFor({state:'hidden'});
    assert.equal(await button.evaluate(e=>document.activeElement===e),true);
   };
-  manifestOK=false;await p.goto(base);await ready();await check(homeBell);
-  await homeBell.click();await panel.waitFor({state:'visible'});await p.waitForFunction(()=>document.getElementById('aryNotifCheckState').textContent.includes('Belum dapat'));
-  manifestOK=true;await p.locator('#aryNotifCheckUpdate').click();await p.waitForFunction(()=>document.getElementById('aryNotifCheckState').textContent.includes('Versi halaman sesuai server'));
-  await p.locator('#aryNotifClose').click();
+  manifestOK=false;await p.goto(base);await ready();
+  assert.equal(await p.locator('#home #aryNotifBell').count(),0);
+  assert.equal(await homeBell.isVisible(),false,"No notification trigger in Home");
   if(desktop)await p.locator('nav.nav button[data-nav="privacy"]').click();
   else {await p.goto(base+'/tools/privasi-notifikasi');await ready()}
   await p.locator('#privacy').waitFor({state:'visible'});
+  await trigger.click();await panel.waitFor({state:'visible'});await p.waitForFunction(()=>document.getElementById('aryNotifCheckState').textContent.includes('Belum dapat'));
+  manifestOK=true;await p.locator('#aryNotifCheckUpdate').click();await p.waitForFunction(()=>document.getElementById('aryNotifCheckState').textContent.includes('Versi halaman sesuai server'));
+  await p.locator('#aryNotifClose').click();
   assert.equal(await p.locator('nav.nav').isVisible(),false);
   await p.locator('#aryPrivacyRefreshSecurity').click();await check(trigger,true);
   await p.reload({waitUntil:'domcontentloaded'});await ready();await check(trigger);
-  if(desktop){await p.goBack();await p.locator('#home').waitFor({state:'visible'});await check(homeBell);await p.goForward();await p.locator('#privacy').waitFor({state:'visible'});await check(trigger)}
+  if(desktop){await p.goBack();await p.locator('#home').waitFor({state:'visible'});assert.equal(await homeBell.isVisible(),false);await p.goForward();await p.locator('#privacy').waitFor({state:'visible'});await check(trigger)}
   await context.close();
   console.log('PASS '+(desktop?'desktop 1440':'mobile 390')+' privacy focus, notification toggle, Escape focus restore, reload'+(desktop?', Back and Forward':''));
  }

@@ -45,11 +45,11 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   const send=new Function("activeDownloadController","activeDownloadFfmpeg",publish+"\npublishDownloadState();");
   send(active?new AbortController():null,null);
  },{publish,active});
- const versions=["2.0.9010","2.0.9011"];let current=versions[0],corrupt=false,delayMs=0;
+ const versions=["2.0.9010","2.0.9011"];let current=versions[0],corrupt=false,delayMs=0,autoFixture=false;
  const transfers=new Map();let unwantedRedirects=0;
  const status=(res,content,type="application/json",code=200)=>{res.writeHead(code,{"content-type":type,"cache-control":"no-store"});res.end(content);};
  function asset(path,v){
-  if(path==="/"){return Buffer.from('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
+  if(path==="/"){return Buffer.from('<!doctype html><html lang="id"'+(autoFixture?' data-ary-update-mode="automatic"':'')+'><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
    '<button id="aryNotifBell">Notifikasi</button><span id="aryNotifBadge" hidden></span><section id="aryNotifications" hidden><div id="aryNotifList"></div></section>'+
    '<div role="progressbar" class="progress-track is-idle" aria-valuenow="0">Idle</div><div role="progressbar" aria-valuenow="100">Finished</div><div id="fixtureActive">Transfer</div><div hidden><iframe class="ary-playlist-player" id="fixtureEmbed" title="Existing player" hidden></iframe><div class="ary-curated-sintel"><progress id="hiddenTransfer" hidden></progress></div></div><label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
   if(path==="/emote-studio.html")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
@@ -217,5 +217,36 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   assert.equal(await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).count(),1);
   assert.equal(await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi/}).count(),0);
   console.log("PASS Android-sized Chromium: actual notification, stale CTA, partial hash failure, explicit retry, 99% survives current-HTML cold refresh under old active worker, dirty second tab untouched, active worker acknowledgement and 100% only after latest page.");
+  await context.close();
+  // The production quiet mode installs by itself, does not emit notification
+  // cards, and must keep an in-progress draft / transfer untouched.
+  current="2.0.9020";autoFixture=true;corrupt=false;delayMs=300;
+  const autoContext=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const auto=await autoContext.newPage();await auto.goto(origin+"/");
+  await auto.evaluate(async()=>{localStorage.setItem("fixture-account","preserve");await navigator.serviceWorker.register("/sw.js?v=2.0.9020",{scope:"/"});});
+  await auto.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith("?v=2.0.9020"),{},{timeout:20000});
+  const siblingAuto=await autoContext.newPage();await siblingAuto.goto(origin+"/");
+  await siblingAuto.locator("#activeDraft").fill("Draft penting");
+  current="2.0.9021";
+  await siblingAuto.evaluate(()=>window.dispatchEvent(new CustomEvent("aryanzz:update-check")));
+  await auto.evaluate(()=>window.dispatchEvent(new CustomEvent("aryanzz:update-check")));
+  await auto.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.waiting?.scriptURL.endsWith("?v=2.0.9021");},{},{timeout:25000});
+  assert.equal(await versionOf(auto),"2.0.9020","a dirty second tab blocks automatic activation");
+  assert.equal(await siblingAuto.locator("#activeDraft").inputValue(),"Draft penting");
+  assert.equal(await auto.evaluate(()=>JSON.parse(localStorage.getItem("aryanzz-notifications-v2")||"[]").filter(n=>["update","fix","feature","maintenance"].includes(n.type)).length),0);
+  await setDownloaderBusy(siblingAuto,true);
+  await siblingAuto.locator("#activeDraft").fill("");
+  await new Promise(resolve=>setTimeout(resolve,9000));
+  assert.equal(await versionOf(auto),"2.0.9020","active download still blocks quiet upgrade");
+  await setDownloaderBusy(siblingAuto,false);
+  // No update button click: the verified worker activates and the idle page
+  // moves to the latest document automatically.
+  await auto.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9021",{},{timeout:50000});
+  assert.equal(await versionOf(auto),"2.0.9021");
+  assert.equal(await auto.evaluate(()=>localStorage.getItem("fixture-account")),"preserve");
+  assert.equal(await auto.evaluate(()=>JSON.parse(localStorage.getItem("aryanzz-notifications-v2")||"[]").filter(n=>["update","fix","feature","maintenance"].includes(n.type)).length),0);
+  assert.equal(await auto.locator("#aryNotifications").isVisible(),false);
+  await autoContext.close();
+  console.log("PASS production quiet mode: automatic verified install and idle reload, no notification cards, dirty sibling and active transfer protected.");
  }finally{await browser.close();server.closeAllConnections();server.close();}
 }

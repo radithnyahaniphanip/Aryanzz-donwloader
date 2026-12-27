@@ -52,7 +52,7 @@ assert.ok(notifications.includes('10*60*1000'),"Long-lived tabs check for publis
 assert.ok(notifications.includes('badge.hidden=!enabled()||!n'),"Unread count respects notification privacy toggle");
 const updateManager=readFileSync(new URL("../public/update-manager.js",import.meta.url),"utf8");
 assert.ok(updateManager.includes("async function releaseDetailsForVersion(version)"),"Available updates include a concise change summary");
-assert.ok(updateManager.includes('window.addEventListener("aryanzz:update-install",event=>'),"Update installation starts only from the notification action");
+assert.ok(updateManager.includes('window.addEventListener("aryanzz:update-install",event=>'),"Manual diagnostic update action remains supported");
 assert.ok(updateManager.includes('window.addEventListener("load",checkVersion,{once:true})'),"Version checks run after the page loads");
 assert.ok(!updateManager.includes("function showNotice(version)"),"No blocking update modal is created");
 assert.ok(!updateManager.includes("announcePublishedRelease"),"No separate home-screen release announcement is shown");

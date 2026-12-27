@@ -79,7 +79,7 @@ try{
    await q.locator('.ary-guide-mark').click();
    assert.notEqual(await q.locator('#aryGuideProgressPercent').textContent(),oldProgress);
    await q.locator('#aryGuideClose').click();assert.equal(await q.locator('#aryGuideOverlay').isVisible(),false);
-   await ready();await q.locator('#aryNotifBell').click();await q.locator('#aryNotifications').waitFor();
+   await ready();assert.equal(await q.locator('#home #aryNotifBell').count(),0);await q.evaluate(()=>window.aryanzzShowPanel('privacy'));await q.locator('#aryPrivacyOpenNotifications').click();await q.locator('#aryNotifications').waitFor();
    assert.equal(await paint('#aryNotifications','backgroundColor'),'rgb(56, 52, 59)');
    await q.locator('#aryNotifCheckUpdate').focus();assert.ok(['rgb(233, 190, 160)','rgb(255, 226, 197)'].includes(await paint('#aryNotifCheckUpdate','outlineColor')),'Warm accessible focus outline');
    await q.locator('#aryNotifClose').click();
