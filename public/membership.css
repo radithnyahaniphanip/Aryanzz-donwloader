@@ -825,7 +825,8 @@ html body #toolsArea#toolsArea #membership#membership #membershipComparison .ary
   grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important
  }
  html body #toolsArea#toolsArea #membership#membership #membershipPlans>.ary-membership-plan{
-  padding:9px!important;border-radius:13px!important
+  padding:9px!important;border-radius:13px!important;
+  --membership-benefit-columns:minmax(0,1fr)!important
  }
  html body #toolsArea#toolsArea #membership#membership #membershipPlans .ary-membership-cover{
   min-height:52px!important;aspect-ratio:2!important;margin-bottom:10px!important;border-radius:10px!important
