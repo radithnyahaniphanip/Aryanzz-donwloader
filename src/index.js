@@ -2999,6 +2999,30 @@ async function facebookPublicReaderMediaInfo(rawUrl,requestUrl,timeoutMs=9000){
     diagnostics:{source:page.source||"Facebook public page",imagesFound:imageCount}
   },502);
 }
+// Resolve only the official short-link redirect metadata. A canonical post
+// URL is not evidence of download eligibility or accessible audio/video.
+async function resolveTikTokShortLinkHead(rawUrl,timeoutMs=1800){
+  let current=safePublicMediaUrl(rawUrl);
+  if(!current||current.protocol!=="https:"||!/^(?:vt|vm)\.tiktok\.com$/i.test(current.hostname))throw new Error("Bukan tautan pendek TikTok.");
+  const signal=AbortSignal.timeout(Math.max(100,Math.min(2200,Number(timeoutMs)||1800)));
+  for(let hop=0;hop<3;hop++){
+    const response=await fetch(current.href,{method:"HEAD",redirect:"manual",signal,cache:"no-store",headers:{accept:"text/html","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/1.0)"}});
+    if(![301,302,303,307,308].includes(response.status))break;
+    const location=response.headers.get("location");
+    if(!location)break;
+    let target;try{target=safePublicMediaUrl(new URL(location,current.href).href)}catch{break}
+    if(!target||target.protocol!=="https:"||target.username||target.password||target.port)break;
+    const host=target.hostname.toLowerCase();
+    // Canonical video/photo redirect is metadata; never request the media.
+    if(host==="www.tiktok.com"&&/^\/(?:@[^/]+\/)?(?:video|photo)\/\d{8,24}\/?$/i.test(target.pathname)){
+      target.search="";target.hash="";
+      return target.href;
+    }
+    if(!/^(?:vt|vm)\.tiktok\.com$/.test(host))break;
+    current=target;
+  }
+  throw new Error("Redirect resmi belum mencapai URL postingan.");
+}
 async function resolveTikTokShortLinkViaReader(rawUrl,timeoutMs=4500){
   const input=safePublicMediaUrl(rawUrl);
   if(!input||!/^(?:vt|vm)\.tiktok\.com$/i.test(input.hostname))throw new Error("Bukan tautan pendek TikTok.");
@@ -3073,8 +3097,14 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
     ||(key==="pinterest"&&host==="pin.it");
   if(!shortLink)return canonical;
   if(key==="tiktok"){
+    // The ordinary HEAD redirect often identifies the post immediately. It
+    // avoids an unnecessary HTML/reader request and does not access media.
+    const started=Date.now();
+    try{return await resolveTikTokShortLinkHead(canonical,Math.min(1800,Math.max(100,timeoutMs/3)));}
+    catch{}
+    const remaining=Math.max(100,timeoutMs-(Date.now()-started));
     const direct=async()=>{
-      const page=await fetchSocialPostHtml(canonical,timeoutMs);
+      const page=await fetchSocialPostHtml(canonical,remaining);
       const target=extractTikTokCanonicalUrl(page.html,page.url)||canonicalSocialPostUrl(page.url,key);
       const parsed=safePublicMediaUrl(target);
       if(!parsed||platformIdForUrl(parsed.href)!=="tiktok"||/^(?:vt|vm)\.tiktok\.com$/i.test(parsed.hostname))throw new Error("Redirect TikTok belum mencapai halaman postingan.");
@@ -3083,7 +3113,7 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
       return parsed.href;
     };
     try{
-      return await Promise.any([direct(),resolveTikTokShortLinkViaReader(canonical,Math.min(timeoutMs,5200))]);
+      return await Promise.any([direct(),resolveTikTokShortLinkViaReader(canonical,Math.min(remaining,5200))]);
     }catch{return canonical;}
   }
   try{
