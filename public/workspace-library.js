@@ -394,5 +394,5 @@
   window.ARYANZZLibrary = Object.freeze({ saveHistory, toggleFavorite, renderHistory, renderLibrary, readHistory, readFavorites });
   renderHistory();
   renderLibrary();
-  document.documentElement.dataset.aryLibraryRuntime="ready";
+  if(document.documentElement)document.documentElement.dataset.aryLibraryRuntime="ready";
 })();
