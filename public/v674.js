@@ -524,6 +524,10 @@ async function downloadSearchResultMp4(item,platform,button,status){
     if(fast)continue;throw new Error(lastError);
    }
    const data=await response.json().catch(()=>({error:"Respons provider bukan JSON."}));
+   const accessRestricted=["CREATOR_DOWNLOAD_DISABLED","YOUTUBE_SERVER_VERIFICATION_REQUIRED","LOGIN_REQUIRED","PRIVATE_VIDEO","SECURITY_VERIFICATION_REQUIRED"].includes(String(data.code||data.errorCode||"").toUpperCase())||
+     ["login_required","source_unavailable_or_restricted","security_verification_required","private"].includes(String(data.errorType||"").toLowerCase())||
+     /sign in to confirm.{0,40}not a bot|verifikasi keamanan|security verification required/i.test(String(data.error||""));
+   if(accessRestricted){status.textContent="Sumber membatasi akses atau unduhan. Tidak ada file yang diteruskan.";return;}
    if(!response.ok){lastError=String(data.error||"Provider HTTP "+response.status);if([400,401,403,429].includes(response.status)){
     status.textContent=lastError.slice(0,190);return;
    }continue;}
