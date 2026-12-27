@@ -477,16 +477,10 @@ const arrow=document.createElement("span");arrow.setAttribute("aria-hidden","tru
 const label=document.createElement("span");label.textContent="Semua alat";
 back.append(arrow,label);
 const controls=document.createElement("div");controls.className="ary-tools-back-controls";
-const standalone=document.createElement("a");standalone.className="ary-tool-standalone-link";standalone.target="_blank";standalone.rel="noopener noreferrer";standalone.setAttribute("aria-label","Buka alat ini di tab baru");standalone.title="Buka alat ini di tab baru";standalone.hidden=true;standalone.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
-controls.append(standalone,back);backbar.append(crumb,controls);root.insertBefore(backbar,root.firstChild);
+controls.append(back);backbar.append(crumb,controls);root.insertBefore(backbar,root.firstChild);
 function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
  backbar.hidden=!active||document.body.dataset.view!=="tool";
- const slug=String(document.body.dataset.aryToolSlug||"");
- const direct=slug&&/^[a-z0-9-]+$/.test(slug)&&document.body.dataset.view==="tool";
- standalone.hidden=!direct;
- if(direct)standalone.href=(slug.startsWith("lab-")||active?.id==="v1LightTools"||["qrTools","securityTools","fileHash","pdfTools"].includes(active?.id)?"https://aryanzz-tools.aryanz.workers.dev":"")+"/tools/"+slug;
- else standalone.removeAttribute("href");
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
  // The observer covers this backbar too. Replacing identical text nodes
  // would schedule another observer batch forever and stall route startup.
