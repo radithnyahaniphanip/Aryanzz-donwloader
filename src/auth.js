@@ -485,13 +485,13 @@ async function claimGuestAccount(request, env) {
     await env.AUTH_DB.prepare("INSERT OR IGNORE INTO auth_login_names (login_name,user_id,created_at) SELECT ?1,id,?2 FROM auth_users WHERE id=?3 AND role='guest'").bind(username,now,row.id).run();
     if(await userLoginName(env.AUTH_DB,row.id)!==username)return reply({ok:false,code:"USERNAME_UNAVAILABLE",error:"Nama pengguna tidak tersedia. Pilih nama lain atau ulangi nama yang sebelumnya kamu pilih."},409);
   }
-  const changed=await env.AUTH_DB.prepare(
-    "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'"
-  ).bind(fullName,salt,hash,ITERATIONS,now,row.id).run();
-  // D1 metadata can differ from the local sqlite adapter. Verify the actual
-  // persisted role instead of treating a missing meta.changes as failed signup.
-  const promoted=await env.AUTH_DB.prepare("SELECT id,role FROM auth_users WHERE id=?1 LIMIT 1").bind(row.id).first();
-  if(promoted?.role!=="member")
+  // Only the request that actually promotes the guest may issue a member
+  // session. Merely observing role='member' after a concurrent request
+  // is not proof that this submission set the requested password.
+  const promoted=await env.AUTH_DB.prepare(
+    "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest' RETURNING id"
+  ).bind(fullName,salt,hash,ITERATIONS,now,row.id).first();
+  if(promoted?.id!==row.id)
     return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID tidak berhasil diaktifkan. Coba Masuk menggunakan ID yang tercatat atau hubungi pengelola."},409);
   if(!(await claimPrimaryDevice(row.id,deviceHash,env)))
     return primaryAccountNotice();
@@ -910,10 +910,13 @@ async function verifyIdDeviceReset(request,env){
   if(!row||Number(row.expires_at)<=Date.now()||!equal(String(row.code_hash||""),expected)||payload?.userId!==id||payload?.lockHash!==lockHash)
     return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset sudah kedaluwarsa atau perangkat berubah. Ulangi pemeriksaan."},403);
   const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
+  // Claim the exact token first, including its expiry, so a duplicate or
+  // replaced token cannot apply a second password or revoke a fresh session.
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(user.email,expected,now).first();
+  if(!consumed)return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset sudah digunakan atau kedaluwarsa. Ulangi pemeriksaan."},403);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5")
    .bind(salt,hash,ITERATIONS,now,id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset'").bind(user.email).run();
   return reply({ok:true,message:"Reset password ID berhasil. Masuk menggunakan ID ARYANZZ dan password baru."});
 }
 async function startDeviceReset(request, env) {
@@ -950,9 +953,10 @@ async function verifyDeviceReset(request, env) {
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE id=?1 AND email=?2 COLLATE NOCASE LIMIT 1").bind(payload.userId, email).first();
   if (!trusted || !user) return reply({ ok: false, error: "Perangkat tidak lagi terdaftar pada akun ini." }, 403);
   const salt = randomHex(16), hash = await passwordDigest(password, salt), now = Date.now();
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='device_reset' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(email,expected,now).first();
+  if(!consumed)return reply({ok:false,error:"Verifikasi perangkat sudah digunakan atau kedaluwarsa. Ulangi pemeriksaan."},400);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5").bind(salt, hash, ITERATIONS, now, user.id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(user.id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='device_reset'").bind(email).run();
   return reply({ ok: true, message: "Reset password berhasil. Silakan masuk menggunakan email dan password baru." });
 }
 async function startReset(request, env) {
@@ -993,9 +997,11 @@ async function verifyReset(request, env) {
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(row.email).first();
   if (!user) return reply({ ok: false, error: "Akun tidak ditemukan." }, 404);
   const salt = randomHex(16), hash = await passwordDigest(password, salt), now = Date.now();
+  const expected=await digest(String(env.AUTH_SESSION_SECRET)+"|reset-link|"+token);
+  const consumed=await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='reset_link' AND code_hash=?2 AND expires_at>?3 RETURNING email").bind(row.email,expected,now).first();
+  if(!consumed)return reply({ok:false,error:"Tautan reset sudah digunakan atau kedaluwarsa."},400);
   await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5").bind(salt, hash, ITERATIONS, now, user.id).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(user.id).run();
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='reset_link'").bind(row.email).run();
   return reply({ ok: true, message: "Reset password berhasil. Silakan masuk menggunakan password baru." });
 }
 
@@ -1098,25 +1104,63 @@ async function socialStart(request,env){
  for(const cookie of socialCookies(flow,SOCIAL_TTL/1000))headers.append("set-cookie",cookie);
  return reply({ok:true,url:url.href},200,headers);
 }
-async function socialProviderUser(code,verifier,provider,env){
+// Log only bounded, non-identifying categories; never print OAuth codes,
+// access tokens, request URLs, provider payloads, or exception text.
+function socialExceptionCategory(error){
+ const message=String(error?.message||"").toLowerCase();
+ if(/subrequest/.test(message))return "subrequest_limit";
+ if(/redirect/.test(message))return "unexpected_redirect";
+ if(error?.name==="TimeoutError"||error?.name==="AbortError"||/timed? ?out/.test(message))return "timeout";
+ if(/d1|sqlite|database/.test(message))return "database";
+ if(error?.name==="TypeError"||/network|fetch|connection/.test(message))return "transport";
+ if(error?.name==="SyntaxError")return "response_format";
+ return "unexpected";
+}
+async function socialProviderFetch(path,init,stage){
+ for(let attempt=0;attempt<2;attempt++){
+   try{
+     const response=await fetch(SOCIAL_SUPABASE+path,{...init,signal:AbortSignal.timeout(9000),redirect:"manual",cache:"no-store"});
+     // A redirect would send a one-time credential somewhere unexpected.
+     if(response.status>=300&&response.status<400){
+       console.warn("[ARYANZZ_AUTH] social_provider_failure",stage,"unexpected_redirect");
+       return null;
+     }
+     if([502,503,504].includes(response.status)&&attempt===0){await response.body?.cancel().catch(()=>{});continue;}
+     return response;
+   }catch(error){
+     const category=socialExceptionCategory(error);
+     console.warn("[ARYANZZ_AUTH] social_provider_failure",stage,category);
+     // A bounded retry of the same PKCE code may recover a pre-response
+     // network failure; a consumed/invalid code is never accepted or retried.
+     if(attempt===0&&["transport","timeout"].includes(category))continue;
+     return null;
+   }
+ }
+ return null;
+}
+async function socialProviderUser(code,verifier,provider,env,setStage=()=>{}){
  const headers={apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,"content-type":"application/json",accept:"application/json"};
- const t=await fetch(SOCIAL_SUPABASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier}),signal:AbortSignal.timeout(12000),redirect:"error"});
+ setStage("token_exchange");
+ const t=await socialProviderFetch("/auth/v1/token?grant_type=pkce",{method:"POST",headers,body:JSON.stringify({auth_code:code,code_verifier:verifier})},"token_exchange");
+ if(!t)return {failure:"unavailable"};
  const data=t.ok?await t.json():null;
  if(!data?.access_token)return {failure:t.status===400||t.status===401?"exchange":"unavailable"};
- const r=await fetch(SOCIAL_SUPABASE+"/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token},signal:AbortSignal.timeout(12000),redirect:"error"});
- if(!r.ok)return {failure:"unavailable"};
- const u=await r.json(),email=emailOf(u.email);
- const google=Array.isArray(u.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
+ setStage("provider_identity");
+ const r=await socialProviderFetch("/auth/v1/user",{headers:{apikey:env.AUTH_SOCIAL_PUBLISHABLE_KEY,Authorization:"Bearer "+data.access_token}},"provider_identity");
+ if(!r?.ok)return {failure:"unavailable"};
+ const u=await r.json(),email=emailOf(u?.email);
+ const google=Array.isArray(u?.identities)&&u.identities.find(i=>i.provider===provider&&emailOf(i.identity_data?.email)===email&&(i.identity_data?.email_verified===true||i.identity_data?.email_verified==="true"));
  if(!google||!u.email_confirmed_at||!validEmail(email)||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(u.id||""))return {failure:"unverified"};
  return {subject:u.id,email,name:String(google.identity_data?.full_name||google.identity_data?.name||email.split("@")[0]).trim().replace(/\s+/g," ").slice(0,80)||"Pengguna ARYANZZ"};
 }
-async function socialCallback(request,env){
+async function socialCallback(request,env,setStage=()=>{}){
  if(!SOCIAL_PROVIDERS.some(p=>socialReady(env,p))||new URL(request.url).origin!==SOCIAL_ORIGIN)return socialRedirect("unavailable");
  const url=new URL(request.url),flow=socialFlowCookie(request),code=url.searchParams.get("code")||"";
  if(url.searchParams.has("error"))return socialRedirect(url.searchParams.get("error")==="access_denied"?"cancelled":"provider");
  if(!/^[a-f0-9]{64}$/.test(flow))return socialStateFailure("session","missing_or_conflicting_flow_cookie");
  if(!code||code.length>512)return socialRedirect("exchange");
  const db=env.AUTH_DB,hash=await digest(flow),now=Date.now(),deviceHash=await effectiveDeviceHash(request,"",env);
+ setStage("state_lookup");
  await socialSchema(db);
  const attempt=await db.prepare("SELECT * FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2").bind(hash,now).first();
  if(!attempt)return socialStateFailure("expired","flow_missing_or_expired");
@@ -1133,10 +1177,12 @@ async function socialCallback(request,env){
  // changes, which may include the foreign-key cascade removing its provider
  // row. A valid deletion can therefore report two changes. RETURNING proves
  // ownership of the deleted parent itself; a replay returns no row.
+ setStage("state_consume");
  const consumed=await db.prepare("DELETE FROM auth_social_flows WHERE flow_hash=?1 AND expires_at>?2 RETURNING flow_hash").bind(hash,now).first();
  if(consumed?.flow_hash!==hash)return socialStateFailure("expired","flow_consumed");
- const google=await socialProviderUser(code,attempt.verifier,provider,env);
+ const google=await socialProviderUser(code,attempt.verifier,provider,env,setStage);
  if(google.failure)return socialRedirect(google.failure);
+ setStage("account_identity");
  const mapped=await db.prepare("SELECT u.id,u.email,u.full_name,u.role,u.created_at FROM auth_social_identities i JOIN auth_users u ON u.id=i.user_id WHERE i.subject=?1 LIMIT 1").bind(google.subject).first();
  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
  if(attempt.link_id){
@@ -1182,6 +1228,7 @@ async function socialCallback(request,env){
  if(await userBan(user.id,env)||(primary&&primary.user_id!==user.id)||(trusted&&trusted.user_id!==user.id))return socialRedirect("device");
  if(!(await claimPrimaryDevice(user.id,deviceHash,env))||!(await bindVerifiedLoginDevice(user.id,request,env)))return socialRedirect("device");
  await rememberTrustedDevice(user.id,deviceHash,env);
+ setStage("member_session");
  const session=await createSession(user,env,{},request);
  if(!session.ok)return socialRedirect("age");
  return socialRedirect("success",session);
@@ -1241,7 +1288,11 @@ export async function handleAuthRequest(request, env) {
   try {
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);
     if(path==="/api/auth/social/start"&&request.method==="POST")return socialStart(request,env);
-    if(path==="/api/auth/social/callback"&&request.method==="GET"){try{return await socialCallback(request,env);}catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",error instanceof Error?error.name:"unknown");return socialRedirect("unavailable");}}
+    if(path==="/api/auth/social/callback"&&request.method==="GET"){
+      let stage="callback_validation";
+      try{return await socialCallback(request,env,value=>{stage=value;});}
+      catch(error){console.warn("[ARYANZZ_AUTH] social_callback_unavailable",stage,socialExceptionCategory(error));return socialRedirect("unavailable");}
+    }
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
     if(["/api/auth/register/start","/api/auth/register/verify",
         "/api/auth/phone/register/start","/api/auth/phone/register/verify"].includes(path))

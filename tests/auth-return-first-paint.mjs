@@ -50,8 +50,21 @@ try{for(const width of [320,393,430]){
   if(mode==='register')await p.locator('#aryAuthTabs [data-auth-mode="register"]').click();
   const form=p.locator(mode==='login'?'#aryLoginForm':'#aryRegisterForm');
   await form.waitFor({state:'visible'});
-  const authColors=await form.evaluate(el=>({main:getComputedStyle(el.closest('.ary-auth-main')).backgroundColor,tab:getComputedStyle(document.querySelector('#aryAuthTabs button.active')).backgroundColor,input:getComputedStyle(el.querySelector('input:not([type=hidden])')).backgroundColor,submit:getComputedStyle(el.querySelector('.ary-auth-submit')).backgroundColor}));
-  assert.equal(authColors.main,'rgb(69, 64, 72)');assert.equal(authColors.tab,'rgb(233, 190, 160)');assert.equal(authColors.input,'rgb(56, 52, 59)');assert.equal(authColors.submit,'rgb(233, 190, 160)');
+  const readColors=el=>({main:getComputedStyle(el.closest('.ary-auth-main')).backgroundColor,shell:getComputedStyle(el.closest('.ary-auth-shell')).backgroundImage,tab:getComputedStyle(document.querySelector('#aryAuthTabs button.active')).backgroundColor,tabText:getComputedStyle(document.querySelector('#aryAuthTabs button.active')).color,indicator:getComputedStyle(document.querySelector('#aryAuthTabs'),'::before').backgroundImage,input:getComputedStyle(el.querySelector('input:not([type=hidden])')).backgroundColor,submit:getComputedStyle(el.querySelector('.ary-auth-submit')).backgroundColor,submitImage:getComputedStyle(el.querySelector('.ary-auth-submit')).backgroundImage});
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector("#aryAuthTabs button.active")).color==="rgb(56, 37, 42)");
+  const compact=await form.evaluate(readColors);
+  // Compact motion intentionally renders the main panel and tabs transparent,
+  // on the warm shell and animated peach indicator. Verify those actual
+  // composed surfaces, not just the now-transparent inner element.
+  assert.equal(compact.main,'rgba(0, 0, 0, 0)');assert.match(compact.shell,/rgb\(66, 56, 63\).*rgb\(35, 31, 40\)/);
+  assert.equal(compact.tabText,'rgb(56, 37, 42)');assert.match(compact.indicator,/rgb\(255, 218, 185\).*rgb\(234, 182, 159\)/);
+  assert.match(compact.input,/^rgba\(25, 22, 30, /);assert.match(compact.submitImage,/rgb\(255, 218, 185\).*rgb\(234, 182, 159\)/);
+  // Disable the dynamically added motion stylesheet to recheck the original
+  // critical inline fallback when both external account CSS files are absent.
+  await p.evaluate(()=>{const motion=[...document.head.querySelectorAll('style')].find(el=>el.textContent.includes('@keyframes aryFormReveal'));if(!motion?.sheet)throw Error('motion css missing');motion.sheet.disabled=true;});
+  const fallback=await form.evaluate(readColors);
+  assert.equal(fallback.main,'rgb(69, 64, 72)');assert.equal(fallback.tab,'rgb(233, 190, 160)');assert.equal(fallback.input,'rgb(56, 52, 59)');assert.equal(fallback.submit,'rgb(233, 190, 160)');
+  await p.evaluate(()=>{[...document.head.querySelectorAll('style')].find(el=>el.textContent.includes('@keyframes aryFormReveal')).sheet.disabled=false;});
  }
  console.log('PASS',width,'warm OAuth return, login and signup with visual CSS unavailable',colors);
  await ctx.close();

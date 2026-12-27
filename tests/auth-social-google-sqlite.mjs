@@ -62,7 +62,7 @@ async function send(path,method="GET",body,jar=cookieJar){
  return {status:res.status,body:res.status===303?null:await res.json(),headers:res.headers};
 }
 let profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000001",email:"google@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"google@example.test",email_verified:true,full_name:"Google QA"}}]};
-let challenge="",network=0,facebookActive=false,statusUnavailable=false,tokenStatus=200;
+let challenge="",network=0,facebookActive=false,statusUnavailable=false,tokenStatus=200,tokenTransient=0;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url);
  if(u.pathname==="/auth/v1/settings"){if(statusUnavailable)throw Error("simulated upstream unavailable");return Response.json({external:{google:true,github:true,facebook:facebookActive,discord:true,azure:true}});}
@@ -73,6 +73,8 @@ globalThis.fetch=async (url,options)=>{
    assert.equal(body.auth_code,"test-code");
    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.code_verifier));
    assert.equal(Buffer.from(digest).toString("base64url"),challenge);
+   if(tokenTransient-->0)throw new TypeError("simulated network loss");
+   assert.equal(options.redirect,"manual","OAuth credentials may never follow a redirect");
    return tokenStatus===200?Response.json({access_token:"temporary-mock-token"}):Response.json({error:"fixture_error"},{status:tokenStatus});
  }
  assert.equal(u.pathname,"/auth/v1/user");
@@ -258,6 +260,25 @@ const winner=concurrentResults[0].headers.get("location").endsWith("success")?co
 assert.equal((await send("me","GET",undefined,winner)).body.user.id,concurrentGuest.body.user.id);
 assert.ok(cascadeConsumes>=10,"Successful parent deletions with provider cascades exercised");
 console.log("PASS",cascadeConsumes,"cascade-backed claims and simultaneous callback single-use");
+// Retry an interrupted connection to the same token endpoint at most once.
+// Confirm an explicit code rejection and a redirect never trigger a retry.
+const retryJar=new Map([["test-ip","198.51.100.112"]]);
+const retryGuest=await send("guest/bootstrap","GET",undefined,retryJar);
+profile={id:"1d6ae4cb-f48a-4ca2-8a1c-8b71ca000023",email:"retry@example.test",email_confirmed_at:"2026-12-27",identities:[{provider:"google",identity_data:{email:"retry@example.test",email_verified:true,full_name:"Retry QA"}}]};
+await start(retryJar);
+let before=network;tokenTransient=1;
+assert.match((await send("social/callback?code=test-code","GET",undefined,retryJar)).headers.get("location"),/social=success$/);
+assert.equal(network-before,3,"One failed connection, one token exchange, one verified identity request");
+assert.equal((await send("me","GET",undefined,retryJar)).body.user.id,retryGuest.body.user.id);
+const deniedJar=new Map([["test-ip","198.51.100.113"]]);await send("guest/bootstrap","GET",undefined,deniedJar);
+await start(deniedJar);tokenTransient=2;before=network;
+assert.match((await send("social/callback?code=test-code","GET",undefined,deniedJar)).headers.get("location"),/social=unavailable$/);assert.equal(network-before,2);
+tokenTransient=0;await start(deniedJar);tokenStatus=400;before=network;
+assert.match((await send("social/callback?code=test-code","GET",undefined,deniedJar)).headers.get("location"),/social=exchange$/);assert.equal(network-before,1);
+await start(deniedJar);tokenStatus=302;before=network;
+assert.match((await send("social/callback?code=test-code","GET",undefined,deniedJar)).headers.get("location"),/social=unavailable$/);assert.equal(network-before,1);
+tokenStatus=200;
+console.log("PASS bounded transport retry, explicit rejection, and redirect refusal.");
 statusUnavailable=true;handler=(await import("../src/auth.js?settings-outage")).handleAuthRequest;
 const outage=await send("config","GET",undefined,new Map());assert.deepEqual(outage.body.socialProviders,{google:true,github:true,facebook:false,discord:false,azure:false});
 console.log("PASS settings outage retains only explicitly verified Google and GitHub.");
