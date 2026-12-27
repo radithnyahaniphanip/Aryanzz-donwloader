@@ -98,7 +98,7 @@ assert.match(template,/data-ams-tab="audio"/,"Creator Studio must expose Audio T
 assert.match(template,/data-ams-tab="stickers"/,"Creator Studio must expose Stickers and Emotes");
 assert.match(engine,/function selectCreatorWorkspace/,"Creator Studio workspace tabs must switch real editing surfaces");
 assert.ok(navigation.includes('document.body.dataset.toolEmbed="1"'),"Standalone embedded tool pages must hide duplicate application navigation");
-assert.ok(navigation.includes('const suffix=toolEmbedMode?"?embed=1":""'),"Embedded pages must preserve their embed query during route restoration");
+assert.ok(navigation.includes('if(toolEmbedMode)query.set("embed","1")')&&navigation.includes('query.toString()'),"Embedded pages must preserve their embed query during route restoration");
 assert.ok(securityWorker.includes("embeddableToolPage"),"Only dedicated tool pages may opt into same-origin embedding");
 assert.ok(securityWorker.includes('headers.set("x-frame-options",embeddableToolPage?"SAMEORIGIN":"DENY")'),"Other ARYANZZ pages must retain clickjacking protection");
 assert.ok(securityWorker.includes('frame-ancestors "+(embeddableToolPage?'),"Tool iframe policy must be same-origin only");

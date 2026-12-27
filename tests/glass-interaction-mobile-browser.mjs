@@ -9,7 +9,7 @@ const types={'.html':'text/html','.css':'text/css','.js':'application/javascript
 const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path.startsWith('/api/')) {
-    const out=path.endsWith('/social/providers')?{ok:true,providers:{discord:true}}:{ok:true,authenticated:false,user:null};
+    const out=path.endsWith('/auth/config')?{ok:true,loginReady:true,registrationReady:true,socialProviders:{discord:true}}:{ok:true,authenticated:false,user:null};
     res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(out));
   }
   const file=resolve(pub,path==='/'||path.startsWith('/tools')?'index.html':'.'+path);
@@ -46,6 +46,18 @@ try {
  assert.equal(input.border,'rgb(255, 215, 184)');
  assert.equal(input.selection,'rgb(233, 190, 160)');
  assert.equal(input.tap,'rgba(233, 190, 160, 0.24)');
+ const discord=page.locator('#aryLoginForm [data-social-provider=discord]');
+ await discord.waitFor({state:'visible'});
+ assert.equal((await styles('#aryLoginForm [data-social-provider=discord]')).tap,'rgba(233, 190, 160, 0.24)');
+ // Force real browser CSS pressed state without issuing a social-auth request.
+ const cdp=await context.newCDPSession(page);
+ await cdp.send('DOM.enable');await cdp.send('CSS.enable');
+ const {root}=await cdp.send('DOM.getDocument');
+ const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#aryLoginForm [data-social-provider=discord]'});
+ await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:['active']});
+ await page.waitForTimeout(250);
+ assert.equal((await styles('#aryLoginForm [data-social-provider=discord]')).bg,'rgb(89, 73, 81)');
+ await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:[]});
  await page.evaluate(()=>window.ARYANZZAccount.close());
  await page.reload({waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('html').getAttribute('data-ary-ui'),'glass');

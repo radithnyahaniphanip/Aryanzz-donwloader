@@ -28,5 +28,6 @@ try{
  assert.equal(new URL(page.url()).pathname,"/tools/my-profile");
  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#aryCompactProfile").waitFor({state:"visible"});assert.equal(await page.locator("#home").isVisible(),false);
  await page.locator('nav [data-nav="home"]').click();await page.locator("#home").waitFor({state:"visible"});assert.equal(await page.locator("#aryRouteBoot").isVisible(),false);
- console.log("PASS delayed mobile deep-route first paint never presents Home, then opens Profile, preserves Profile on reload and explicit Home navigation.");
+ await page.goto(origin+"/tools/my-profile?embed=1",{waitUntil:"domcontentloaded"});await page.locator("#aryCompactProfile").waitFor({state:"visible"});assert.equal(new URL(page.url()).searchParams.get("embed"),"1");
+ console.log("PASS embedded route preserves embed query; delayed mobile deep-route first paint never presents Home, then opens Profile, preserves Profile on reload and explicit Home navigation.");
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
