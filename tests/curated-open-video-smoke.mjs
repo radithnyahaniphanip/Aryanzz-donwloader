@@ -110,12 +110,16 @@ for(const height of ["180","480","4320","2160&url=https://other.test/"])
   assert.equal((await getCuratedVideoFile(req(earthPath+height),{fetcher:never})).status,404);
 assert.equal((await getCuratedVideoFile(req(earthPath+"2160",{headers:{"sec-fetch-site":"cross-site"}}),{fetcher:never})).status,403);
 assert.equal(called,0);
-const nasaCall=await getCuratedVideoFile(req(earthPath+"2160"),{fetcher:async(url,options)=>{
-  assert.equal(url,"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_2160p30.mp4");
+// Curated NASA files must use the new official asset origin directly, and
+// any redirect or substituted payload is still rejected without serving bytes.
+for(const height of Object.keys(earthKnown)){
+ const nasaCall=await getCuratedVideoFile(req(earthPath+height),{fetcher:async(url,options)=>{
+  assert.equal(url,"https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004100/a004129/refl_"+height+"p30.mp4");
   assert.equal(options.redirect,"manual");
   return new Response(null,{status:302,headers:{location:"https://other.test/substitute.mp4"}});
-}});
-assert.equal(nasaCall.status,502);
-assert.equal(nasaCall.headers.get("x-aryanzz-media-verification"),null);
-assert.equal(nasaCall.headers.get("content-disposition"),null);
+ }});
+ assert.equal(nasaCall.status,502);
+ assert.equal(nasaCall.headers.get("x-aryanzz-media-verification"),null);
+ assert.equal(nasaCall.headers.get("content-disposition"),null);
+}
 console.log("Earthrise: exact clip aliases, silent originals, finite qualities and existing transport fences passed.");
