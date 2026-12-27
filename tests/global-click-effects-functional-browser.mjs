@@ -28,7 +28,7 @@ const PREF="aryanzz.button-effect.v1";
 const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
 async function onlyFixture(ctx){await ctx.route("**/*",r=>r.request().url().startsWith(origin)||r.request().url().startsWith("blob:")?r.continue():r.abort())}
 await onlyFixture(context);
-const select=async(p,id)=>{await p.bringToFront();await p.locator('[data-effect="'+id+'"]').click({force:true});await p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id)};
+const select=async(p,id)=>{await p.bringToFront();const card=p.locator('[data-effect="'+id+'"]');await card.scrollIntoViewIfNeeded();await card.click({timeout:10000});try{await p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id,{timeout:5000})}catch(error){console.error("Selection did not apply",id,"actual",await p.evaluate(()=>window.ARYANZZClickEffects.getSelection()),"pressed",await card.getAttribute("aria-pressed"));throw error}};
 const activeEffect=async(p,id)=>p.waitForFunction(id=>window.ARYANZZClickEffects.getSelection()?.id===id,id);
 const waitLayer=async(p,id)=>p.waitForFunction(id=>document.querySelector("#aryGlobalEffectLayer")?.dataset.effectId===String(id),id);
 try{
