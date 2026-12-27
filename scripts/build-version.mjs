@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import {inlineReleaseTheme} from "./inline-release-theme.mjs";
+import {inlineWorkspaceRuntime} from "./inline-workspace-runtime.mjs";
 import {buildReleaseNotes} from "./build-release-notes.mjs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -53,6 +54,7 @@ for (const entry of [
   html = html.replace(/((?:src|href)=["']\/[^"']+\.(?:js|css))\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
   html = html.replace(/(serviceWorker\.register\(["']\/sw\.js)\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
   html = inlineReleaseTheme(html, resolve(root, "public"));
+  if (entry === "index.html") html = inlineWorkspaceRuntime(html, resolve(root, "public"));
   writeFileSync(htmlPath, html);
 }
 
