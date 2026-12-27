@@ -7023,7 +7023,12 @@ const workerHandler = {async fetch(request,env){
     return download(request);
   }
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
-  if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
+  // A direct, public GET recovery entry uses the same account/maintenance
+  // middleware as Home. Historical service workers already leave /api/
+  // requests to the network, so a stale navigation cache cannot substitute
+  // an old shell. No storage or user data is modified by visiting this URL.
+  const isFreshUiRoute=url.pathname==="/api/ui/latest"&&(request.method==="GET"||request.method==="HEAD");
+  if(url.pathname.startsWith("/api/")&&!isFreshUiRoute)return json({error:"Endpoint tidak ditemukan."},404);
 
   const isDedicatedToolRoute=/^\/tools(?:\/[a-z0-9-]+)?\/?$/i.test(url.pathname);
   const creatorPath="/tools/aryanzz-creator-studio";
@@ -7033,16 +7038,17 @@ const workerHandler = {async fetch(request,env){
     if(url.searchParams.get("embed")==="1")canonical.searchParams.set("embed","1");
     return new Response(null,{status:308,headers:{location:canonical.href,"cache-control":"no-store"}});
   }
-  const assetRequest=isDedicatedToolRoute?new Request(new URL(isCreatorEntry?"/creator-studio":"/",url),request):request;
+  const assetRequest=(isDedicatedToolRoute||isFreshUiRoute)?new Request(new URL(isCreatorEntry?"/creator-studio":"/",url),request):request;
   const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
-  if((request.method==="GET"||request.method==="HEAD")&&(canonicalHtmlPaths.has(url.pathname)||isDedicatedToolRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
+  if((request.method==="GET"||request.method==="HEAD")&&(canonicalHtmlPaths.has(url.pathname)||isDedicatedToolRoute||isFreshUiRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
     headers.set("pragma","no-cache");
     headers.set("expires","0");
-    return new Response(html,{status:assetResponse.status,statusText:assetResponse.statusText,headers});
+    if(isFreshUiRoute)headers.set("x-robots-tag","noindex, nofollow");
+    return new Response(request.method==="HEAD"?null:html,{status:assetResponse.status,statusText:assetResponse.statusText,headers});
   }
   if(request.method==="GET"&&["/","/index.html","/sw.js","/release.json","/release-manifest.json","/manifest.webmanifest","/robots.txt","/sitemap.xml"].includes(url.pathname)){
     const headers=new Headers(assetResponse.headers);

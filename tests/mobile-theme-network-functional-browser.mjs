@@ -25,7 +25,7 @@ try {
   const guest={id:"ARY-FIXTURE123",role:"guest",guest:true,fullName:"Fixture"};
   server=createServer((req,res)=>{
     const path=new URL(req.url,"http://localhost").pathname;
-    if(path.startsWith("/api/")){
+    if(path.startsWith("/api/")&&path!=="/api/ui/latest"){
       let d={ok:true,items:[],results:[]};
       if(path==="/api/auth/config")d={ok:true,ready:true,loginReady:true,registrationReady:true,captchaRequired:false};
       if(path==="/api/auth/me"||path==="/api/auth/guest/bootstrap")d={ok:true,user:guest};
@@ -35,7 +35,7 @@ try {
     if(path==="/ary-neutral-surfaces.css"||path==="/arya-glass-bento.css"){
       if(failTheme){rejectCount++;res.writeHead(503,{"content-type":"text/plain","cache-control":"no-store"});return res.end("simulated weak-network CSS error");}
     }
-    let name=path==="/"||path.startsWith("/tools")?"index.html":path.slice(1);
+    let name=path==="/"||path==="/api/ui/latest"||path.startsWith("/tools")?"index.html":path.slice(1);
     if(["panduan","download-video","download-mp3","download-gambar"].includes(name))name+=".html";
     if(name==="index.html")documents++;
     try {
@@ -104,11 +104,48 @@ try {
         await p.goto(base+"/"+slug,{waitUntil:"domcontentloaded"});
         assert.match(await p.locator(".hero").first().evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(85, 70, 80\)/);
       }
-      // Preserve genuinely explicit custom theme preferences on reload.
+      // Reproduce the 8802 report: a phone keeps an old explicit theme and
+      // the previous CSS hides all Glass selectors after JavaScript starts.
       await home(p);
-      await p.evaluate(()=>localStorage.setItem("aryanzz.theme-studio.v94",JSON.stringify({accent:"#25b9df",background:"#061521",surface:"#102b40",explicit:true})));
-      await p.reload({waitUntil:"domcontentloaded"});await ready(p);
+      const legacyThemes=[
+        {accent:"#8b5cf6",background:"#080d1c",surface:"#111c33",explicit:true},
+        {accent:"#25b9df",background:"#061521",surface:"#102b40",explicit:true},
+        {accent:"#112233",background:"#152038",surface:"#10253a",explicit:true}
+      ];
+      for(const legacy of legacyThemes){
+        await p.evaluate(legacy=>localStorage.setItem("aryanzz.theme-studio.v94",JSON.stringify(legacy)),legacy);
+        await p.reload({waitUntil:"domcontentloaded"});await ready(p);
+        assert.equal(await p.locator("body").getAttribute("data-ary-theme"),"default");
+        assert.equal((await styles(p)).nav,"rgb(233, 190, 160)");
+        assert.equal((await styles(p)).body,"rgb(56, 52, 59)");
+        assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem("aryanzz.theme-studio.v94"))),legacy,"Keep legacy preference as backup; do not remove account storage");
+      }
+      // A cached old JS module might still set the pre-Glass "custom" flag.
+      // It must not turn off the permanent Glass rendering architecture.
+      await p.evaluate(()=>{
+        document.body.dataset.aryTheme="custom";
+        document.documentElement.style.setProperty("--ary-accent","#25b9df");
+        document.documentElement.style.setProperty("--ary-bg","#061521");
+        document.documentElement.style.setProperty("--ary-surface","#102b40");
+      });
+      assert.equal((await styles(p)).nav,"rgb(233, 190, 160)");
+      assert.equal((await styles(p)).body,"rgb(56, 52, 59)");
+      assert.match((await styles(p)).hero,/rgb\(85, 70, 79\)/);
+      // A freshly chosen customization still uses Glass, including actual
+      // user clicks, first paint and reload; it cannot revert legacy chrome.
+      await p.goto(base+"/tools/tema-pengalaman",{waitUntil:"domcontentloaded"});await ready(p);
+      await p.locator('[data-theme-preset="rose"]').click();
       assert.equal(await p.locator("body").getAttribute("data-ary-theme"),"custom");
+      assert.equal(await p.locator("html").getAttribute("data-ary-glass-palette"),"custom");
+      await home(p);
+      assert.equal(await p.locator("body").getAttribute("data-ary-theme"),"custom");
+      assert.match((await styles(p)).hero,/linear-gradient/);
+      assert.notEqual((await styles(p)).body,"rgb(8, 8, 19)");
+      assert.ok(await p.evaluate(()=>document.documentElement.getAttribute("data-ary-ui")==="glass"));
+      await p.evaluate(()=>localStorage.removeItem("aryanzz.theme-studio.glass.v2"));
+      await p.goto(base+"/api/ui/latest",{waitUntil:"domcontentloaded"});await ready(p);
+      assert.equal((await styles(p)).nav,"rgb(233, 190, 160)");
+      assert.equal(new URL(p.url()).pathname,"/","Recovery entry returns to canonical Home without reload");
     }
     console.log("PASS",width,"repeated Home, catalog, guide, intermittent CSS outage");
     await p.context().close();

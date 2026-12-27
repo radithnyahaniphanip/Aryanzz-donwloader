@@ -57,3 +57,18 @@ const normal=await entry.fetch(request("/"),{...env,ARYANZZ_MAINTENANCE_MODE:"of
 assert.equal(normal.status,200);
 assert.equal(await normal.text(),"<html>Normal</html>");
 console.log("ARYANZZ maintenance routing smoke test passed.");
+
+// A same-origin latest entry escapes older network-only /api exclusions,
+ // applies the very same public moderation/maintenance gates, and never
+ // accepts POST or caches private account data.
+let requestedPath="";
+const freshEnv={ARYANZZ_MAINTENANCE_MODE:"off",ASSETS:{fetch:async req=>{requestedPath=new URL(req.url).pathname;return new Response('<!doctype html><html data-ary-ui="glass">Latest</html>',{headers:{"content-type":"text/html; charset=utf-8"}})}}};
+const fresh=await entry.fetch(request("/api/ui/latest"),freshEnv);
+assert.equal(requestedPath,"/");
+assert.equal(fresh.status,200);
+assert.match(await fresh.text(),/Latest/);
+assert.match(fresh.headers.get("cache-control"),/no-store/);
+assert.match(fresh.headers.get("x-robots-tag"),/noindex/);
+assert.equal((await entry.fetch(request("/api/ui/latest","POST"),freshEnv)).status,404);
+assert.equal((await entry.fetch(request("/api/ui/latest"),env)).status,503);
+console.log("PASS direct latest UI recovery route uses the canonical HTML, no-store and maintenance gates.");
