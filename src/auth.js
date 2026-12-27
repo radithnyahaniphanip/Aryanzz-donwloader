@@ -630,6 +630,16 @@ async function claimGuestAccount(request, env) {
   return createSession(user,env,{message:username?"Akun berhasil dibuat. Gunakan nama pengguna dan password untuk masuk kembali.":"Akun berhasil dibuat. Simpan identitas login dan password."},request);
 }
 
+async function authenticatedSocialProfileHint(row,env){
+  const identity=row.role==="guest"?null:await env.AUTH_DB.prepare("SELECT user_id,provider FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(row.id).first().catch(()=>null);
+  const socialProvider=identity&&SOCIAL_PROVIDERS.includes(identity.provider)?identity.provider:"";
+  const googleConnected=SOCIAL_PROVIDERS.some(p=>socialReady(env,p))&&!!identity;
+  // Non-authorizing, origin-specific profile hint returned only for a
+  // member authenticated by the server and carrying a linked identity.
+  // Never expose a provider subject or provider/session token.
+  const rememberedProfileKey=socialProvider?await digest("aryanzz-downloader-remembered-profile-v1:"+row.id):"";
+  return {googleConnected,socialProvider,rememberedProfileKey};
+}
 async function createSession(row, env, extra = {}, request = null) {
   const ageEligibility=await accountAgeEligibility(request,env,row);
   if(!ageEligibility.ok)return accountAgeDenied();
@@ -638,7 +648,7 @@ async function createSession(row, env, extra = {}, request = null) {
   await env.AUTH_DB.prepare("INSERT INTO auth_sessions (token_hash,user_id,created_at,expires_at) VALUES (?1,?2,?3,?4)")
     .bind(await digest(token), row.id, now, now + SESSION_TTL).run();
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE expires_at<=?1").bind(now).run();
-  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),age:ageEligibility.age}, ...extra }, 200, {
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),...await authenticatedSocialProfileHint(row,env),age:ageEligibility.age}, ...extra }, 200, {
     "set-cookie": COOKIE + "=" + token + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + Math.floor(SESSION_TTL / 1000)
   });
 }
@@ -654,8 +664,7 @@ async function me(request, env) {
   }
   const ageEligibility=await accountAgeEligibility(request,env,row);
   if(!ageEligibility.ok)return accountAgeDenied();
-  const googleConnected=SOCIAL_PROVIDERS.some(p=>socialReady(env,p))&&!!(await env.AUTH_DB.prepare("SELECT user_id FROM auth_social_identities WHERE user_id=?1 LIMIT 1").bind(row.id).first().catch(()=>null));
-  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),googleConnected,age:ageEligibility.age} });
+  return reply({ ok: true, user: {...publicUser({...row,username:await userLoginName(env.AUTH_DB,row.id),verifiedSocialEmail:await profileSocialEmail(env.AUTH_DB,row)}),...await authenticatedSocialProfileHint(row,env),age:ageEligibility.age} });
 }
 async function createLoginName(request,env){
  const origin=request.headers.get("origin");
