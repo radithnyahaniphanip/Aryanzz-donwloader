@@ -136,14 +136,14 @@ async function oceanVideos(query,fetcher,signal){
  }
  return rows.slice(0,8);
 }
-export async function discoverOpenMedia(request,{fetcher=(...args)=>fetch(...args)}={}){
+export async function discoverOpenMedia(request,{fetcher=(...args)=>fetch(...args),primary=false}={}){
  if(request.method!=="POST")return out({ok:false,error:"Gunakan POST."},405);
  let body;try{body=await request.json();}catch{return out({ok:false,error:"Permintaan tidak valid."},400);}
  const query=txt(body.query,121),kind=body.kind;
  if(query.length<2||query.length>120||!["audio","image","playlist","video"].includes(kind)||/^https?:/i.test(query))return out({ok:false,error:"Judul atau jenis media tidak valid."},400);
  const signal=request.signal;
  let tasks=[];
- if(kind==="image")tasks=[["openverse",openverseImages(query,fetcher,signal)],["cleveland",clevelandImages(query,fetcher,signal)],["met",metImages(query,fetcher,signal)]];
+ if(kind==="image")tasks=primary?[["met",metImages(query,fetcher,signal)]]:[["openverse",openverseImages(query,fetcher,signal)],["cleveland",clevelandImages(query,fetcher,signal)],["met",metImages(query,fetcher,signal)]];
  if(kind==="audio")tasks=[["librivox",books(query,fetcher,signal).then(groups=>groups.map(g=>g.items[0]))],["inaturalist",natureSounds(query,fetcher,signal)]];
  if(kind==="playlist")tasks=[["librivox",books(query,fetcher,signal)]];
  if(kind==="video")tasks=[["noaa",oceanVideos(query,fetcher,signal)]];
