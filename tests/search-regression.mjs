@@ -269,6 +269,9 @@ try{
  assert.equal(youtube.status,200);assert.equal(data.engine,"primary");assert.equal(data.results.length,1);assert.equal(data.results[0].searchOnly,true);
  assert.deepEqual(calls,["www.googleapis.com"]);
  calls=[];
+ const legacy=await worker.fetch(req("youtube","Fixture","video","/api/search"),env),legacyData=await legacy.json();
+ assert.equal(legacy.status,200);assert.equal(legacyData.engine,"primary");assert.equal(legacyData.results.length,1);assert.deepEqual(calls,["www.googleapis.com"]);
+ calls=[];
  globalThis.fetch=async input=>{const u=new URL(typeof input==="string"?input:input.url);calls.push(u.hostname);return new Response(null,{status:429})};
  const other=await worker.fetch(req("instagram","Fixture Moon"),env);
  assert.equal(other.status,429);assert.deepEqual(calls,["www.bing.com"],"A failing primary title index must not trigger any other search engine");
