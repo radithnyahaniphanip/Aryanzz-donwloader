@@ -702,6 +702,20 @@ try{
   assert.equal(backendDownloadResponse.headers.get("content-disposition"),"attachment; filename=authorized-sample.mp3");
   assert.deepEqual([...new Uint8Array(await backendDownloadResponse.arrayBuffer())],[0x49,0x44,0x33,0x04,0x00,0x00]);
   assert.deepEqual(upstreamCalls.map(call=>call.path),["/api/info","/api/download"]);
+  const primaryEnv={...backendEnv,ARYANZZ_PRIMARY_MEDIA_ENGINE:"1"};
+  const sourceRequest=()=>new Request("https://aryanzz.example/api/platform/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ",expectedPlatform:"youtube"})});
+  const pr=await worker.fetch(sourceRequest(),primaryEnv),pd=await pr.json();
+  assert.equal(pr.status,200);assert.equal(pd.engine,"primary");assert.equal(pd.formats.every(f=>f.verified===false),true,"Metadata never proves the actual file");
+  let calls=0;
+  globalThis.fetch=async(input,init)=>{calls++;assert.equal(new URL(input).origin,"https://extractor.example");return new Response(null,{status:403});};
+  const rejected=await worker.fetch(sourceRequest(),primaryEnv);
+  assert.equal(rejected.status,403);assert.equal((await rejected.json()).code,"PRIMARY_SOURCE_UNAVAILABLE");assert.equal(calls,1,"Do not attempt alternate providers after source rejection");
+  globalThis.fetch=async()=>{calls++;return Response.json({ok:true,formats:[]})};
+  const missing=await worker.fetch(sourceRequest(),primaryEnv);
+  assert.equal(missing.status,422);assert.equal((await missing.json()).code,"PRIMARY_NO_FILE");assert.equal(calls,2,"Do not cascade after empty result");
+  const directPrimary=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ"})}),primaryEnv);
+  assert.equal(directPrimary.status,422);assert.equal(calls,3,"Both info entry points use exactly one resolver");
+  console.log("✔ Primary engine verifies source-specific formats, stops on refusal or no file, and does not call alternative providers.");
   console.log("✔ Self-hosted yt-dlp backend exposes verified MP4/MP3 options and streams MP3 through the Worker.");
 }finally{
   globalThis.fetch=originalBackendFetch;
