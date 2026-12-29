@@ -7118,7 +7118,7 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
-  if(url.pathname==="/api/open-media/discover")return discoverOpenMedia(request);
+  if(url.pathname==="/api/open-media/discover")return discoverOpenMedia(request,{primary:primaryMediaEngine(env)});
   if(url.pathname==="/api/open-video/search")return searchCuratedVideos(request);
   if(url.pathname==="/api/open-video/file")return getCuratedVideoFile(request);
   if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
