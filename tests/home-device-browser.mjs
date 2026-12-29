@@ -46,7 +46,8 @@ try{
      sample.remove();viewer.remove();
      return {ready,offline,engine,player,dialog};
     });
-    for(const key of ['ready','engine','player','dialog'])assert.equal(theme[key],'rgb(53, 45, 53)',key+' uses warm neutral Glass, not legacy navy');
+    assert.equal(theme.ready,'rgb(71, 62, 72)','Provider-ready state keeps warm neutral contrast');
+    for(const key of ['engine','player','dialog'])assert.equal(theme[key],'rgb(53, 45, 53)',key+' uses warm neutral Glass, not legacy navy');
     assert.notEqual(theme.offline,theme.ready,'Offline warning remains visually distinct');
    }
    // Brand identity stays integrated into the Glass layout even if a
