@@ -1988,6 +1988,21 @@ async function searchSocial(request,env={}){
     const results=items.filter(item=>selectedResultScore(item)>=selectedResultThreshold).map(item=>({...item,mediaMode:desiredMode,verified:false,downloadable:false,searchOnly:true}));
     return json({ok:true,platform,query,mediaType:desiredMode,results,provider:"YouTube Data API",engine:"primary",searchOnlyCount:results.length,message:results.length?"Hasil judul dari API resmi; periksa file sebelum mengunduh.":"Tidak ada hasil dari sumber utama. Tidak ada provider alternatif yang dicoba."});
   }
+  if(primaryMediaEngine(env)&&desiredMode!=="image"){
+    const targetDomains=platform==="all"?PLATFORM_CATALOG.filter(p=>!p.aliasOf&&platformSupportsSearchMode(p.id,desiredMode)).map(p=>p.domains[0]):domains;
+    const scope=targetDomains.filter(Boolean).map(domain=>"site:"+domain).join(" OR ");
+    const endpoint=new URL("https://www.bing.com/search");
+    endpoint.searchParams.set("q","("+scope+") "+query);
+    endpoint.searchParams.set("format","rss");
+    try{
+      const response=await fetch(endpoint.href,{headers:{accept:"application/rss+xml,application/xml,text/xml"},signal:AbortSignal.timeout(5500),redirect:"manual"});
+      if(!response.ok){await response.body?.cancel().catch(()=>{});return json({ok:false,platform,query,mediaType:desiredMode,results:[],engine:"primary",error:"Indeks judul utama belum tersedia (HTTP "+response.status+"). Tidak ada percobaan alternatif."},response.status===429?429:502);}
+      const candidates=parseBingRssSocialResults(await response.text(),platform,query,new Set(),desiredMode);
+      const results=candidates.filter(item=>{const p=platformIdForUrl(item.url);return p&&platformSupportsSearchMode(p,desiredMode)&&selectedResultScore(item)>=selectedResultThreshold;}).slice(0,24)
+        .map(item=>({...item,platform:platformIdForUrl(item.url),mediaMode:desiredMode,searchOnly:true,verified:false,downloadable:false}));
+      return json({ok:true,platform,query,mediaType:desiredMode,results,engine:"primary",provider:"Public title index",searchOnlyCount:results.length,message:"Hasil pencarian adalah metadata. Periksa tautan sebelum mengunduh file."});
+    }catch{return json({ok:false,platform,query,mediaType:desiredMode,results:[],engine:"primary",error:"Indeks utama tidak merespons. Pencarian dihentikan tanpa provider alternatif."},502);}
+  }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
@@ -3810,7 +3825,7 @@ async function verifySocialImageSearchResult(item,requestUrl){
     return {...item,platform:isPublicWeb?"web":canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
   }catch{return null}
 }
-async function socialImageSearch(request){
+async function socialImageSearch(request,env={}){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
   const domains=socialSearchDomains(platform);
@@ -3853,7 +3868,7 @@ async function socialImageSearch(request){
       // The global Bing Images query already covers every catalogued domain.
       // Probe only a small supplementary batch so a 124-provider catalogue cannot
       // exceed Cloudflare Worker subrequest/time limits on one search request.
-      const pending=targetedAllPlatforms.filter(key=>(buckets.find(entry=>entry.platform===key)?.results.length||0)<4).slice(0,10);
+      const pending=primaryMediaEngine(env)?[]:targetedAllPlatforms.filter(key=>(buckets.find(entry=>entry.platform===key)?.results.length||0)<4).slice(0,10);
       const additional=await Promise.all(pending.map(async key=>{
         const site=socialSearchDomains(key).map(domain=>"site:"+domain).join(" OR ");
         return {platform:key,results:await fetchBing(site+" "+query,key)};
@@ -3868,7 +3883,7 @@ async function socialImageSearch(request){
       if(selectedBucket){
         const normalizedQuery=query.replace(/greenscreen/ig,"green screen");
         const terms=[query,normalizedQuery,query+" image",query+" photo",query+" meme",query+" wallpaper",normalizedQuery+" background",normalizedQuery+" template",normalizedQuery+" overlay","chroma key "+normalizedQuery,"meme template "+normalizedQuery,normalizedQuery+" png"];
-        const focusedTerms=[...new Set([query,normalizedQuery,query+" image",query+" photo",normalizedQuery+" background"])].slice(0,4);
+        const focusedTerms=primaryMediaEngine(env)?[query]:[...new Set([query,normalizedQuery,query+" image",query+" photo",normalizedQuery+" background"])].slice(0,4);
         const batches=await Promise.all(focusedTerms.map(term=>fetchBing(site+" "+term,platform,false,1)));
         const seenItems=new Set();for(const batch of batches)for(const item of batch){if(!seenItems.has(item.url)){seenItems.add(item.url);selectedBucket.results.push(item)}if(selectedBucket.results.length>=100)break;}
       }
@@ -7058,9 +7073,9 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
   if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request,env);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
-  if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request);
+  if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request,env);
   if(url.pathname==="/api/social-image-file"&&request.method==="GET")return socialImageFile(request);
-  if(url.pathname==="/api/image/search"&&request.method==="POST")return socialImageSearch(request);
+  if(url.pathname==="/api/image/search"&&request.method==="POST")return socialImageSearch(request,env);
   if(url.pathname==="/api/image/extract"&&request.method==="GET")return imageExtractV81(request);
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
