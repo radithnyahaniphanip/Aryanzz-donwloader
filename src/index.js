@@ -4028,7 +4028,11 @@ async function download(request){
   const totalSize=Number(totalMatch?.[1]||size);
   const partial=upstream.status===206;
   const parsedRange=contentRange.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
-  if(partial&&(!range||!parsedRange||Number(parsedRange[1])>Number(parsedRange[2])||Number(parsedRange[2])>=Number(parsedRange[3])||(size&&size!==Number(parsedRange[2])-Number(parsedRange[1])+1))){
+  const requestedRange=range?.match(/^bytes=(\d*)-(\d*)$/);
+  const rangeTotal=Number(parsedRange?.[3]||0);
+  const requestedStart=requestedRange?.[1]?Number(requestedRange[1]):Math.max(0,rangeTotal-Number(requestedRange?.[2]||0));
+  const requestedEnd=requestedRange?.[1]&&requestedRange?.[2]?Math.min(rangeTotal-1,Number(requestedRange[2])):rangeTotal-1;
+  if(partial&&(!range||!parsedRange||Number(parsedRange[1])!==requestedStart||Number(parsedRange[2])>requestedEnd||Number(parsedRange[1])>Number(parsedRange[2])||Number(parsedRange[2])>=rangeTotal||(size&&size!==Number(parsedRange[2])-Number(parsedRange[1])+1))){
     await upstream.body.cancel().catch(()=>{});return json({error:"Respons rentang sumber tidak valid; unduhan dihentikan agar file tidak rusak."},502);
   }
   if(totalSize>MAX_BYTES){await upstream.body.cancel();return json({error:"Ukuran file melebihi batas 100 MB."},413)}
