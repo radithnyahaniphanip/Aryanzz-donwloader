@@ -66,14 +66,24 @@ async function getUpstream(parsed,method="HEAD",range=null){
   for(let i=0;i<5;i++){
     const headers={"user-agent":"ARYANZZ/73.7 media fetch"};
     if(method==="GET"&&range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
-    let response=await fetch(current.url.toString(),{method,redirect:"manual",headers});
+    let response=await fetchSocialHeaders(current.url.toString(),{method,redirect:"manual",headers},15000);
     if(method==="HEAD"&&[403,405,501].includes(response.status)){
-      response=await fetch(current.url.toString(),{method:"GET",redirect:"manual",headers:{"user-agent":"ARYANZZ/73.7 media fetch","range":"bytes=0-0"}});
+      await response.body?.cancel().catch(()=>{});
+      response=await fetchSocialHeaders(current.url.toString(),{method:"GET",redirect:"manual",headers:{"user-agent":"ARYANZZ/73.7 media fetch","range":"bytes=0-0"}},15000);
       if(response.body)response.body.cancel().catch(()=>{});
     }
     if(![301,302,303,307,308].includes(response.status))return {response,parsed:current};
     const loc=response.headers.get("location");if(!loc)return {response,parsed:current};
-    current=parseMediaUrl(new URL(loc,current.url).toString());
+    await response.body?.cancel().catch(()=>{});
+    const redirected=new URL(loc,current.url);
+    try{current=parseMediaUrl(redirected.href);}
+    catch(error){
+      // A direct, typed URL can redirect to an opaque signed CDN path.
+      // Only accept safe HTTPS public hostnames and require a media MIME at the final response.
+      const safe=safePublicMediaUrl(redirected.href),host=redirected.hostname.toLowerCase();
+      if(!safe||!host.includes(".")||/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.includes(":")||/\.(?:internal|test|invalid|local|localhost)$/.test(host)||/\.[a-z0-9]{2,5}$/i.test(redirected.pathname))throw error;
+      current={url:safe,ext:current.ext,filenameUrl:current.filenameUrl||current.url,redirectWithoutExtension:true};
+    }
   }
   throw new Error("Terlalu banyak pengalihan URL.");
 }
@@ -568,6 +578,54 @@ async function scraprBridgeResolveResponse(request,env){
   return result;
 }
 
+// Primary engine: one authenticated metadata resolver per request. Legacy
+// integrations are intentionally inactive when this mode is enabled.
+const FORCE_PRIMARY_MEDIA_ENGINE=false;
+function primaryMediaEngine(env){return FORCE_PRIMARY_MEDIA_ENGINE||/^(?:1|true|on)$/i.test(String(env?.ARYANZZ_PRIMARY_MEDIA_ENGINE||""));}
+const primaryMetadataCache=new Map(),primaryMetadataPending=new Map();
+async function requestPrimaryMetadata(env,raw){
+  let response=null;
+  try{
+    response=await fetch(platformBackendOrigin(env)+"/api/info",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},body:JSON.stringify({url:raw}),redirect:"manual",signal:AbortSignal.timeout(20000)});
+  }catch{}
+  if(!response)return {status:502,data:{ok:false,code:"PRIMARY_ENGINE_TIMEOUT",error:"Mesin utama tidak merespons dalam 20 detik. Tidak ada percobaan provider berulang.",retryable:true}};
+  if(!response.ok){
+    await response.body?.cancel().catch(()=>{});
+    const status=[401,403,404,429].includes(response.status)?response.status:502;
+    return {status,data:{ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber belum menyediakan file (HTTP "+response.status+"). Proses dihentikan tanpa provider alternatif.",retryable:status===429||status===502}};
+  }
+  const data=await response.json().catch(()=>null);
+  if(!data||data.ok===false)return {status:422,data:{ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber tidak menyediakan format unduhan yang tersedia."}};
+  return {status:200,data};
+}
+async function primaryPlatformMetadata(raw,requestUrl,env){
+  if(!platformBackendConfigured(env))return json({ok:false,code:"PRIMARY_ENGINE_UNAVAILABLE",error:"Mesin utama belum tersedia. File asli tetap dapat disimpan lewat tautan file langsung."},503);
+  let source;
+  try{source=new URL(raw);if(!["https:","http:"].includes(source.protocol)||source.username||source.password||source.port)throw Error("source");}catch{return json({ok:false,code:"PRIMARY_INVALID_SOURCE",error:"Tautan sumber tidak valid."},400)}
+  // Public YouTube metadata only; no media bytes, signed source URLs or account data.
+  // Coalesce duplicate requests and cache only validated successful metadata briefly.
+  const key=isYouTubeVideoUrl(source.href)?youtubeVideoId(source.href):null;
+  const cached=key&&primaryMetadataCache.get(key);
+  let obtained,cacheHit=false;
+  if(cached&&cached.expires>Date.now()){obtained={status:200,data:cached.data};cacheHit=true;}
+  else{
+    let work=key&&primaryMetadataPending.get(key);
+    if(!work){
+      work=requestPrimaryMetadata(env,source.href);
+      if(key&&primaryMetadataPending.size<100){primaryMetadataPending.set(key,work);work.finally(()=>{if(primaryMetadataPending.get(key)===work)primaryMetadataPending.delete(key);});}
+    }
+    obtained=await work;
+  }
+  if(obtained.status!==200)return json(obtained.data,obtained.status);
+  const d=obtained.data;
+  const clean={ok:true,title:String(d.title||"Media").slice(0,300),extractor:String(d.extractor||"Media").slice(0,100),duration:Number(d.duration)||null,thumbnail:safePublicMediaUrl(d.thumbnail)?.href||null,
+    audioAvailable:d.audioAvailable===true,formats:(Array.isArray(d.formats)?d.formats:[]).slice(0,40).map(x=>({mode:x?.mode,ext:x?.ext,height:Number(x?.height)||0}))};
+  const result=selfHostedInfoDescriptors(clean,source.href,requestUrl);
+  if(!result.formats.length)return json({ok:false,code:"PRIMARY_NO_FILE",error:"Tidak ditemukan format MP4 atau MP3 yang dapat disimpan dari sumber ini."},422);
+  if(key&&!cacheHit){if(primaryMetadataCache.size>=100){for(const [k,v] of primaryMetadataCache)if(v.expires<=Date.now())primaryMetadataCache.delete(k);if(primaryMetadataCache.size>=100)primaryMetadataCache.delete(primaryMetadataCache.keys().next().value);}primaryMetadataCache.set(key,{data:clean,expires:Date.now()+60000});}
+  return json({...result,ok:true,engine:"primary",providerReady:true,providerName:"ARYANZZ Primary Engine",cacheHit,message:"Sumber diproses satu kali. File ditandai selesai hanya setelah bytes diterima."});
+}
+
 async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
@@ -586,6 +644,10 @@ async function platformMediaInfo(request,env){
     return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(primaryMediaEngine(env)){
+    if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
+    return primaryPlatformMetadata(parsed.href,request.url,env);
+  }
   if(key==="tiktok"&&body?.verifyTikTokAlternates===true){
     if(parsed.origin!=="https://www.tiktok.com"||!/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(parsed.pathname))
       return json({ok:false,error:"Tautan pemulihan harus berupa video TikTok publik."},400);
@@ -1148,7 +1210,7 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
     {name:"no-referer",headers:{}}
   ];
   // A preflight only checks the first bytes. Bound retries so a slow CDN cannot hold the preview UI open.
-  const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
+  const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,options.singlePrimary?1:fastProbe?2:3);
   const requestTimeout=fastProbe?5500:11000;
   const diagnostics=[];
   const attempt=async(profile,requestedRange,signal)=>{
@@ -1215,7 +1277,7 @@ function socialMimeForExtension(ext,mode){
   const mime=map[ext]||"";
   return mime&&mime.startsWith(mode==="audio"?"audio/":"video/")?{mime,ext,mode}:null;
 }
-async function socialMediaFile(request){
+async function socialMediaFile(request,env={}){
   const u=new URL(request.url),raw=u.searchParams.get("url")||"",source=u.searchParams.get("source")||"",mode=u.searchParams.get("mode")==="audio"?"audio":"video",requestedExt=String(u.searchParams.get("ext")||"mp4").toLowerCase(),filename=u.searchParams.get("filename")||"aryanzz-media",probeMode=String(u.searchParams.get("probe")||""),probe=probeMode==="1"||probeMode==="full",preview=u.searchParams.get("preview")==="1";
   const mediaUrl=safePublicMediaUrl(raw);
   if(!mediaUrl)return json({error:"Alamat media tidak valid atau tidak aman."},400);
@@ -1226,9 +1288,10 @@ async function socialMediaFile(request){
   const expectedHint=Math.floor(Number(u.searchParams.get("expected"))||0);
   if(expectedHint<0||expectedHint>500*1024*1024)return json({error:"Ukuran file yang diminta tidak valid."},400);
   let upstream=null,lastError="",lastStatus=0;
-  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1"});}catch(error){lastError=String(error?.message||error).slice(0,420);}
+  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:!primaryMediaEngine(env)&&probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1",singlePrimary:primaryMediaEngine(env)});}catch(error){lastError=String(error?.message||error).slice(0,420);}
   if(!upstream||![200,206].includes(upstream.status)||!upstream.body){
     if(upstream?.body)await upstream.body.cancel().catch(()=>{});
+    if(primaryMediaEngine(env))return json({error:"Sumber file utama tidak tersedia. Proses dihentikan tanpa provider alternatif.",code:"PRIMARY_SOURCE_UNAVAILABLE",diagnostics:{mediaHost:mediaUrl.hostname}},502);
     const fallback=new URL("/api/fetch-media",FREE_MEDIA_API);
     fallback.searchParams.set("url",mediaUrl.href);
     fallback.searchParams.set("filename",socialFileName(filename,requestedExt));
@@ -1395,6 +1458,7 @@ async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
+  if(path==="/api/info"&&primaryMediaEngine(env))return primaryPlatformMetadata(String(body.url),request.url,env);
   if(!platformBackendConfigured(env)){
     if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
       const serverInfo=await scraprYoutubeInfo(body.url,env);
@@ -1404,7 +1468,7 @@ async function proxyPlatform(request,env,path){
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
-  const response=await platformBackendRequest(env,path,body);
+  const response=await platformBackendRequest(env,path,body,path==="/api/info"&&primaryMediaEngine(env)?12000:300000);
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(path==="/api/info"&&response.ok){
     const data=await response.clone().json().catch(()=>null);
@@ -1948,6 +2012,26 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+  if(primaryMediaEngine(env)&&canonicalPlatform==="youtube"&&desiredMode!=="image"){
+    const items=await youtubeDataApiSearch(query,env,request,6500);
+    const results=items.filter(item=>selectedResultScore(item)>=selectedResultThreshold).map(item=>({...item,mediaMode:desiredMode,verified:false,downloadable:false,searchOnly:true}));
+    return json({ok:true,platform,query,mediaType:desiredMode,results,provider:"YouTube Data API",engine:"primary",searchOnlyCount:results.length,message:results.length?"Hasil judul dari API resmi; periksa file sebelum mengunduh.":"Tidak ada hasil dari sumber utama. Tidak ada provider alternatif yang dicoba."});
+  }
+  if(primaryMediaEngine(env)&&desiredMode!=="image"){
+    const targetDomains=platform==="all"?PLATFORM_CATALOG.filter(p=>!p.aliasOf&&platformSupportsSearchMode(p.id,desiredMode)).map(p=>p.domains[0]):domains;
+    const scope=targetDomains.filter(Boolean).map(domain=>"site:"+domain).join(" OR ");
+    const endpoint=new URL("https://www.bing.com/search");
+    endpoint.searchParams.set("q","("+scope+") "+query);
+    endpoint.searchParams.set("format","rss");
+    try{
+      const response=await fetch(endpoint.href,{headers:{accept:"application/rss+xml,application/xml,text/xml"},signal:AbortSignal.timeout(5500),redirect:"manual"});
+      if(!response.ok){await response.body?.cancel().catch(()=>{});return json({ok:false,platform,query,mediaType:desiredMode,results:[],engine:"primary",error:"Indeks judul utama belum tersedia (HTTP "+response.status+"). Tidak ada percobaan alternatif."},response.status===429?429:502);}
+      const candidates=parseBingRssSocialResults(await response.text(),platform,query,new Set(),desiredMode);
+      const results=candidates.filter(item=>{const p=platformIdForUrl(item.url);return p&&platformSupportsSearchMode(p,desiredMode)&&selectedResultScore(item)>=selectedResultThreshold;}).slice(0,24)
+        .map(item=>({...item,platform:platformIdForUrl(item.url),mediaMode:desiredMode,searchOnly:true,verified:false,downloadable:false}));
+      return json({ok:true,platform,query,mediaType:desiredMode,results,engine:"primary",provider:"Public title index",searchOnlyCount:results.length,message:"Hasil pencarian adalah metadata. Periksa tautan sebelum mengunduh file."});
+    }catch{return json({ok:false,platform,query,mediaType:desiredMode,results:[],engine:"primary",error:"Indeks utama tidak merespons. Pencarian dihentikan tanpa provider alternatif."},502);}
+  }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
@@ -3770,7 +3854,7 @@ async function verifySocialImageSearchResult(item,requestUrl){
     return {...item,platform:isPublicWeb?"web":canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
   }catch{return null}
 }
-async function socialImageSearch(request){
+async function socialImageSearch(request,env={}){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
   const domains=socialSearchDomains(platform);
@@ -3813,7 +3897,7 @@ async function socialImageSearch(request){
       // The global Bing Images query already covers every catalogued domain.
       // Probe only a small supplementary batch so a 124-provider catalogue cannot
       // exceed Cloudflare Worker subrequest/time limits on one search request.
-      const pending=targetedAllPlatforms.filter(key=>(buckets.find(entry=>entry.platform===key)?.results.length||0)<4).slice(0,10);
+      const pending=primaryMediaEngine(env)?[]:targetedAllPlatforms.filter(key=>(buckets.find(entry=>entry.platform===key)?.results.length||0)<4).slice(0,10);
       const additional=await Promise.all(pending.map(async key=>{
         const site=socialSearchDomains(key).map(domain=>"site:"+domain).join(" OR ");
         return {platform:key,results:await fetchBing(site+" "+query,key)};
@@ -3828,7 +3912,7 @@ async function socialImageSearch(request){
       if(selectedBucket){
         const normalizedQuery=query.replace(/greenscreen/ig,"green screen");
         const terms=[query,normalizedQuery,query+" image",query+" photo",query+" meme",query+" wallpaper",normalizedQuery+" background",normalizedQuery+" template",normalizedQuery+" overlay","chroma key "+normalizedQuery,"meme template "+normalizedQuery,normalizedQuery+" png"];
-        const focusedTerms=[...new Set([query,normalizedQuery,query+" image",query+" photo",normalizedQuery+" background"])].slice(0,4);
+        const focusedTerms=primaryMediaEngine(env)?[query]:[...new Set([query,normalizedQuery,query+" image",query+" photo",normalizedQuery+" background"])].slice(0,4);
         const batches=await Promise.all(focusedTerms.map(term=>fetchBing(site+" "+term,platform,false,1)));
         const seenItems=new Set();for(const batch of batches)for(const item of batch){if(!seenItems.has(item.url)){seenItems.add(item.url);selectedBucket.results.push(item)}if(selectedBucket.results.length>=100)break;}
       }
@@ -3858,7 +3942,7 @@ async function socialImageSearch(request){
     let candidates=[];
     const distinctPlatforms=Object.keys(platformCounts).length;
     const distinctSocialPlatforms=Object.keys(platformCounts).filter(key=>key!=="web").length;
-    const needsFallback=results.length<4||(platform==="all"&&distinctSocialPlatforms<2);
+    const needsFallback=!primaryMediaEngine(env)&&(results.length<4||(platform==="all"&&distinctSocialPlatforms<2));
     if(needsFallback){
       const allDomains=socialSearchDomains(platform),site=allDomains.map(domain=>"site:"+domain).join(" OR ");
       const searchTerm=platform==="all"?"("+site+") "+query:site+" "+query;
@@ -3893,7 +3977,7 @@ async function socialImageSearch(request){
     const verifiedImages=(await Promise.all(verificationCandidates.map(item=>verifySocialImageSearchResult(item,request.url)))).filter(Boolean);
     const grouped=verifiedImages.map(item=>({title:item.title||query,sourceUrl:item.sourceUrl,platform:item.platform||platform,verified:true,images:[item]}));
     const counts=grouped.reduce((out,item)=>{const key=socialImagePlatformKey(item.sourceUrl,item.platform||"other");out[key]=(out[key]||0)+1;return out},{});
-    return json({ok:true,platform,query,results:grouped,imageCount:grouped.length,verifiedCount:grouped.length,platformCounts:counts,searchablePlatformCount:imageSearchPlatforms.length,unsupportedCandidateCount:Math.max(0,results.length-verificationCandidates.length),failedImageChecks:Math.max(0,verificationCandidates.length-grouped.length),unavailableCount:Math.max(0,candidates.length-grouped.length),searchProvider:"Bing Images + provider-backed source filtering + live image MIME verification"});
+    return json({ok:true,platform,query,results:grouped,imageCount:grouped.length,verifiedCount:grouped.length,platformCounts:counts,searchablePlatformCount:imageSearchPlatforms.length,unsupportedCandidateCount:Math.max(0,results.length-verificationCandidates.length),failedImageChecks:Math.max(0,verificationCandidates.length-grouped.length),unavailableCount:Math.max(0,candidates.length-grouped.length),searchProvider:primaryMediaEngine(env)?"Bing Images primary + live image MIME verification":"Bing Images + provider-backed source filtering + live image MIME verification"});
   }catch(error){return json({error:"Pencarian gambar gagal dijangkau. "+String(error?.message||error).slice(0,120)},502)}
 }
 function imageSignatureMatches(bytes,mime){
@@ -3979,11 +4063,13 @@ async function info(request){
   try{
     const {response,parsed:final}=await getUpstream(parsed,"HEAD");
     if(!response.ok)return json({error:"Server sumber menjawab HTTP "+response.status+"."},502);
+    const mediaType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    if((final.redirectWithoutExtension&&!/^(audio|video)\//i.test(mediaType))||/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(mediaType))return json({error:"Tautan tidak mengembalikan file media yang dapat diunduh."},415);
     const contentRange=String(response.headers.get("content-range")||"");
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const size=Number(totalMatch?.[1]||response.headers.get("content-length")||0);
     if(size>MAX_BYTES)return json({error:"File melebihi batas 100 MB."},413);
-    return json({ok:true,title:fileName(final.url,final.ext),filename:fileName(final.url,final.ext),extension:final.ext,type:["mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif"].includes(final.ext)?"audio":"video",size:size||null,mime:response.headers.get("content-type")||null,source:final.url.hostname});
+    return json({ok:true,title:fileName(final.filenameUrl||final.url,final.ext),filename:fileName(final.filenameUrl||final.url,final.ext),extension:final.ext,type:["mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif"].includes(final.ext)?"audio":"video",size:size||null,mime:response.headers.get("content-type")||null,source:final.url.hostname});
   }catch(e){return json({error:e.message||"Gagal memeriksa file."},502)}
 }
 async function download(request){
@@ -3992,6 +4078,7 @@ async function download(request){
   else{try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
   const range=request.headers.get("range");
+  if(range&&!/^bytes=(?:\d+-\d*|-\d+)$/.test(range))return json({error:"Rentang unduhan tidak valid."},416);
   const inline=request.method==="GET"&&new URL(request.url).searchParams.get("preview")==="1";
   // Inline previews are media only: never serve arbitrary HTML or SVG as an
   // active same-origin document. Keep ordinary downloads as attachments.
@@ -4011,6 +4098,9 @@ async function download(request){
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
   const previewType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if((parsed.redirectWithoutExtension&&!/^(audio|video)\//i.test(previewType))||/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(previewType)){
+    await upstream.body.cancel().catch(()=>{});return json({error:"Sumber mengirim halaman atau playlist, bukan file media."},415);
+  }
   if(inline&&!inlineMime[parsed.ext]?.includes(previewType)){
     await upstream.body.cancel();return json({error:"Sumber tidak mengirim tipe media yang dapat diputar."},415);
   }
@@ -4018,12 +4108,34 @@ async function download(request){
   const contentRange=String(upstream.headers.get("content-range")||"");
   const totalMatch=contentRange.match(/\/(\d+)$/);
   const totalSize=Number(totalMatch?.[1]||size);
+  const partial=upstream.status===206;
+  const parsedRange=contentRange.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
+  const requestedRange=range?.match(/^bytes=(\d*)-(\d*)$/);
+  const rangeTotal=Number(parsedRange?.[3]||0);
+  const requestedStart=requestedRange?.[1]?Number(requestedRange[1]):Math.max(0,rangeTotal-Number(requestedRange?.[2]||0));
+  const requestedEnd=requestedRange?.[1]&&requestedRange?.[2]?Math.min(rangeTotal-1,Number(requestedRange[2])):rangeTotal-1;
+  if(partial&&(!range||!parsedRange||Number(parsedRange[1])!==requestedStart||Number(parsedRange[2])>requestedEnd||Number(parsedRange[1])>Number(parsedRange[2])||Number(parsedRange[2])>=rangeTotal||(size&&size!==Number(parsedRange[2])-Number(parsedRange[1])+1))){
+    await upstream.body.cancel().catch(()=>{});return json({error:"Respons rentang sumber tidak valid; unduhan dihentikan agar file tidak rusak."},502);
+  }
   if(totalSize>MAX_BYTES){await upstream.body.cancel();return json({error:"Ukuran file melebihi batas 100 MB."},413)}
   let received=0;
-  const limited=upstream.body.pipeThrough(new TransformStream({transform(chunk,controller){received+=chunk.byteLength;if(received>MAX_BYTES){controller.error(new Error("File melebihi batas 100 MB."));return}controller.enqueue(chunk)}}));
+  const expected=partial?Number(parsedRange[2])-Number(parsedRange[1])+1:size;
+  const reader=upstream.body.getReader();
+  const limited=new ReadableStream({
+    async pull(controller){
+      try{
+        const part=await readSocialChunk(reader);
+        if(part.done){if(expected&&received!==expected)throw Error("Unduhan terputus sebelum seluruh file diterima.");controller.close();return;}
+        received+=part.value.byteLength;
+        if(received>MAX_BYTES||(expected&&received>expected))throw Error("Ukuran unduhan tidak sesuai dengan ukuran sumber.");
+        controller.enqueue(part.value);
+      }catch(error){controller.error(error);await reader.cancel().catch(()=>{});}
+    },
+    async cancel(reason){await reader.cancel(reason).catch(()=>{});}
+  });
   const headers=new Headers({
     "content-type":upstream.headers.get("content-type")||"application/octet-stream",
-    "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.url,parsed.ext)+'"',
+    "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.filenameUrl||parsed.url,parsed.ext)+'"',
     "cache-control":"no-store",
     "x-content-type-options":"nosniff"
   });
@@ -6145,6 +6257,11 @@ export async function searchYouTube(request,env={}){
   if(query.length<2)return json({error:"Masukkan minimal 2 karakter untuk mencari judul video."},400);
   if(query.length>160)return json({error:"Judul pencarian maksimal 160 karakter."},400);
   if(continuation.length>12000)return json({error:"Token halaman pencarian tidak valid."},400);
+  if(primaryMediaEngine(env)){
+    if(continuation)return json({ok:false,code:"PRIMARY_PAGE_ENDED",error:"Pencarian sumber utama selesai. Masukkan judul yang lebih spesifik."},400);
+    const results=(await youtubeDataApiSearch(query,env,request,6500)).filter(x=>strictTitleIntentScore(query,x.title,x.snippet)>=0.7);
+    return json({ok:true,query,results,provider:"YouTube Data API",engine:"primary",continuation:null,hasMore:false,searchOnlyCount:results.length});
+  }
   if(continuation){
     const page=await hybridInnerTubeSearch(query,null,continuation);
     if(!page?.results?.length)return json({ok:false,error:"Halaman pencarian berikutnya belum tersedia. Coba muat ulang pencarian.",retryable:true},502);
@@ -6990,9 +7107,9 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
   if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request,env);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
-  if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request);
+  if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request,env);
   if(url.pathname==="/api/social-image-file"&&request.method==="GET")return socialImageFile(request);
-  if(url.pathname==="/api/image/search"&&request.method==="POST")return socialImageSearch(request);
+  if(url.pathname==="/api/image/search"&&request.method==="POST")return socialImageSearch(request,env);
   if(url.pathname==="/api/image/extract"&&request.method==="GET")return imageExtractV81(request);
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
@@ -7050,7 +7167,7 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
-  if(url.pathname==="/api/open-media/discover")return discoverOpenMedia(request);
+  if(url.pathname==="/api/open-media/discover")return discoverOpenMedia(request,{primary:primaryMediaEngine(env)});
   if(url.pathname==="/api/open-video/search")return searchCuratedVideos(request);
   if(url.pathname==="/api/open-video/file")return getCuratedVideoFile(request);
   if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
@@ -7068,7 +7185,7 @@ const workerHandler = {async fetch(request,env){
     const downloaderBackendReady=platformBackendConfigured(env);
     return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:downloaderBackendReady,platformBackendConfigured:downloaderBackendReady,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api",maintenance});
   }
-  if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
+  if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request,env);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
   if(url.pathname.startsWith("/api/youtube/server/")){

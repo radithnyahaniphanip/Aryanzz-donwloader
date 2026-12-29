@@ -7,9 +7,9 @@ permissions:
   contents: read
 jobs:
   verified-mp4-chrome:
-    if: (github.head_ref == 'fix/authorized-mp4-transfer-deadline-20261227' || github.head_ref == 'qa/verified-downloader-transfer-phases' || github.head_ref == 'qa/mp4-mobile-result-copy' || github.head_ref == 'qa/pending-social-media-evidence' || github.head_ref == 'qa/pending-media-current-main' || github.head_ref == 'dot/mp4-pwa-combined-review' || github.head_ref == 'dot/glass-v6-production' || github.head_ref == 'dot/glass-polish-production') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'fix/authorized-mp4-transfer-deadline-20261227' || github.head_ref == 'qa/verified-downloader-transfer-phases' || github.head_ref == 'qa/mp4-mobile-result-copy' || github.head_ref == 'qa/pending-social-media-evidence' || github.head_ref == 'qa/pending-media-current-main' || github.head_ref == 'dot/mp4-pwa-combined-review' || github.head_ref == 'dot/glass-v6-production' || github.head_ref == 'dot/glass-polish-production' || github.head_ref == 'fix/direct-download-reliability-20261229') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,16 +20,24 @@ jobs:
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/verified-mp4-playwright"
-          npm install --prefix "$dir" --no-save playwright@1.62.1
+          npm install --prefix "$dir" --ignore-scripts --no-save playwright@1.62.1 @ffmpeg/core@0.12.10 @ffmpeg/ffmpeg@0.12.10
           "$dir/node_modules/.bin/playwright" install --with-deps chromium
           if ! command -v ffmpeg >/dev/null; then
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           fi
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "ARYANZZ_TEST_FFMPEG_PACKAGES=$dir/node_modules" >> "$GITHUB_ENV"
       - name: Exercise authorized synthetic 1080p transfer in Android-sized Chromium
         run: |
           node tests/verified-mp4-browser-qa.mjs
           node tests/authorized-adaptive-transfer-browser.mjs
+      - name: Audit authorized MP3, image, browser save and title/playlist switching
+        if: github.head_ref == 'fix/direct-download-reliability-20261229'
+        run: |
+          node tests/verified-browser-mp3-qa.mjs
+          node tests/cross-browser-save-qa.mjs
+          node tests/home-device-browser.mjs
+          node tests/title-tab-early-click-smoke.mjs
 
   shiro-mobile-compact:
     if: (github.head_ref == 'qa/shiro-mobile-compact-20261210' || github.head_ref == 'qa/shiro-site-combined-20261210') && github.event.pull_request.head.repo.full_name == github.repository

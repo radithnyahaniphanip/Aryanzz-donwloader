@@ -89,6 +89,11 @@ try{
   assert.equal(stalled.response.status,502,"a stalled probe body must fail promptly instead of hanging like a full download");
   assert.match(stalled.data?.error||"",/Stream tidak mengirim data/,"the stalled probe must report its bounded stream timeout");
 
+  let primaryCalls=0;
+  globalThis.fetch=async input=>{primaryCalls++;assert.equal(new URL(input).hostname,"cdn.example");return new Response("denied",{status:403,headers:{"content-type":"text/plain"}});};
+  const primaryResponse=await worker.fetch(new Request(buildUrl("1")),{ARYANZZ_PRIMARY_MEDIA_ENGINE:"1"});
+  assert.equal(primaryResponse.status,502);assert.equal((await primaryResponse.json()).code,"PRIMARY_SOURCE_UNAVAILABLE");
+  assert.equal(primaryCalls,1,"Primary proxy must not retry alternate profiles or community providers");
   console.log("ARYANZZ social media file preflight, bounded fast retries, alternate upstream fallback, and stalled-stream timeout tests passed.");
 }finally{
   globalThis.fetch=originalFetch;

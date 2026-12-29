@@ -315,6 +315,10 @@ document.addEventListener("click",event=>{
 window.addEventListener("popstate",restoreRoute);
 restoreRoute();
 
-const clearInputScript=document.createElement("script");clearInputScript.src="/clear-inputs.js?v=1";clearInputScript.defer=true;document.head.appendChild(clearInputScript);
+const clearInputScript=document.createElement("script");
+const clearInputUrl=new URL("/clear-inputs.js",location.origin);
+const clearInputBuild=document.querySelector('meta[name="aryanzz-build-id"]')?.content;
+if(clearInputBuild)clearInputUrl.searchParams.set("v",clearInputBuild);
+clearInputScript.src=clearInputUrl.href;clearInputScript.defer=true;document.head.appendChild(clearInputScript);
 
 })();

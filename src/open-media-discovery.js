@@ -53,6 +53,23 @@ async function clevelandImages(query,fetcher,signal){
  }
  return rows;
 }
+async function metImages(query,fetcher,signal){
+ // Official paginated Open Access catalog. A search hit is never a license:
+ // only object records explicitly marked public-domain with original JPEG URLs qualify.
+ const endpoint=new URL("https://collectionapi.metmuseum.org/public/collection/v1.1/search");
+ endpoint.search=new URLSearchParams({q:query,title:"true",hasImages:"true",limit:"6"});
+ const search=await getJSON(endpoint,fetcher,signal);
+ const ids=[...new Set(Array.isArray(search.objectIDs)?search.objectIDs.filter(id=>Number.isSafeInteger(id)&&id>0):[])].slice(0,6);
+ const details=await Promise.allSettled(ids.map(id=>getJSON(new URL("https://collectionapi.metmuseum.org/public/collection/v1/objects/"+id),fetcher,signal)));
+ if(details.length&&details.every(row=>row.status==="rejected"))throw details[0].reason;
+ return details.flatMap((row,index)=>{
+  if(row.status!=="fulfilled")return [];
+  const x=row.value,title=txt(x.title),file=https(x.primaryImage||x.primaryImageSmall,["images.metmuseum.org","images2.metmuseum.org"],imageExt);
+  const source=https(x.objectURL,["metmuseum.org"]);
+  if(x.objectID!==ids[index]||x.isPublicDomain!==true||!title||!file||!source||!matches(query,title))return [];
+  return [{id:"met-"+x.objectID,title,kind:"image",format:"JPG",credit:[txt(x.artistDisplayName,100),"The Metropolitan Museum of Art · Public Domain"].filter(Boolean).join(" · "),source,url:file,discovery:"met"}];
+ });
+}
 async function books(query,fetcher,signal){
  const url=new URL("https://librivox.org/api/feed/audiobooks/");url.search=new URLSearchParams({title:query,format:"json",extended:"1",limit:"3"});
  const d=await getJSON(url,fetcher,signal),groups=[];
@@ -119,14 +136,14 @@ async function oceanVideos(query,fetcher,signal){
  }
  return rows.slice(0,8);
 }
-export async function discoverOpenMedia(request,{fetcher=(...args)=>fetch(...args)}={}){
+export async function discoverOpenMedia(request,{fetcher=(...args)=>fetch(...args),primary=false}={}){
  if(request.method!=="POST")return out({ok:false,error:"Gunakan POST."},405);
  let body;try{body=await request.json();}catch{return out({ok:false,error:"Permintaan tidak valid."},400);}
  const query=txt(body.query,121),kind=body.kind;
  if(query.length<2||query.length>120||!["audio","image","playlist","video"].includes(kind)||/^https?:/i.test(query))return out({ok:false,error:"Judul atau jenis media tidak valid."},400);
- const signal=request.signal;
+ const signal=primary?AbortSignal.timeout(7000):request.signal;
  let tasks=[];
- if(kind==="image")tasks=[["openverse",openverseImages(query,fetcher,signal)],["cleveland",clevelandImages(query,fetcher,signal)]];
+ if(kind==="image")tasks=primary?[["met",metImages(query,fetcher,signal)]]:[["openverse",openverseImages(query,fetcher,signal)],["cleveland",clevelandImages(query,fetcher,signal)],["met",metImages(query,fetcher,signal)]];
  if(kind==="audio")tasks=[["librivox",books(query,fetcher,signal).then(groups=>groups.map(g=>g.items[0]))],["inaturalist",natureSounds(query,fetcher,signal)]];
  if(kind==="playlist")tasks=[["librivox",books(query,fetcher,signal)]];
  if(kind==="video")tasks=[["noaa",oceanVideos(query,fetcher,signal)]];
