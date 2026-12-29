@@ -582,23 +582,48 @@ async function scraprBridgeResolveResponse(request,env){
 // integrations are intentionally inactive when this mode is enabled.
 const FORCE_PRIMARY_MEDIA_ENGINE=false;
 function primaryMediaEngine(env){return FORCE_PRIMARY_MEDIA_ENGINE||/^(?:1|true|on)$/i.test(String(env?.ARYANZZ_PRIMARY_MEDIA_ENGINE||""));}
-async function primaryPlatformMetadata(raw,requestUrl,env){
-  if(!platformBackendConfigured(env))return json({ok:false,code:"PRIMARY_ENGINE_UNAVAILABLE",error:"Mesin utama belum tersedia. File asli tetap dapat disimpan lewat tautan file langsung."},503);
+const primaryMetadataCache=new Map(),primaryMetadataPending=new Map();
+async function requestPrimaryMetadata(env,raw){
   let response=null;
   try{
-    response=await fetch(platformBackendOrigin(env)+"/api/info",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},body:JSON.stringify({url:raw}),redirect:"manual",signal:AbortSignal.timeout(12000)});
+    response=await fetch(platformBackendOrigin(env)+"/api/info",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},body:JSON.stringify({url:raw}),redirect:"manual",signal:AbortSignal.timeout(20000)});
   }catch{}
-  if(!response)return json({ok:false,code:"PRIMARY_ENGINE_TIMEOUT",error:"Mesin utama tidak merespons dalam batas pemeriksaan. Tidak ada percobaan provider berulang.",retryable:true},502);
+  if(!response)return {status:502,data:{ok:false,code:"PRIMARY_ENGINE_TIMEOUT",error:"Mesin utama tidak merespons dalam 20 detik. Tidak ada percobaan provider berulang.",retryable:true}};
   if(!response.ok){
     await response.body?.cancel().catch(()=>{});
     const status=[401,403,404,429].includes(response.status)?response.status:502;
-    return json({ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber belum menyediakan file yang dapat diunduh (HTTP "+response.status+"). Proses dihentikan tanpa provider alternatif.",retryable:status===429||status===502},status);
+    return {status,data:{ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber belum menyediakan file (HTTP "+response.status+"). Proses dihentikan tanpa provider alternatif.",retryable:status===429||status===502}};
   }
   const data=await response.json().catch(()=>null);
-  if(!data||data.ok===false)return json({ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber tidak menyediakan format unduhan yang tersedia."},422);
-  const result=selfHostedInfoDescriptors(data,raw,requestUrl);
+  if(!data||data.ok===false)return {status:422,data:{ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber tidak menyediakan format unduhan yang tersedia."}};
+  return {status:200,data};
+}
+async function primaryPlatformMetadata(raw,requestUrl,env){
+  if(!platformBackendConfigured(env))return json({ok:false,code:"PRIMARY_ENGINE_UNAVAILABLE",error:"Mesin utama belum tersedia. File asli tetap dapat disimpan lewat tautan file langsung."},503);
+  let source;
+  try{source=new URL(raw);if(!["https:","http:"].includes(source.protocol)||source.username||source.password||source.port)throw Error("source");}catch{return json({ok:false,code:"PRIMARY_INVALID_SOURCE",error:"Tautan sumber tidak valid."},400)}
+  // Public YouTube metadata only; no media bytes, signed source URLs or account data.
+  // Coalesce duplicate requests and cache only validated successful metadata briefly.
+  const key=isYouTubeVideoUrl(source.href)?youtubeVideoId(source.href):null;
+  const cached=key&&primaryMetadataCache.get(key);
+  let obtained,cacheHit=false;
+  if(cached&&cached.expires>Date.now()){obtained={status:200,data:cached.data};cacheHit=true;}
+  else{
+    let work=key&&primaryMetadataPending.get(key);
+    if(!work){
+      work=requestPrimaryMetadata(env,source.href);
+      if(key&&primaryMetadataPending.size<100){primaryMetadataPending.set(key,work);work.finally(()=>{if(primaryMetadataPending.get(key)===work)primaryMetadataPending.delete(key);});}
+    }
+    obtained=await work;
+  }
+  if(obtained.status!==200)return json(obtained.data,obtained.status);
+  const d=obtained.data;
+  const clean={ok:true,title:String(d.title||"Media").slice(0,300),extractor:String(d.extractor||"Media").slice(0,100),duration:Number(d.duration)||null,thumbnail:safePublicMediaUrl(d.thumbnail)?.href||null,
+    audioAvailable:d.audioAvailable===true,formats:(Array.isArray(d.formats)?d.formats:[]).slice(0,40).map(x=>({mode:x?.mode,ext:x?.ext,height:Number(x?.height)||0}))};
+  const result=selfHostedInfoDescriptors(clean,source.href,requestUrl);
   if(!result.formats.length)return json({ok:false,code:"PRIMARY_NO_FILE",error:"Tidak ditemukan format MP4 atau MP3 yang dapat disimpan dari sumber ini."},422);
-  return json({...result,ok:true,engine:"primary",providerReady:true,providerName:"ARYANZZ Primary Engine",message:"Sumber diproses satu kali. File ditandai selesai hanya setelah bytes diterima."});
+  if(key&&!cacheHit){if(primaryMetadataCache.size>=100){for(const [k,v] of primaryMetadataCache)if(v.expires<=Date.now())primaryMetadataCache.delete(k);if(primaryMetadataCache.size>=100)primaryMetadataCache.delete(primaryMetadataCache.keys().next().value);}primaryMetadataCache.set(key,{data:clean,expires:Date.now()+60000});}
+  return json({...result,ok:true,engine:"primary",providerReady:true,providerName:"ARYANZZ Primary Engine",cacheHit,message:"Sumber diproses satu kali. File ditandai selesai hanya setelah bytes diterima."});
 }
 
 async function platformMediaInfo(request,env){
