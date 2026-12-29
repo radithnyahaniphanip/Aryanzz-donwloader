@@ -66,13 +66,15 @@ async function getUpstream(parsed,method="HEAD",range=null){
   for(let i=0;i<5;i++){
     const headers={"user-agent":"ARYANZZ/73.7 media fetch"};
     if(method==="GET"&&range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
-    let response=await fetch(current.url.toString(),{method,redirect:"manual",headers});
+    let response=await fetchSocialHeaders(current.url.toString(),{method,redirect:"manual",headers},15000);
     if(method==="HEAD"&&[403,405,501].includes(response.status)){
-      response=await fetch(current.url.toString(),{method:"GET",redirect:"manual",headers:{"user-agent":"ARYANZZ/73.7 media fetch","range":"bytes=0-0"}});
+      await response.body?.cancel().catch(()=>{});
+      response=await fetchSocialHeaders(current.url.toString(),{method:"GET",redirect:"manual",headers:{"user-agent":"ARYANZZ/73.7 media fetch","range":"bytes=0-0"}},15000);
       if(response.body)response.body.cancel().catch(()=>{});
     }
     if(![301,302,303,307,308].includes(response.status))return {response,parsed:current};
     const loc=response.headers.get("location");if(!loc)return {response,parsed:current};
+    await response.body?.cancel().catch(()=>{});
     current=parseMediaUrl(new URL(loc,current.url).toString());
   }
   throw new Error("Terlalu banyak pengalihan URL.");
@@ -3979,6 +3981,8 @@ async function info(request){
   try{
     const {response,parsed:final}=await getUpstream(parsed,"HEAD");
     if(!response.ok)return json({error:"Server sumber menjawab HTTP "+response.status+"."},502);
+    const mediaType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    if(/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(mediaType))return json({error:"Tautan tidak mengembalikan file media yang dapat diunduh."},415);
     const contentRange=String(response.headers.get("content-range")||"");
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const size=Number(totalMatch?.[1]||response.headers.get("content-length")||0);
@@ -3992,6 +3996,7 @@ async function download(request){
   else{try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
   const range=request.headers.get("range");
+  if(range&&!/^bytes=(?:\d+-\d*|-\d+)$/.test(range))return json({error:"Rentang unduhan tidak valid."},416);
   const inline=request.method==="GET"&&new URL(request.url).searchParams.get("preview")==="1";
   // Inline previews are media only: never serve arbitrary HTML or SVG as an
   // active same-origin document. Keep ordinary downloads as attachments.
@@ -4011,6 +4016,9 @@ async function download(request){
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
   const previewType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(previewType)){
+    await upstream.body.cancel().catch(()=>{});return json({error:"Sumber mengirim halaman atau playlist, bukan file media."},415);
+  }
   if(inline&&!inlineMime[parsed.ext]?.includes(previewType)){
     await upstream.body.cancel();return json({error:"Sumber tidak mengirim tipe media yang dapat diputar."},415);
   }
@@ -4018,9 +4026,27 @@ async function download(request){
   const contentRange=String(upstream.headers.get("content-range")||"");
   const totalMatch=contentRange.match(/\/(\d+)$/);
   const totalSize=Number(totalMatch?.[1]||size);
+  const partial=upstream.status===206;
+  const parsedRange=contentRange.match(/^bytes (\d+)-(\d+)\/(\d+)$/i);
+  if(partial&&(!range||!parsedRange||Number(parsedRange[1])>Number(parsedRange[2])||Number(parsedRange[2])>=Number(parsedRange[3])||(size&&size!==Number(parsedRange[2])-Number(parsedRange[1])+1))){
+    await upstream.body.cancel().catch(()=>{});return json({error:"Respons rentang sumber tidak valid; unduhan dihentikan agar file tidak rusak."},502);
+  }
   if(totalSize>MAX_BYTES){await upstream.body.cancel();return json({error:"Ukuran file melebihi batas 100 MB."},413)}
   let received=0;
-  const limited=upstream.body.pipeThrough(new TransformStream({transform(chunk,controller){received+=chunk.byteLength;if(received>MAX_BYTES){controller.error(new Error("File melebihi batas 100 MB."));return}controller.enqueue(chunk)}}));
+  const expected=partial?Number(parsedRange[2])-Number(parsedRange[1])+1:size;
+  const reader=upstream.body.getReader();
+  const limited=new ReadableStream({
+    async pull(controller){
+      try{
+        const part=await readSocialChunk(reader);
+        if(part.done){if(expected&&received!==expected)throw Error("Unduhan terputus sebelum seluruh file diterima.");controller.close();return;}
+        received+=part.value.byteLength;
+        if(received>MAX_BYTES||(expected&&received>expected))throw Error("Ukuran unduhan tidak sesuai dengan ukuran sumber.");
+        controller.enqueue(part.value);
+      }catch(error){controller.error(error);await reader.cancel().catch(()=>{});}
+    },
+    async cancel(reason){await reader.cancel(reason).catch(()=>{});}
+  });
   const headers=new Headers({
     "content-type":upstream.headers.get("content-type")||"application/octet-stream",
     "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.url,parsed.ext)+'"',
