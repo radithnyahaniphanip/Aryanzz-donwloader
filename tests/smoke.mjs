@@ -1036,6 +1036,27 @@ try{
   await assert.rejects(truncated.arrayBuffer(),/Unduhan terputus/,"A truncated stream must not complete successfully");
   globalThis.fetch=async()=>{throw new Error("invalid ranges must not access upstream")};
   assert.equal((await worker.fetch(new Request(directUrl,{headers:{range:"bytes=0-10,20-30"}}),{})).status,416);
+  const signedFixture=Uint8Array.from([0,0,0,24,102,116,121,112,97,118,99,49]);
+  const seenRedirects=[];
+  globalThis.fetch=async(input,init={})=>{
+    const url=new URL(typeof input==="string"?input:input.url);
+    seenRedirects.push(url.hostname+url.pathname);
+    if(url.hostname==="cdn.example")return new Response(null,{status:302,headers:{location:"https://files.example/opaque-token?sig=fixture"}});
+    assert.equal(url.hostname,"files.example");
+    return new Response(init.method==="HEAD"?null:signedFixture,{headers:{"content-type":"video/mp4","content-length":String(signedFixture.length)}});
+  };
+  const opaque=await worker.fetch(new Request(directUrl),{});
+  assert.equal(opaque.status,200);assert.match(opaque.headers.get("content-disposition"),/video\.mp4/);
+  assert.deepEqual(new Uint8Array(await opaque.arrayBuffer()),signedFixture);
+  const signedInfo=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://cdn.example/video.mp4"})}),{});
+  assert.equal(signedInfo.status,200);assert.equal((await signedInfo.json()).filename,"video.mp4");
+  assert.ok(seenRedirects.some(x=>x==="files.example/opaque-token"));
+  globalThis.fetch=async(input)=>new URL(input).hostname==="cdn.example"?new Response(null,{status:302,headers:{location:"https://files.example/opaque-token"}}):new Response("<html>not media</html>",{headers:{"content-type":"text/html"}});
+  assert.equal((await worker.fetch(new Request(directUrl),{})).status,415,"Opaque redirects must return actual media MIME");
+  let upstreamCount=0;
+  globalThis.fetch=async()=>{upstreamCount++;return new Response(null,{status:302,headers:{location:"https://127.0.0.1/private"}})};
+  assert.equal((await worker.fetch(new Request(directUrl),{})).status,502);
+  assert.equal(upstreamCount,1,"Reject a private destination before issuing a request");
   console.log("✔ V73.7 direct-media Worker preserves HTTP Range for Chrome resume and rejects non-media inline preview");
 }finally{globalThis.fetch=originalRangeFetch;}
 
