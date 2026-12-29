@@ -702,3 +702,31 @@ html[data-ary-ui="glass"] body #home#home>.v674-top .v674-brand:is(:active,:hove
 html[data-ary-ui="glass"] body .arya-pointer-active{
  background-image:radial-gradient(circle at var(--arya-pointer-x,50%) var(--arya-pointer-y,50%),rgba(233,190,160,.12),transparent 48%)!important;
 }
+
+/* Download, preview, and playlist states retain the current warm Glass palette.
+   Warning/error/success states and original provider logos are intentionally unchanged. */
+html[data-ary-ui="glass"] body #home#home :is(.youtube-provider-state:not(.is-offline),.youtube-engine-status,.youtube-live-monitor){
+ background:#352d35!important;background-image:none!important;color:#f1e4da!important;border-color:#a18a94!important;border-left-color:#e9bea0!important;
+}
+html[data-ary-ui="glass"] body #home#home :is(.youtube-thumbnail,.aryanzz-inline-image-card,.aryanzz-player-controls){
+ background:#352d35!important;background-image:none!important;color:#f1e4da!important;border-color:#a18a94!important;
+}
+html[data-ary-ui="glass"] body #home#home :is(.aryanzz-inline-image-caption small,.aryanzz-player-time){color:#e4d6cf!important}
+html[data-ary-ui="glass"] body #home#home :is(.aryanzz-player-control,.youtube-thumb-download){
+ background:#4c414b!important;background-image:none!important;color:#f1e4da!important;border-color:#a18a94!important;box-shadow:none!important;
+}
+html[data-ary-ui="glass"] body #home#home .aryanzz-player-seek{accent-color:#e9bea0!important}
+html[data-ary-ui="glass"] body :is(.ary-playlist-thumb,.ary-spotify-inline-frame){
+ background:#352d35!important;background-image:none!important;border-color:#a18a94!important;
+}
+html[data-ary-ui="glass"] body .ary-media-viewer{
+ background:#352d35!important;color:#f1e4da!important;border-color:#a18a94!important;
+}
+html[data-ary-ui="glass"] body .ary-media-viewer::backdrop{background:rgba(22,17,23,.9)!important}
+html[data-ary-ui="glass"] body .ary-media-viewer .ary-media-viewer-stage{background:radial-gradient(ellipse at center,#51434c,#241e26 75%)!important}
+html[data-ary-ui="glass"] body .ary-media-viewer :is(.ary-media-viewer-tools,button){
+ background:#4c414b!important;color:#f1e4da!important;border-color:#a18a94!important;
+}
+html[data-ary-ui="glass"] body .ary-media-viewer .ary-media-viewer-hint{color:#e4d6cf!important}
+html[data-ary-ui="glass"] body #home#home :is(.aryanzz-player-control,.youtube-thumb-download):focus-visible,
+html[data-ary-ui="glass"] body .ary-media-viewer button:focus-visible{outline:2px solid #e9bea0!important;outline-offset:2px!important}
