@@ -578,6 +578,26 @@ async function scraprBridgeResolveResponse(request,env){
   return result;
 }
 
+// Primary engine: one authenticated metadata resolver per request. Legacy
+// integrations are intentionally inactive when this mode is enabled.
+const FORCE_PRIMARY_MEDIA_ENGINE=false;
+function primaryMediaEngine(env){return FORCE_PRIMARY_MEDIA_ENGINE||/^(?:1|true|on)$/i.test(String(env?.ARYANZZ_PRIMARY_MEDIA_ENGINE||""));}
+async function primaryPlatformMetadata(raw,requestUrl,env){
+  if(!platformBackendConfigured(env))return json({ok:false,code:"PRIMARY_ENGINE_UNAVAILABLE",error:"Mesin utama belum tersedia. File asli tetap dapat disimpan lewat tautan file langsung."},503);
+  const response=await platformBackendRequest(env,"/api/info",{url:raw},12000);
+  if(!response)return json({ok:false,code:"PRIMARY_ENGINE_TIMEOUT",error:"Mesin utama tidak merespons dalam batas pemeriksaan. Tidak ada percobaan provider berulang.",retryable:true},502);
+  if(!response.ok){
+    await response.body?.cancel().catch(()=>{});
+    const status=[401,403,404,429].includes(response.status)?response.status:502;
+    return json({ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber belum menyediakan file yang dapat diunduh (HTTP "+response.status+"). Proses dihentikan tanpa provider alternatif.",retryable:status===429||status===502},status);
+  }
+  const data=await response.json().catch(()=>null);
+  if(!data||data.ok===false)return json({ok:false,code:"PRIMARY_SOURCE_UNAVAILABLE",error:"Sumber tidak menyediakan format unduhan yang tersedia."},422);
+  const result=selfHostedInfoDescriptors(data,raw,requestUrl);
+  if(!result.formats.length)return json({ok:false,code:"PRIMARY_NO_FILE",error:"Tidak ditemukan format MP4 atau MP3 yang dapat disimpan dari sumber ini."},422);
+  return json({...result,ok:true,engine:"primary",providerReady:true,providerName:"ARYANZZ Primary Engine",message:"Sumber diproses satu kali. File ditandai selesai hanya setelah bytes diterima."});
+}
+
 async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
@@ -596,6 +616,10 @@ async function platformMediaInfo(request,env){
     return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(primaryMediaEngine(env)){
+    if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
+    return primaryPlatformMetadata(parsed.href,request.url,env);
+  }
   if(key==="tiktok"&&body?.verifyTikTokAlternates===true){
     if(parsed.origin!=="https://www.tiktok.com"||!/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(parsed.pathname))
       return json({ok:false,error:"Tautan pemulihan harus berupa video TikTok publik."},400);
@@ -1405,6 +1429,7 @@ async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
+  if(path==="/api/info"&&primaryMediaEngine(env))return primaryPlatformMetadata(String(body.url),request.url,env);
   if(!platformBackendConfigured(env)){
     if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
       const serverInfo=await scraprYoutubeInfo(body.url,env);
@@ -1414,7 +1439,7 @@ async function proxyPlatform(request,env,path){
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
-  const response=await platformBackendRequest(env,path,body);
+  const response=await platformBackendRequest(env,path,body,path==="/api/info"&&primaryMediaEngine(env)?12000:300000);
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(path==="/api/info"&&response.ok){
     const data=await response.clone().json().catch(()=>null);
@@ -1958,6 +1983,11 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+  if(primaryMediaEngine(env)&&canonicalPlatform==="youtube"&&desiredMode!=="image"){
+    const items=await youtubeDataApiSearch(query,env,request,6500);
+    const results=items.filter(item=>selectedResultScore(item)>=selectedResultThreshold).map(item=>({...item,mediaMode:desiredMode,verified:false,downloadable:false,searchOnly:true}));
+    return json({ok:true,platform,query,mediaType:desiredMode,results,provider:"YouTube Data API",engine:"primary",searchOnlyCount:results.length,message:results.length?"Hasil judul dari API resmi; periksa file sebelum mengunduh.":"Tidak ada hasil dari sumber utama. Tidak ada provider alternatif yang dicoba."});
+  }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
