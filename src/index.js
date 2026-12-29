@@ -82,7 +82,7 @@ async function getUpstream(parsed,method="HEAD",range=null){
       // Only accept safe HTTPS public hostnames and require a media MIME at the final response.
       const safe=safePublicMediaUrl(redirected.href),host=redirected.hostname.toLowerCase();
       if(!safe||!host.includes(".")||/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.includes(":")||/\.(?:internal|test|invalid|local|localhost)$/.test(host)||/\.[a-z0-9]{2,5}$/i.test(redirected.pathname))throw error;
-      current={url:safe,ext:current.ext,redirectWithoutExtension:true};
+      current={url:safe,ext:current.ext,filenameUrl:current.filenameUrl||current.url,redirectWithoutExtension:true};
     }
   }
   throw new Error("Terlalu banyak pengalihan URL.");
@@ -3995,7 +3995,7 @@ async function info(request){
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const size=Number(totalMatch?.[1]||response.headers.get("content-length")||0);
     if(size>MAX_BYTES)return json({error:"File melebihi batas 100 MB."},413);
-    return json({ok:true,title:fileName(final.url,final.ext),filename:fileName(final.url,final.ext),extension:final.ext,type:["mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif"].includes(final.ext)?"audio":"video",size:size||null,mime:response.headers.get("content-type")||null,source:final.url.hostname});
+    return json({ok:true,title:fileName(final.filenameUrl||final.url,final.ext),filename:fileName(final.filenameUrl||final.url,final.ext),extension:final.ext,type:["mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif"].includes(final.ext)?"audio":"video",size:size||null,mime:response.headers.get("content-type")||null,source:final.url.hostname});
   }catch(e){return json({error:e.message||"Gagal memeriksa file."},502)}
 }
 async function download(request){
@@ -4061,7 +4061,7 @@ async function download(request){
   });
   const headers=new Headers({
     "content-type":upstream.headers.get("content-type")||"application/octet-stream",
-    "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.url,parsed.ext)+'"',
+    "content-disposition":(inline?'inline':'attachment')+'; filename="'+fileName(parsed.filenameUrl||parsed.url,parsed.ext)+'"',
     "cache-control":"no-store",
     "x-content-type-options":"nosniff"
   });
