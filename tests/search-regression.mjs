@@ -258,3 +258,22 @@ try{
 }finally{
   globalThis.fetch=originalFetch;
 }
+
+const primaryOriginal=globalThis.fetch;
+try{
+ const env={ARYANZZ_PRIMARY_MEDIA_ENGINE:"1",YOUTUBE_DATA_API_KEY:"fixtures-only"};
+ const req=(platform,query,mediaType="video",path="/api/social/search")=>new Request("https://aryanzz.example"+path,{method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.222"},body:JSON.stringify({platform,query,mediaType})});
+ let calls=[];
+ globalThis.fetch=async(input,init)=>{const u=new URL(typeof input==="string"?input:input.url);calls.push(u.hostname);assert.equal(u.hostname,"www.googleapis.com");return Response.json({items:[{id:{videoId:"Abcdefghijk"},snippet:{title:"Fixture Moon",channelTitle:"Fixture"}}]});};
+ const youtube=await worker.fetch(req("youtube","Fixture Moon"),env),data=await youtube.json();
+ assert.equal(youtube.status,200);assert.equal(data.engine,"primary");assert.equal(data.results.length,1);assert.equal(data.results[0].searchOnly,true);
+ assert.deepEqual(calls,["www.googleapis.com"]);
+ calls=[];
+ globalThis.fetch=async input=>{const u=new URL(typeof input==="string"?input:input.url);calls.push(u.hostname);return new Response(null,{status:429})};
+ const other=await worker.fetch(req("instagram","Fixture Moon"),env);
+ assert.equal(other.status,429);assert.deepEqual(calls,["www.bing.com"],"A failing primary title index must not trigger any other search engine");
+ calls=[];
+ const image=await worker.fetch(req("all","Fixture Moon","image","/api/image/search"),env);
+ assert.deepEqual(calls,["www.bing.com"],"Image primary search must not fan out after an empty query");
+ console.log("PASS bounded primary title and image routes; no fallback engine on rejection.");
+}finally{globalThis.fetch=primaryOriginal;}
