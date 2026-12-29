@@ -75,7 +75,15 @@ async function getUpstream(parsed,method="HEAD",range=null){
     if(![301,302,303,307,308].includes(response.status))return {response,parsed:current};
     const loc=response.headers.get("location");if(!loc)return {response,parsed:current};
     await response.body?.cancel().catch(()=>{});
-    current=parseMediaUrl(new URL(loc,current.url).toString());
+    const redirected=new URL(loc,current.url);
+    try{current=parseMediaUrl(redirected.href);}
+    catch(error){
+      // A direct, typed URL can redirect to an opaque signed CDN path.
+      // Only accept safe HTTPS public hostnames and require a media MIME at the final response.
+      const safe=safePublicMediaUrl(redirected.href),host=redirected.hostname.toLowerCase();
+      if(!safe||!host.includes(".")||/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.includes(":")||/\.(?:internal|test|invalid|local|localhost)$/.test(host)||/\.[a-z0-9]{2,5}$/i.test(redirected.pathname))throw error;
+      current={url:safe,ext:current.ext,redirectWithoutExtension:true};
+    }
   }
   throw new Error("Terlalu banyak pengalihan URL.");
 }
@@ -3982,7 +3990,7 @@ async function info(request){
     const {response,parsed:final}=await getUpstream(parsed,"HEAD");
     if(!response.ok)return json({error:"Server sumber menjawab HTTP "+response.status+"."},502);
     const mediaType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-    if(/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(mediaType))return json({error:"Tautan tidak mengembalikan file media yang dapat diunduh."},415);
+    if((final.redirectWithoutExtension&&!/^(audio|video)\//i.test(mediaType))||/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(mediaType))return json({error:"Tautan tidak mengembalikan file media yang dapat diunduh."},415);
     const contentRange=String(response.headers.get("content-range")||"");
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const size=Number(totalMatch?.[1]||response.headers.get("content-length")||0);
@@ -4016,7 +4024,7 @@ async function download(request){
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
   const previewType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  if(/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(previewType)){
+  if((parsed.redirectWithoutExtension&&!/^(audio|video)\//i.test(previewType))||/^(?:text\/|application\/(?:json|xml|xhtml\+xml|(?:vnd\.apple\.)?x?-?mpegurl))/i.test(previewType)){
     await upstream.body.cancel().catch(()=>{});return json({error:"Sumber mengirim halaman atau playlist, bukan file media."},415);
   }
   if(inline&&!inlineMime[parsed.ext]?.includes(previewType)){
