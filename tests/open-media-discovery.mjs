@@ -61,4 +61,11 @@ assert.deepEqual(metData.results.map(r=>r.id),["met-1"]);
 assert.equal(metData.providers.find(p=>p.id==="openverse").reason,"source_http_429");
 assert.equal(metData.providers.find(p=>p.id==="met").status,"available");
 assert.equal(metCalls.filter(u=>u.pathname.includes("/objects/")).length,6,"Met detail lookups remain capped");
+let primaryCalls=0;
+const only=await discoverOpenMedia(request("Wheat Field with Cypresses","image"),{primary:true,fetcher:async(raw,opts)=>{
+ primaryCalls++;const u=new URL(raw);assert.equal(u.hostname,"collectionapi.metmuseum.org");
+ return Response.json({objectIDs:[]});
+}});
+const primaryData=await only.json();assert.deepEqual(primaryData.providers.map(x=>x.id),["met"]);
+assert.equal(primaryCalls,1,"An empty primary image result must not request alternate catalogs");
 console.log("PASS dynamic source filtering, exact query, CC0, rights, ordered chapter playlist, false results and raw video policy; metadata only");
