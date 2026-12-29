@@ -43,6 +43,8 @@ const ownerCss=file("../public/owner.css");
 const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
 const workspaceNavigationJs=file("../public/workspace-navigation.js");
+assert.ok(!workspaceNavigationJs.includes("/clear-inputs.js?v=1"),"Dynamic input controls must not load a stale fixed asset version");
+assert.ok(sw.includes("/clear-inputs.js?v=__ARYANZZ_VERSION__"),"Input controls must be included in the versioned offline shell");
 const workspaceHomeJs=file("../public/workspace-home.js");
 const workspaceLayoutJs=file("../public/workspace-layout.js");
 const workspaceLibraryJs=file("../public/workspace-library.js");
@@ -1026,6 +1028,8 @@ try{
   globalThis.fetch=async()=>new Response(new Uint8Array(10),{status:206,headers:{"content-type":"video/mp4","content-length":"10","content-range":"bytes 0-99/1000"}});
   assert.equal((await worker.fetch(new Request(directUrl,{headers:{range:"bytes=0-99"}}),{})).status,502,"Incorrect range lengths must be rejected");
   assert.equal((await worker.fetch(new Request(directUrl),{})).status,502,"Unsolicited partial media is not a complete download");
+  globalThis.fetch=async()=>new Response(new Uint8Array(10),{status:206,headers:{"content-type":"video/mp4","content-length":"10","content-range":"bytes 10-19/1000"}});
+  assert.equal((await worker.fetch(new Request(directUrl,{headers:{range:"bytes=0-9"}}),{})).status,502,"An incorrect starting offset corrupts Chrome resume and must be rejected");
   globalThis.fetch=async()=>new Response(new Uint8Array(5),{headers:{"content-type":"video/mp4","content-length":"10"}});
   const truncated=await worker.fetch(new Request(directUrl),{});
   assert.equal(truncated.status,200);
