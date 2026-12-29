@@ -34,6 +34,21 @@ try{
   try{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
    const auth=page.locator('#aryAuthClose');if(await auth.isVisible())await auth.click();
+   assert.equal(await page.locator('.ary-helpzone-index').count(),0,'Remove the decorative 01; retain real counts and navigation');
+   if(!partial){
+    const theme=await page.evaluate(()=>{
+     const root=document.querySelector('#home'), sample=document.createElement('div');
+     sample.innerHTML='<div class="youtube-provider-state">Ready</div><div class="youtube-provider-state is-offline">Offline</div><div class="youtube-engine-status">Engine</div><div class="aryanzz-player-controls">Player</div>';
+     root.appendChild(sample);
+     const [ready,offline,engine,player]=Array.from(sample.children).map(el=>getComputedStyle(el).backgroundColor);
+     const viewer=document.createElement('dialog');viewer.className='ary-media-viewer';document.body.appendChild(viewer);
+     const dialog=getComputedStyle(viewer).backgroundColor;
+     sample.remove();viewer.remove();
+     return {ready,offline,engine,player,dialog};
+    });
+    for(const key of ['ready','engine','player','dialog'])assert.equal(theme[key],'rgb(53, 45, 53)',key+' uses warm neutral Glass, not legacy navy');
+    assert.notEqual(theme.offline,theme.ready,'Offline warning remains visually distinct');
+   }
    // Brand identity stays integrated into the Glass layout even if a
    // noncritical stylesheet is unavailable on a weak connection.
    for(const selector of ['#homeBrandHeader .v674-logo','#aryHeroReplay']){
