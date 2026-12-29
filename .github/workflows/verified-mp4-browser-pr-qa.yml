@@ -20,12 +20,13 @@ jobs:
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/verified-mp4-playwright"
-          npm install --prefix "$dir" --no-save playwright@1.62.1
+          npm install --prefix "$dir" --ignore-scripts --no-save playwright@1.62.1 @ffmpeg/core@0.12.10 @ffmpeg/ffmpeg@0.12.10
           "$dir/node_modules/.bin/playwright" install --with-deps chromium
           if ! command -v ffmpeg >/dev/null; then
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           fi
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "ARYANZZ_TEST_FFMPEG_PACKAGES=$dir/node_modules" >> "$GITHUB_ENV"
       - name: Exercise authorized synthetic 1080p transfer in Android-sized Chromium
         run: |
           node tests/verified-mp4-browser-qa.mjs
