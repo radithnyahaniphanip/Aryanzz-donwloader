@@ -44,7 +44,7 @@ const checks=[
    serviceWorker.includes('ARYANZZ belum terhubung')],
  ["Private APIs and account requests cannot use stale PWA fallback",
    serviceWorker.indexOf('if(u.pathname.startsWith("/api/"))return;')<serviceWorker.indexOf('fallbackAfterMs=installed?6500:12000')],
- ["All earlier public features retain their endpoints",html.includes('id="platformPicker"')&&html.includes('id="titleSearchBtn"')&&server.includes('async function searchSocial(request,env={})')&&server.includes('async function socialImageSearch(request)')]
+ ["All earlier public features retain their endpoints",html.includes('id="platformPicker"')&&html.includes('id="titleSearchBtn"')&&server.includes('async function searchSocial(request,env={})')&&server.includes('async function socialImageSearch(request,env={})')&&server.includes('url.pathname==="/api/image/search"&&request.method==="POST")return socialImageSearch(request,env)')&&server.includes('url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request,env)')]
 ];
 for(const [label,ok] of checks){assert.ok(ok,label);console.log("✔ "+label);}
 console.log("ARYANZZ V2 speed optimizations regression checks passed.");
