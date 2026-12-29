@@ -4,10 +4,11 @@ import {runInNewContext} from "node:vm";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=read("public/index.html"),controller=read("public/v674.js");
-const markup=html.match(/<script id="aryTitleEarlyActivation">([\s\S]*?)<\/script>/)?.[1];
+const markup=read("public/early-activation.js");
 const finish=controller.match(/if\(b\)\{\s*const pending=b\.dataset\.pendingActivation[\s\S]*?\n\}/)?.[0];
 assert.ok(markup&&finish,"Early input and controller handoff must both exist");
-assert.ok(html.indexOf('id="aryTitleEarlyActivation"')<html.indexOf('<script src="/v674.js?'));
+const earlyAsset=html.indexOf('<script src="/early-activation.js?');
+assert.ok(earlyAsset>=0&&earlyAsset<html.indexOf('<script src="/v674.js?'),"External early-activation must load before the deferred title controller");
 assert.ok(controller.indexOf('b?.addEventListener("click",selectTitleMode)')<controller.indexOf(finish));
 for(const via of ["touch","mouse","keyboard"]){
  for(const later of [null,"downloadLinkMode","downloadPlaylistMode"]){
