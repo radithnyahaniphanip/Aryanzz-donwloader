@@ -1017,6 +1017,21 @@ try{
   assert.equal((await previewResponse.arrayBuffer()).byteLength,100);
   globalThis.fetch=async()=>new Response("<html>not media</html>",{headers:{"content-type":"text/html"}});
   assert.equal((await worker.fetch(previewRequest,{})).status,415);
+  const directUrl="https://aryanzz.example/api/direct-file?url="+encodeURIComponent("https://cdn.example/video.mp4");
+  assert.equal((await worker.fetch(new Request(directUrl),{})).status,415,"HTML error pages must never be offered as MP4 attachments");
+  globalThis.fetch=async()=>new Response(JSON.stringify({error:"not a file"}),{headers:{"content-type":"application/json"}});
+  assert.equal((await worker.fetch(new Request(directUrl),{})).status,415);
+  const invalidMetadata=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://cdn.example/video.mp4"})}),{});
+  assert.equal(invalidMetadata.status,415,"Metadata lookup must not advertise a JSON response as a media file");
+  globalThis.fetch=async()=>new Response(new Uint8Array(10),{status:206,headers:{"content-type":"video/mp4","content-length":"10","content-range":"bytes 0-99/1000"}});
+  assert.equal((await worker.fetch(new Request(directUrl,{headers:{range:"bytes=0-99"}}),{})).status,502,"Incorrect range lengths must be rejected");
+  assert.equal((await worker.fetch(new Request(directUrl),{})).status,502,"Unsolicited partial media is not a complete download");
+  globalThis.fetch=async()=>new Response(new Uint8Array(5),{headers:{"content-type":"video/mp4","content-length":"10"}});
+  const truncated=await worker.fetch(new Request(directUrl),{});
+  assert.equal(truncated.status,200);
+  await assert.rejects(truncated.arrayBuffer(),/Unduhan terputus/,"A truncated stream must not complete successfully");
+  globalThis.fetch=async()=>{throw new Error("invalid ranges must not access upstream")};
+  assert.equal((await worker.fetch(new Request(directUrl,{headers:{range:"bytes=0-10,20-30"}}),{})).status,416);
   console.log("✔ V73.7 direct-media Worker preserves HTTP Range for Chrome resume and rejects non-media inline preview");
 }finally{globalThis.fetch=originalRangeFetch;}
 
