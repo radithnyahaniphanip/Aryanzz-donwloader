@@ -1182,7 +1182,7 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
     {name:"no-referer",headers:{}}
   ];
   // A preflight only checks the first bytes. Bound retries so a slow CDN cannot hold the preview UI open.
-  const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
+  const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,options.singlePrimary?1:fastProbe?2:3);
   const requestTimeout=fastProbe?5500:11000;
   const diagnostics=[];
   const attempt=async(profile,requestedRange,signal)=>{
@@ -1249,7 +1249,7 @@ function socialMimeForExtension(ext,mode){
   const mime=map[ext]||"";
   return mime&&mime.startsWith(mode==="audio"?"audio/":"video/")?{mime,ext,mode}:null;
 }
-async function socialMediaFile(request){
+async function socialMediaFile(request,env={}){
   const u=new URL(request.url),raw=u.searchParams.get("url")||"",source=u.searchParams.get("source")||"",mode=u.searchParams.get("mode")==="audio"?"audio":"video",requestedExt=String(u.searchParams.get("ext")||"mp4").toLowerCase(),filename=u.searchParams.get("filename")||"aryanzz-media",probeMode=String(u.searchParams.get("probe")||""),probe=probeMode==="1"||probeMode==="full",preview=u.searchParams.get("preview")==="1";
   const mediaUrl=safePublicMediaUrl(raw);
   if(!mediaUrl)return json({error:"Alamat media tidak valid atau tidak aman."},400);
@@ -1260,9 +1260,10 @@ async function socialMediaFile(request){
   const expectedHint=Math.floor(Number(u.searchParams.get("expected"))||0);
   if(expectedHint<0||expectedHint>500*1024*1024)return json({error:"Ukuran file yang diminta tidak valid."},400);
   let upstream=null,lastError="",lastStatus=0;
-  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1"});}catch(error){lastError=String(error?.message||error).slice(0,420);}
+  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:!primaryMediaEngine(env)&&probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1",singlePrimary:primaryMediaEngine(env)});}catch(error){lastError=String(error?.message||error).slice(0,420);}
   if(!upstream||![200,206].includes(upstream.status)||!upstream.body){
     if(upstream?.body)await upstream.body.cancel().catch(()=>{});
+    if(primaryMediaEngine(env))return json({error:"Sumber file utama tidak tersedia. Proses dihentikan tanpa provider alternatif.",code:"PRIMARY_SOURCE_UNAVAILABLE",diagnostics:{mediaHost:mediaUrl.hostname}},502);
     const fallback=new URL("/api/fetch-media",FREE_MEDIA_API);
     fallback.searchParams.set("url",mediaUrl.href);
     fallback.searchParams.set("filename",socialFileName(filename,requestedExt));
@@ -7151,7 +7152,7 @@ const workerHandler = {async fetch(request,env){
     const downloaderBackendReady=platformBackendConfigured(env);
     return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:downloaderBackendReady,platformBackendConfigured:downloaderBackendReady,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api",maintenance});
   }
-  if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
+  if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request,env);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
   if(url.pathname.startsWith("/api/youtube/server/")){
