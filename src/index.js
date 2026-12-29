@@ -584,7 +584,10 @@ const FORCE_PRIMARY_MEDIA_ENGINE=false;
 function primaryMediaEngine(env){return FORCE_PRIMARY_MEDIA_ENGINE||/^(?:1|true|on)$/i.test(String(env?.ARYANZZ_PRIMARY_MEDIA_ENGINE||""));}
 async function primaryPlatformMetadata(raw,requestUrl,env){
   if(!platformBackendConfigured(env))return json({ok:false,code:"PRIMARY_ENGINE_UNAVAILABLE",error:"Mesin utama belum tersedia. File asli tetap dapat disimpan lewat tautan file langsung."},503);
-  const response=await platformBackendRequest(env,"/api/info",{url:raw},12000);
+  let response=null;
+  try{
+    response=await fetch(platformBackendOrigin(env)+"/api/info",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},body:JSON.stringify({url:raw}),redirect:"manual",signal:AbortSignal.timeout(12000)});
+  }catch{}
   if(!response)return json({ok:false,code:"PRIMARY_ENGINE_TIMEOUT",error:"Mesin utama tidak merespons dalam batas pemeriksaan. Tidak ada percobaan provider berulang.",retryable:true},502);
   if(!response.ok){
     await response.body?.cancel().catch(()=>{});
@@ -6229,6 +6232,11 @@ export async function searchYouTube(request,env={}){
   if(query.length<2)return json({error:"Masukkan minimal 2 karakter untuk mencari judul video."},400);
   if(query.length>160)return json({error:"Judul pencarian maksimal 160 karakter."},400);
   if(continuation.length>12000)return json({error:"Token halaman pencarian tidak valid."},400);
+  if(primaryMediaEngine(env)){
+    if(continuation)return json({ok:false,code:"PRIMARY_PAGE_ENDED",error:"Pencarian sumber utama selesai. Masukkan judul yang lebih spesifik."},400);
+    const results=(await youtubeDataApiSearch(query,env,request,6500)).filter(x=>strictTitleIntentScore(query,x.title,x.snippet)>=0.7);
+    return json({ok:true,query,results,provider:"YouTube Data API",engine:"primary",continuation:null,hasMore:false,searchOnlyCount:results.length});
+  }
   if(continuation){
     const page=await hybridInnerTubeSearch(query,null,continuation);
     if(!page?.results?.length)return json({ok:false,error:"Halaman pencarian berikutnya belum tersedia. Coba muat ulang pencarian.",retryable:true},502);
