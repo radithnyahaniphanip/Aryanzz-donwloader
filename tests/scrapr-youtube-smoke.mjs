@@ -123,10 +123,34 @@ try {
   const workerInfo=await worker.fetch(new Request("https://aryanzz.example/api/info",{
     method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://www.youtube.com/watch?v="+videoId})
   }),env);
-  assert.equal(workerInfo.status,200);
-  const workerData=await workerInfo.json();
-  assert.equal(workerData.providerName,"Self-hosted yt-dlp");
-  assert.equal(workerData.serverMp3Available,true);
+  assert.equal(workerInfo.status,503);
+  const before=calls.length;
+  let attempts=0;
+  const bridgeFetch=globalThis.fetch;
+  const primaryEnv={...env,PLATFORM_API_ORIGIN:"https://primary.example",PLATFORM_API_TOKEN:"fixture"};
+  const inspect=()=>worker.fetch(new Request("https://aryanzz.example/api/info",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({url:"https://www.youtube.com/watch?v="+videoId})
+  }),primaryEnv);
+  let primaryStatus=504;
+  globalThis.fetch=async(input,init)=>{
+    if(new URL(input).origin==="https://primary.example"){
+      attempts++;
+      if(attempts===2)return Response.json({ok:true,audioAvailable:true,formats:[180,360,720].map(height=>({mode:"video",ext:"mp4",height}))});
+      const code=primaryStatus===504?"PRIMARY_ENGINE_TIMEOUT":"LOGIN_REQUIRED";
+      return Response.json({ok:false,code},{status:primaryStatus});
+    }
+    return bridgeFetch(input,init);
+  };
+  const recovered=await (await inspect()).json();
+  assert.deepEqual(recovered.serverMp4Heights,[180,360,720]);
+  assert.equal(recovered.serverMp3Available,true);
+  assert.equal(recovered.backend,"self-hosted-yt-dlp-ffmpeg");
+  assert.equal(attempts,2);
+  primaryStatus=403;
+  assert.equal((await inspect()).status,403);
+  assert.equal(calls.length,before);
+  assert.equal(attempts,3);
 } finally {
   globalThis.fetch=originalFetch;
 }
