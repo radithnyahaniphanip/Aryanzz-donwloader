@@ -675,44 +675,24 @@ if(searchType?.value==="audio"){
   playHost.append(fallback);
  }
  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
- const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
- const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
- const sourceMp3=!item.searchOnly&&!!window.ARYANZZAudioMP3?.publicAudioUrl?.(item.url)&&sameSource;
- const downloadAllowed=verifiedMp3||sourceMp3;
- const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!=="spotify"&&typeof item.url==="string";
- const canCreateSourceMp3=!downloadAllowed&&needsSourceCheck&&sameSource&&
-  !!window.ARYANZZAudioMP3?.publicAudioUrl?.(item.url);
- const action=document.createElement("button");action.type="button";
- action.className="v674-audio-inline-action";
- action.textContent=downloadAllowed?"⬇ Download MP3":canCreateSourceMp3?"⬇ Periksa MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
- if(needsSourceCheck&&targetPlatform==="youtube")action.textContent="↓ Unduh MP3";
- action.disabled=!downloadAllowed&&!needsSourceCheck;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
- if(!downloadAllowed){
-  feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
-   ?"Spotify menyediakan pemutar resmi di ARYANZZ, tetapi tidak menyediakan file MP3 penuh untuk diunduh. Hasil Spotify diputar melalui embed resmi."
-   :canCreateSourceMp3
-    ?"Sumber audio belum memiliki file MP3 terverifikasi. ARYANZZ akan memeriksa file MP3 asli dari sumber sebelum menyimpannya."
-    :needsSourceCheck
-     ?"Kandidat pencarian belum diverifikasi. Periksa tautan sumber untuk melihat format yang benar-benar tersedia."
-     :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
+ actions.append(playHost);
+ let canInspect=false;
+ try{
+  const source=new URL(item.url);
+  canInspect=source.protocol==="https:"&&!source.username&&!source.password&&!source.port&&targetPlatform!=="spotify";
+ }catch{}
+ if(canInspect){
+  const action=document.createElement("button");action.type="button";
+  action.className="primary v674-audio-inspect-action";
+  action.textContent="Periksa sumber";
+  action.addEventListener("click",()=>{
+   if(!inspectSearchResultInDownloader(item,targetPlatform,"audio"))
+    feedback.textContent="Tautan audio tidak valid atau pemeriksa media belum tersedia.";
+  });
+  actions.append(action);
  }
- if(verifiedMp3||sourceMp3||canCreateSourceMp3)action.addEventListener("click",()=>{
-  if(verifiedMp3){
-   void saveVerifiedSearchMp3(item,action,feedback);return;
-  }
-  void window.ARYANZZAudioMP3?.downloadSmart?.({
-   url:item.url,title:item.title,platform:targetPlatform
-  },action,feedback,192);
- });
- else if(needsSourceCheck)action.addEventListener("click",()=>{
-  const started=targetPlatform==="youtube"?openSearchMedia(item,targetPlatform,"audio",true)
-    :inspectSearchResultInDownloader(item,targetPlatform,"audio");
-  if(!started)
-   feedback.textContent="Tautan audio tidak valid atau pemeriksa media belum tersedia.";
- });
- actions.append(playHost,action);
  card.append(actions,feedback);
  appendMediaCard(card);return;
 }
@@ -728,23 +708,6 @@ try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin==
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa MP3 asli":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
 pick.addEventListener("click",()=>searchType?.value==="audio"?inspectSearchResultInDownloader(item,item.platform,"audio"):inspectSearchResultInDownloader(item,item.platform,"video"));
 info.append(title,meta,snippet,pick);
-const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
-if(sourceKey==="youtube"&&item.url){
- for(const [mode,label] of [["video","↓ Unduh MP4"],["audio","↓ Unduh MP3"]]){
-  const button=document.createElement("button");button.type="button";button.className="tag";button.textContent=label;
-  button.addEventListener("click",()=>openSearchMedia(item,sourceKey,mode,true));
-  info.append(button);
- }
-}
-const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
-if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
- const direct=document.createElement("button");direct.type="button";
- direct.className="tag ary-search-mp4-direct";direct.textContent="⬇ Unduh MP4";
- const feedback=document.createElement("small");feedback.className="muted";
- feedback.setAttribute("aria-live","polite");
- direct.addEventListener("click",()=>downloadSearchResultMp4(item,sourceKey,direct,feedback));
- info.append(direct,feedback);
-}
 card.append(info);
 // Keep every platform result in one shared grid; platform identity stays on each card.
 appendMediaCard(card);
