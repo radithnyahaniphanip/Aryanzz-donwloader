@@ -175,12 +175,6 @@ function renderItems(data,append=false){
   const artist=element("small","muted",item.artist||data.platform||"");
   const actions=element("div","ary-playlist-actions");
   if(item.platform==="youtube"){
-   for(const [kind,enabled,label] of [["video",item.canInspectMp4,"↓ MP4"],["audio",item.canInspectAudio,"↓ MP3"]]){
-    if(!enabled)continue;
-    const save=element("button","tag",label);save.type="button";
-    save.setAttribute("aria-label","Unduh "+label.slice(2)+" · "+title.textContent);
-    save.addEventListener("click",()=>handoff(item,kind,true));actions.append(save);
-   }
    if(/^https:\/\/i[0-9]*\.ytimg\.com\//.test(art)){
     const picture=element("a","tag","↓ Gambar");
     picture.href="/api/youtube/hybrid/thumbnail?"+new URLSearchParams({url:art,title:title.textContent});
