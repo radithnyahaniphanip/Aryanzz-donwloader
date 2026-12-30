@@ -29,16 +29,11 @@ const server=createServer(async(req,res)=>{try{
    return res.end(isAudio?audio:video);
  }
  if(u.pathname==="/api/info"&&quick){
-   const job=origin+"/api/youtube/server/";
-   return json(res,{ok:true,title:"Fixture",thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg",type:"video",providerReady:true,providerName:"Self-hosted yt-dlp",backend:"railway-ytdlp-scrapr-bridge",formats:[
-    {mode:"video",height:720,ext:"mp4",serverJobUrl:job+"mp4/jobs"},
-    {mode:"audio",ext:"mp3",serverJobUrl:job+"audio/jobs"}]});
- }
- if(u.pathname.startsWith("/api/youtube/server/")){
-   if(req.method==="POST")return json(res,{id:"12345678-1234-1234-1234-123456789012",status:"ready",fileReady:true});
-   const isAudio=u.pathname.includes("/audio/");
-   res.writeHead(200,{"content-type":isAudio?"audio/mpeg":"video/mp4","content-disposition":"attachment"});
-   return res.end(isAudio?audio:video);
+   const source="https://www.youtube.com/watch?v=ABCDEFGHIJK";
+   const route=origin+"/api/download?url="+encodeURIComponent(source)+"&mode=";
+   return json(res,{ok:true,title:"Fixture",thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg",providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg",formats:[
+    {mode:"video",height:720,ext:"mp4",downloadUrl:route+"video&quality=720"},
+    {mode:"audio",ext:"mp3",downloadUrl:route+"audio"}]});
  }
  if(u.pathname==="/api/info"&&(serverAudioFixture||serverMetadataFixture)){
    const source="https://www.youtube.com/watch?v=ABCDEFGHIJK";

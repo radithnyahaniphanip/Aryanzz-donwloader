@@ -18,7 +18,7 @@ import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
 import {scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMethodCandidates,scraprBridgeResolve} from "./scrapr-bridge.js";
-import {scraprYoutubeInfo,handleScraprYoutubeRoute} from "./scrapr-youtube.js";
+import {handleScraprYoutubeRoute} from "./scrapr-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -1396,28 +1396,23 @@ async function proxyPlatform(request,env,path){
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
-    if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
-      const serverInfo=await scraprYoutubeInfo(body.url,env);
-      if(serverInfo?.providerReady)return json(selfHostedInfoDescriptors(serverInfo,body.url,request.url,true));
-    }
+    if(path==="/api/info"&&isYouTubeUrl(body.url))return json({ok:false,error:"Server Aryanzz belum terhubung."},503);
     if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
   const youtubeInfoRequest=path==="/api/info"&&isYouTubeUrl(body.url);
-  const response=await platformBackendRequest(env,path,body,youtubeInfoRequest?26000:300000);
-  const data=path==="/api/info"&&response?await response.clone().json().catch(()=>null):null;
+  const inspect=()=>platformBackendRequest(env,path,body,youtubeInfoRequest?24500:300000);
+  let response=await inspect();
+  let data=path==="/api/info"&&response?await response.clone().json().catch(()=>null):null;
+  if(youtubeInfoRequest&&(!response||([502,504].includes(response.status)&&data?.code==="PRIMARY_ENGINE_TIMEOUT"))){
+    await response?.body?.cancel().catch(()=>{});
+    await new Promise(resolve=>setTimeout(resolve,750));
+    response=await inspect();
+    data=response?await response.clone().json().catch(()=>null):null;
+  }
   const descriptors=response?.ok&&data&&typeof data==="object"
     ?selfHostedInfoDescriptors(data,body.url,request.url):null;
-  const transient=!response||[408,502,503,504].includes(response.status)||data?.code==="PRIMARY_ENGINE_TIMEOUT";
-  if(youtubeInfoRequest&&transient&&!descriptors?.providerReady&&scraprBridgeConfigured(env)&&
-     ![401,403,429].includes(response?.status)&&!data?.isLive&&!data?.isUpcoming&&
-     (!data?.code||data.code==="PRIMARY_ENGINE_TIMEOUT")){
-    const alternate=await scraprYoutubeInfo(body.url,env);
-    if(alternate?.serverMp4Heights?.length){
-      return json(selfHostedInfoDescriptors(alternate,body.url,request.url,true));
-    }
-  }
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(descriptors)return json(descriptors);
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});

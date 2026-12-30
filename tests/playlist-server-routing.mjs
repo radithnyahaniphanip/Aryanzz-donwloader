@@ -29,7 +29,7 @@ for(const entry of PLATFORM_CATALOG){
   }
 }
 const raw="https://www.youtube.com/watch?v=lg-sDsbJp7E";
-const info={backend:"self-hosted-yt-dlp-ffmpeg",title:"A".repeat(160)};
+const info={providerReady:true,formats:[{mode:"video",height:1080,ext:"mp4",downloadUrl:"https://example.org/api/download"},{mode:"audio",ext:"mp3",downloadUrl:"https://example.org/api/download"}],backend:"self-hosted-yt-dlp-ffmpeg",title:"A".repeat(160)};
 for(const mode of ["video","audio"]){
   await context.downloadSelfHostedFile(raw,mode,1080,null,{},null,info,320);
   const {url,name}=transfers.at(-1);

@@ -111,8 +111,9 @@ assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes('url.pathname==="/api/scrapr/resolve"')&&
   worker.includes("verified:false,providerVerified:false"),
   "Scrapr may supply candidates only; the Worker still validates actual MP4/MP3 bytes through the same-origin media proxy");
-assert.ok(downloader.includes("const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality}")&&downloader.includes("body:JSON.stringify(payload)"),
-  "The selected MP3 bitrate must be included in the same-origin Railway job-creation POST body");
+assert.ok(downloader.includes('target.searchParams.set("bitrate",String(bitrate))')&&
+  downloader.includes('target.origin!==location.origin||target.pathname!=="/api/download"'),
+  "Chrome must receive the selected bitrate on the same-origin download route");
 assert.ok(youtubeBridge.includes("payload = {videoId,bitrate}")&&youtubeBridge.includes("/youtube/audio/jobs"),
   "The Cloudflare Worker must forward the selected MP3 bitrate to the authenticated Railway audio job");
 assert.ok(youtubeAudio.includes('job.bitrate+"K"')&&youtubeAudio.includes('--audio-format","mp3"'),
