@@ -1404,12 +1404,22 @@ async function proxyPlatform(request,env,path){
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
-  const response=await platformBackendRequest(env,path,body);
-  if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
-  if(path==="/api/info"&&response.ok){
-    const data=await response.clone().json().catch(()=>null);
-    if(data&&typeof data==="object")return json(selfHostedInfoDescriptors(data,body.url,request.url));
+  const youtubeInfoRequest=path==="/api/info"&&isYouTubeUrl(body.url);
+  const response=await platformBackendRequest(env,path,body,youtubeInfoRequest?26000:300000);
+  const data=path==="/api/info"&&response?await response.clone().json().catch(()=>null):null;
+  const descriptors=response?.ok&&data&&typeof data==="object"
+    ?selfHostedInfoDescriptors(data,body.url,request.url):null;
+  const transient=!response||[408,502,503,504].includes(response.status)||data?.code==="PRIMARY_ENGINE_TIMEOUT";
+  if(youtubeInfoRequest&&transient&&!descriptors?.providerReady&&scraprBridgeConfigured(env)&&
+     ![401,403,429].includes(response?.status)&&!data?.isLive&&!data?.isUpcoming&&
+     (!data?.code||data.code==="PRIMARY_ENGINE_TIMEOUT")){
+    const alternate=await scraprYoutubeInfo(body.url,env);
+    if(alternate?.serverMp4Heights?.length){
+      return json(selfHostedInfoDescriptors(alternate,body.url,request.url,true));
+    }
   }
+  if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
+  if(descriptors)return json(descriptors);
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
   for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
   return new Response(response.body,{status:response.status,headers});

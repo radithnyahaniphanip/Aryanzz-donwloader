@@ -496,23 +496,19 @@
     link.dataset.aryanzzAutoDownload="true";
     link.style.cssText="position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1";
     (document.body||container||document.documentElement).append(link);
-    if(container){
-      container.querySelector("[data-aryanzz-retry-download]")?.remove();
-      const retry=document.createElement("a");
+    container?.querySelector("[data-aryanzz-retry-download]")?.remove();
+    if(supportsDownload&&!external){
+      try{link.click();}
+      catch(error){link.remove();throw error;}
+    }else if(container){
+      // Only browsers without native same-origin download support need a manual link.
+      const retry=make("a","tag",label||"Simpan file");
       retry.href=href;
-      if(filename)retry.download=filename;
+      retry.download=filename||"";
       retry.rel="noopener noreferrer";
-      if(!supportsDownload||external)retry.target="_blank";
-      retry.className="btn";
       retry.dataset.aryanzzRetryDownload="true";
-      retry.textContent=label||"⬇ Simpan lewat browser";
-      retry.style.cssText="display:inline-flex;align-items:center;min-height:44px;margin-top:8px";
       container.append(retry);
     }
-    // Unsupported download attribute: keep the user-gesture link instead of
-    // navigating away or opening an unsolicited tab. Browser policy can block
-    // delayed automatic clicks even when the attribute exists.
-    if(supportsDownload&&!external){try{link.click()}catch{}}
     setTimeout(()=>link.remove(),1500);
     return link;
   }
@@ -1595,11 +1591,11 @@
     if(job.status==="failed")throw new Error(job.error||"Server tidak dapat membuat file dari sumber ini.");
     if(!job.fileReady&&job.status!=="ready")throw new Error("File belum siap. Coba lagi setelah proses server selesai.");
     if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
-    if(!audio&&job.height&&Number(job.height)!==quality)throw new Error("Resolusi hasil server berbeda dari pilihan.");
+    if(!audio&&(job.actualHeight||job.height)&&Number(job.actualHeight||job.height)!==quality)throw new Error("Resolusi hasil server berbeda dari pilihan.");
     const fileUrl=statusUrl+"/file";
     const extension=audio?"mp3":"mp4";
     const suffix=audio?"":"-"+quality+"p";
-    const filename=safeFilename(String(info.outputName||info.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+suffix+"."+extension);
+    const filename=safeFilename(String(info.outputName||info.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"").slice(0,120)+suffix+"."+extension);
     const container=bar?.parentElement?.parentElement;
     if(bar)bar.style.width="100%";
     if(progressText)progressText.textContent=audio?"MP3 siap · mengirim file ke browser…":"MP4 siap · mengirim file ke browser…";
@@ -1905,7 +1901,7 @@ function socialNetworkPlan(selected=0){
     progressText.textContent=videoResult?"Diserahkan ke browser":"Diserahkan ke browser · "+filename;
     const size=Number(options.size)||0;
     const sizeLabel=size?(options.exact===false?"Perkiraan ukuran: ±":"Ukuran file terdeteksi: ")+formatDownloadSize(size)+" · ":"";
-    if(progressMeta)progressMeta.textContent=(videoResult?"":sizeLabel)+"Cek Unduhan browser atau tekan Simpan. Penyimpanan belum dipastikan.";
+    if(progressMeta)progressMeta.textContent=(videoResult?"":sizeLabel)+"Penyimpanan belum dipastikan. Cek progres di menu Unduhan browser.";
   }
   async function downloadSocialRanges(downloadUrl,size,filename,mime,mode,lanes,bar,progressText,progressMeta,container){
     const chunkSize=8*1024*1024,count=Math.ceil(size/chunkSize),parts=new Array(count),controllers=new Set();
@@ -2707,7 +2703,7 @@ function socialNetworkPlan(selected=0){
       // One server inspection per selection, shared by link, title and playlist.
       // Reuse the result (including failure); never pay for an identical call twice.
       let youtubeServerInfoPromise;
-      const loadYouTubeServerInfo=()=>youtubeServerInfoPromise??=(postJson("/api/info",{url:url.href},fast?40000:85000,analysisSignal));
+      const loadYouTubeServerInfo=()=>youtubeServerInfoPromise??=(postJson("/api/info",{url:url.href},fast?58000:85000,analysisSignal));
       let info;
       try{
         info=isDirectMediaUrl

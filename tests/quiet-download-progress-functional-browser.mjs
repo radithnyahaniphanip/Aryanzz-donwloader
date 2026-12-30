@@ -23,6 +23,11 @@ const server=createServer(async(req,res)=>{try{
  if(u.pathname==="/api/playlist/search"){await pendingPlaylist?.wait;return json(res,{ok:true,items:[{url:playlist,title:"Fixture playlist"}]});}
  if(u.pathname==="/api/playlist/resolve"){await pendingPlaylist?.wait;return json(res,{ok:true,title:"Fixture playlist",url:playlist,platform:"youtube",items:[{url:"https://www.youtube.com/watch?v=ABCDEFGHIJK",id:"ABCDEFGHIJK",title:"Fixture item",platform:"youtube",canInspectMp4:true,canInspectAudio:true,thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg"}],hasMore:false});}
  if(u.pathname==="/api/youtube/hybrid/info")return json(res,{ok:true,providerReady:false,title:"Fixture audio",formats:[],serverMp3Available:true,serverMp4Heights:[720]});
+ if(u.pathname==="/api/download"){
+   const isAudio=u.searchParams.get("mode")==="audio";
+   res.writeHead(200,{"content-type":isAudio?"audio/mpeg":"video/mp4","content-disposition":"attachment"});
+   return res.end(isAudio?audio:video);
+ }
  if(u.pathname==="/api/info"&&quick){
    const job=origin+"/api/youtube/server/";
    return json(res,{ok:true,title:"Fixture",thumbnail:"https://i.ytimg.com/vi/ABCDEFGHIJK/hqdefault.jpg",type:"video",providerReady:true,providerName:"Self-hosted yt-dlp",backend:"railway-ytdlp-scrapr-bridge",formats:[
@@ -38,7 +43,7 @@ const server=createServer(async(req,res)=>{try{
  if(u.pathname==="/api/info"&&(serverAudioFixture||serverMetadataFixture)){
    const source="https://www.youtube.com/watch?v=ABCDEFGHIJK";
    const download=origin+"/api/download?url="+encodeURIComponent(source)+"&mode=audio";
-   return json(res,{ok:true,title:"Fixture audio",type:"audio",providerReady:true,providerName:"Self-hosted yt-dlp",formats:serverAudioFixture?[{mode:"audio",ext:"mp3",url:download,downloadUrl:download}]:[],serverMp3Available:true,serverMp4Heights:[720]});
+   return json(res,{ok:true,title:"Fixture audio",type:"audio",backend:"self-hosted-yt-dlp-ffmpeg",providerReady:true,providerName:"Self-hosted yt-dlp",formats:serverAudioFixture?[{mode:"audio",ext:"mp3",url:download,downloadUrl:download}]:[],serverMp3Available:true,serverMp4Heights:[720]});
  }
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info"){
    await pendingLink?.wait;
@@ -105,13 +110,22 @@ try{
   assert.deepEqual(readFileSync(await saved.path()),bytes);
   console.log("Saved",saved.suggestedFilename());
  };
- await checkDownload(page.getByRole("button",{name:/Unduh MP4 · Fixture/}),video);
+ await page.getByRole("button",{name:"Periksa MP4",exact:true}).click();
+ await start.waitFor();
+ await checkDownload(start,video);
+ assert.equal(await page.locator("[data-aryanzz-retry-download]").count(),0);
+ assert.equal(ctx.pages().length,1);
  const colors=await page.locator(".youtube-thumb-download,.youtube-provider-state").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).background));
  assert.match(colors[0],/255, 219, 192/);assert.match(colors[1],/71, 62, 72/);
  youtubeOnlySearch=true;pendingSearch=null;
  await page.locator("#downloadTitleMode").click();await page.evaluate(()=>window.aryanzzAutoSelectPlatform("all"));
  await page.locator("#titleSearch").fill("Fixture clock");await page.locator("#titleSearchBtn").click();
- await checkDownload(page.locator("#titleSearchResults button").filter({hasText:"Unduh MP3"}).first(),audio);
+ await page.locator("#titleSearchResults button.primary").first().click();
+ await start.waitFor();
+ await page.locator("#aryMode").selectOption("audio");
+ await checkDownload(start,audio);
+ assert.equal(await page.locator("[data-aryanzz-retry-download]").count(),0);
+ assert.equal(ctx.pages().length,1);
  assert.equal(downloads,3);
  quick=false;youtubeOnlySearch=false;
  // Failed check never shows download success or a stuck spinner.
@@ -149,5 +163,9 @@ try{
  assert.equal(await page.locator("#downloadResult .youtube-start").isEnabled(),true);
  assert.equal(await page.locator("#aryMode option[value=video]").isDisabled(),true);
  console.log("PASS metadata-only flags cannot advertise MP4/MP3; real server MP3 descriptor shows bitrate and hides video quality.");
+ await checkDownload(start,audio);
+ assert.equal(downloads,4);
+ assert.equal(ctx.pages().length,1);
+ assert.equal(await page.locator("[data-aryanzz-retry-download]").count(),0);
  assert.deepEqual(errors,[]);await ctx.close();
 }finally{pendingLink?.release();pendingSearch?.release();pendingPlaylist?.release();pendingTransfer?.release();await browser.close();await new Promise(r=>server.close(r));}
