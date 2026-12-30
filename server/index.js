@@ -154,13 +154,93 @@ app.post("/api/search",requirePlatformToken,async(req,res)=>{
   }catch(error){res.status(502).json({error:error.message||"Pencarian judul gagal. Coba kata kunci lain."});}
 });
 
+// Keep a real stream's source height instead of assuming horizontal presets.
+// Absence of permission is not denial, and is never affirmative permission.
+function sourcePolicy(info){
+ const flags=[info.downloadAllowed, info.download_allowed, info.allowDownload, info.videoControl?.allowDownload];
+ if(flags.includes(false)||info.creatorDownloadDisabled===true||info.private===true||info.isPrivate===true||
+    ["private","premium_only","subscriber_only","needs_auth"].includes(info.availability))return false;
+ return flags.includes(true)?true:null;
+}
+function tiktokPost(url){
+ try{
+  const u=new URL(url);
+  if(u.protocol!=="https:"||u.username||u.password||u.port||!/^((www|m)\.)?tiktok\.com$/i.test(u.hostname))return null;
+  const m=u.pathname.match(/^\/(?:@[\w.-]+\/)?(video|photo)\/(\d{8,24})\/?$/i);
+  return m?{type:m[1],id:m[2],source:'https://www.tiktok.com'+u.pathname}:null;
+ }catch{return null}
+}
+function checkedFormats(info,url){
+ const post=tiktokPost(url),permission=sourcePolicy(info);
+ if(permission===false)return [];
+ const target=tiktokPost(info.webpage_url||url);
+ if(post&&(!target||post.id!==target.id||post.type!==target.type||post.type!=="video"||
+           (info.id!=null&&String(info.id)!==post.id)))return [];
+ const heights=new Set();
+ for(const f of (Array.isArray(info.formats)?info.formats:[])){
+  const h=Number(f.height);
+  if(!f.vcodec||f.vcodec==="none"||f.has_drm||sourcePolicy(f)===false||!Number.isInteger(h)||h<100||h>4320)continue;
+  if(qualityHeight(h)===h||(permission===true&&post?.type==="video"))heights.add(h);
+ }
+ return [...heights].sort((a,b)=>a-b).map(height=>({mode:"video",ext:"mp4",height,label:height+"p",downloadAllowed:permission}));
+}
+async function probeTikTokPhoto(post){
+ const missing={ok:false,code:"GALLERY_UNAVAILABLE",error:"Foto dikenali, tetapi berkas galeri tidak tersedia."};
+ const denied={ok:false,code:"CREATOR_DOWNLOAD_DISABLED",error:"Akses galeri tidak diizinkan."};
+ if(!post||post.type!=="photo")return missing;
+ const r=await fetch(post.source,{headers:{Accept:"text/html"},redirect:"manual",signal:AbortSignal.timeout(4100)});
+ if(!r.ok||!r.body||!r.headers.get("content-type")?.toLowerCase().includes("text/html")){
+  await r.body?.cancel().catch(()=>{});
+  return [401,403,429].includes(r.status)?{ok:false,code:"LOGIN_REQUIRED",error:"Sumber membatasi akses."}:missing;
+ }
+ let size=0;const buf=[];
+ for await(const part of r.body){size+=part.length;if(size>2500000)return missing;buf.push(part);}
+ const page=Buffer.concat(buf).toString("utf8");
+ const payload=page.match(/<script\b[^>]*\bid=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i);
+ if(!payload)return missing;
+ const scope=JSON.parse(payload[1])?.__DEFAULT_SCOPE__;
+ const detail=scope?.["webapp.photo-detail"]||scope?.["webapp.video-detail"];
+ const record=detail?.itemInfo?.itemStruct;
+ if(!record||String(record.id)!==post.id||Number(detail.statusCode||0)!==0)return missing;
+ if(record.secret||record.privateItem||record.forFriend||sourcePolicy(record)===false)return denied;
+ const slides=record.imagePost?.images;
+ if(sourcePolicy(record)!==true||!Array.isArray(slides)||slides.length===0||slides.length>35)return missing;
+ const images=[],seen=new Set(),deadline=Date.now()+9600;
+ for(const slide of slides){
+  const pic=slide?.imageURL||slide?.imageUrl||slide?.originImage;
+  const links=pic?.urlList||pic?.UrlList||pic;
+  if(!Array.isArray(links))return missing;
+  let match=null;
+  for(const value of links.slice(0,8)){
+   let u;try{u=new URL(value)}catch{continue}
+   if(u.protocol!=="https:"||u.port||u.username||u.password||!/(^|\.)tiktokcdn(?:-us|-eu)?\.com$/.test(u.hostname)||
+      /avatar|cover|thumbnail|favicon|sprite/i.test(u.pathname)||seen.has(u.origin+u.pathname))continue;
+   const remain=deadline-Date.now();if(remain<100)return missing;
+   const head=await fetch(u,{method:"HEAD",redirect:"manual",signal:AbortSignal.timeout(Math.min(remain,2200))});
+   const mime=(head.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+   if(!head.ok||!/^image\/(png|jpeg|webp|avif)$/.test(mime))continue;
+   match={sourceUrl:post.source,url:u.href,verified:true,mimeType:mime,role:"photo",downloadAllowed:true};seen.add(u.origin+u.pathname);break;
+  }
+  if(!match)return missing;
+  images.push(match);
+ }
+ return {ok:true,webpage_url:post.source,title:String(record.desc||"Foto TikTok").slice(0,180),downloadAllowed:true,images,formats:[],audioAvailable:false};
+}
 app.post("/api/info",requirePlatformToken,async(req,res)=>{
   try {
     const url=validateUrl(req.body?.url);
+    const post=tiktokPost(url);
+    if(post?.type==="photo"){
+      const gallery=await probeTikTokPhoto(post);
+      return res.status(gallery.ok?200:gallery.code==="GALLERY_UNAVAILABLE"?422:403).json(gallery);
+    }
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
+    const downloadAllowed=sourcePolicy(info);
+    if(downloadAllowed===false)return res.status(403).json({ok:false,code:"CREATOR_DOWNLOAD_DISABLED",error:"Akses dibatasi sumber."});
+    if(post&&info.id!=null&&String(info.id)!==post.id)return res.status(422).json({ok:false,code:"SOURCE_MISMATCH"});
+    const options=checkedFormats(info,url);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
       ok:true,
@@ -170,7 +250,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       thumbnail:info.thumbnail||null,
       webpage_url:info.webpage_url||url,
       audioAvailable,
-      formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
+      downloadAllowed, formats:options
     });
   } catch(e){res.status(400).json({ok:false,error:e.message});}
 });
@@ -179,7 +259,16 @@ async function handleMediaDownload(req,res){
   try {
     const url=validateUrl(req.body?.url||req.query?.url);
     const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
-    const height=qualityHeight(req.body?.quality??req.query?.quality);
+    const requestedHeight=Number(req.body?.quality??req.query?.quality);
+    let height=qualityHeight(requestedHeight);
+    const tiktok=tiktokPost(url);
+    if(tiktok?.type==="photo")return res.status(422).json({error:"Gunakan galeri untuk foto."});
+    if(tiktok&&mode==="video"&&Number.isInteger(requestedHeight)&&height!==requestedHeight){
+      if(requestedHeight<100||requestedHeight>4320)return res.status(400).json({error:"Kualitas tidak tersedia."});
+      const proof=JSON.parse(await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],16500));
+      if(sourcePolicy(proof)!==true||!checkedFormats(proof,url).some(f=>f.height===requestedHeight))return res.status(422).json({error:"Resolusi belum disetujui sumber."});
+      height=requestedHeight;
+    }
     const requestedBitrate=Number(req.body?.bitrate??req.query?.bitrate);
     const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
     const id=randomUUID();
