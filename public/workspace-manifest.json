@@ -142,8 +142,7 @@
     {
       "root": "#home .v674-download",
       "css": [
-        "/downloader.css",
-        "/arya-downloader-refresh.css"
+        "/downloader.css"
       ],
       "js": [
         "/downloader.js"
