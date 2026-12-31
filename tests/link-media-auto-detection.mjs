@@ -71,6 +71,16 @@ for(const [url,hint] of [
  assert.equal(!!preview.hintLabel,!!hint);
 }
 assert.equal(classify({route:"video",photos:4}).id,"photo-slide","Actual gallery evidence overrides route hints");
+// A soundtrack candidate does not turn a TikTok video or Photo Mode post into an audio-only post.
+const soundtrack={info:{formats:[{mode:"audio",downloadUrl:"https://cdn.example.org/sound.mp3"}]}};
+const unresolvedVideo=classify({...soundtrack,route:"video"});
+assert.equal(unresolvedVideo.id,"video-source");
+assert.equal(unresolvedVideo.video,false);
+assert.equal(unresolvedVideo.audio,true);
+assert.equal(classify({...soundtrack,route:"photo-mode"}).id,"photo-source");
+assert.equal(classify({...soundtrack,route:"video",photos:2}).id,"photo-slide");
+assert.equal(classify(soundtrack).id,"audio");
+
 assert.equal(classify({route:"live-route",info:{isLive:true},photos:2}).id,"photo-live");
 const html=read("public/index.html");
 const css=read("public/downloader.css");
