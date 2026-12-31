@@ -14,6 +14,7 @@ import { handleLyricSearch } from "./music-lyrics-search.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
+import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
@@ -140,7 +141,7 @@ function freeProviderMediaInfo(data,rawUrl,requestUrl){
     if(!audio&&!video)return null;
     const finalExt=ext||(audio?"mp3":"mp4");
     const rawQuality=item?.height??item?.quality??item?.resolution??item?.qualityLabel??label;
-    const qualityMatch=String(rawQuality||"").match(/(?:^|\D)(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)\s*p?/i)||String(label).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p/i);
+    const qualityMatch=String(rawQuality||"").match(/(?:^|\D)(144|240|360|480|540|576|720|900|960|1080|1440|2160|4320)\s*p?/i)||String(label).match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p/i);
     const height=Number(rawQuality)>0?Number(rawQuality):Number(qualityMatch?.[1]||0);
     const videoOnly=video&&(item?.videoOnly===true||item?.video_only===true||item?.hasAudio===false||item?.has_audio===false||item?.audio===false);
     const filenameBase=title.replace(/\.[a-z0-9]{2,5}$/i,"").replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,90)||"aryanzz-media";
@@ -377,19 +378,14 @@ function extractPublicVideoSlideCount(html){
   }
   return Math.min(35,Math.max(domCount,jsonCount));
 }
-function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false}={}){
-  const videoItems=media.filter(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="video"||/^video\//i.test(String(item?.mime_type||item?.mime||"")));
-  const hasVideo=videoItems.length>0;
-  // Provider format URLs often repeat the same clip at 360p/720p/1080p.
-  // Count actual video elements or explicit slide arrays, never quality variants.
-  const videoCount=Math.max(Number(videoSlideCount)||0,hasVideo?1:0);
+function genericPostMediaKind({media=[],images=[],liveState={}}={}){
+  const hasVideo=media.some(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="video"||/^video\//i.test(String(item?.mime_type||item?.mime||"")));
   const hasAudio=media.some(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="audio"||/^audio\//i.test(String(item?.mime_type||item?.mime||"")));
   const hasPhotos=images.length>0;
   const carousel=hasPhotos&&(images.length>1||/carousel|sidecar|multi.?photo|carousel_media|edge_sidecar/i.test(String(images[0]?.source||"")));
-  const videoSlide=videoCount>1&&(videoSlideSignal||Number(videoSlideCount)>1);
-  const contentKind=liveState.isLive?"live":liveState.isUpcoming?"upcoming-live":liveState.isLiveArchive?"live-replay":videoSlide?"video-slide":hasVideo&&hasPhotos?"mixed-video-photo":hasVideo?"video":carousel?"photo-carousel":hasPhotos?"photo":hasAudio?"audio":"unknown";
+  const contentKind=liveState.isLive?"live":liveState.isUpcoming?"upcoming-live":liveState.isLiveArchive?"live-replay":hasVideo&&hasPhotos?"mixed-video-photo":hasVideo?"video":carousel?"photo-carousel":hasPhotos?"photo":hasAudio?"audio":"unknown";
   const mediaKinds=[hasVideo?"video":"",hasPhotos?"photo":"",hasAudio?"audio":"",liveState.isLive?"live":"",liveState.isLiveArchive?"live-replay":""].filter(Boolean);
-  return {contentKind,mediaKinds,photoCount:images.length,isCarousel:!!carousel,videoCount,isVideoSlideshow:videoSlide,isPhotoMode:!!isPhotoMode};
+  return {contentKind,mediaKinds,photoCount:images.length,isCarousel:!!carousel};
 }
 async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeoutMs=11000){
   try{
@@ -402,10 +398,7 @@ async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeou
     if(platformEntry.id==="threads")for(const video of extractThreadsVideoVersions(page.html))if(!media.some(item=>item.url===video.url))media.push(video);
     const dimensions=extractSocialVideoDimensions(page.html);
     const liveState=detectPublicLiveState(page.url,page.html);
-    const videoSlideCount=extractPublicVideoSlideCount(page.html);
-    const videoSlideSignal=/video.?carousel|clip.?carousel|video.?slide|multi.?clip|slideshow|video.?slides|clip.?list/i.test(page.html)||videoSlideCount>1;
-    const isPhotoMode=platformEntry.id==="tiktok"&&String(page.url||"").toLowerCase().includes("/photo/")||platformEntry.id==="tiktok"&&/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html);
-    const postKind=genericPostMediaKind({media,images:imageCandidates,liveState,videoSlideSignal,videoSlideCount,isPhotoMode});
+    const postKind=genericPostMediaKind({media,images:imageCandidates,liveState});
     const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,media,...dimensions}},rawUrl,requestUrl);
     if(!normalized&&liveState.isLive){
       return json({ok:true,platform:platformEntry.id,title,thumbnail,formats:[],...dimensions,...liveState,...postKind,providerName:"Public live metadata",provider:"Generic public metadata",extractor:"Public live-state detection",fallbackUsed:true,experimental:true,directDownloadAvailable:false,error:"Siaran langsung sedang berlangsung. ARYANZZ mengenali halaman LIVE, tetapi tidak merekam atau mengunduh siaran aktif. Coba tautan arsip/replay setelah siaran selesai."},200);
@@ -579,84 +572,90 @@ async function platformMediaInfo(request,env){
   if(!platformEntry)return json({ok:false,error:"GAGAL — domain tautan tidak dikenali sebagai platform yang didukung."},400);
   const key=platformEntry.providerKey;
   const expected=String(body?.expectedPlatform||"").toLowerCase();
-  const expectedEntry=expected&&expected!=="all"?PLATFORM_CATALOG_BY_ID.get(expected):null;
-  if(expected&&expected!=="all"&&!expectedEntry)
-    return json({ok:false,error:"Platform pilihan tidak ditemukan di katalog ARYANZZ. Periksa ulang tautan atau pilih Semua Platform."},400);
-  if(key==="aio"&&expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))
-    return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
-  const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
-  if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
-  if(key==="tiktok"&&body?.verifyTikTokAlternates===true){
-    if(parsed.origin!=="https://www.tiktok.com"||!/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(parsed.pathname))
-      return json({ok:false,error:"Tautan pemulihan harus berupa video TikTok publik."},400);
-    if(socialRateLimited(request))return json({ok:false,error:"Terlalu banyak pemeriksaan. Tunggu sebentar."},429);
-    parsed.search="";parsed.hash="";
+  if(!expected||expected==="all")return json({ok:false,error:"Pilih satu platform khusus. AI Search lintas platform tidak menggunakan endpoint unduhan ini."},400);
+  const expectedEntry=PLATFORM_CATALOG_BY_ID.get(expected);
+  if(key==="aio"){
+    if(!expectedEntry||expectedEntry.id!==platformEntry.id)return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
+    const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    // Bandcamp may block the generic page extractor; check the two existing
+    // Scrapr audio providers, but surface only actual audio bytes.
+    if(platformEntry.id!=="bandcamp")return original;
+    const first=await original.clone().json().catch(()=>({}));
+    if(original.ok&&Array.isArray(first.formats)&&first.formats.some(item=>item.mode==="audio"&&item.downloadUrl))return original;
     try{
-      const result=await tikwmFallbackMediaInfo(parsed.href,request.url,[],{fast:true,verifiedAlternates:true});
-      return json({...result,canonicalUrl:parsed.href,verifiedAlternates:true});
-    }catch{
-      return json({ok:false,error:"Sumber alternatif belum mengirim file MP4 yang lolos pemeriksaan."},502);
-    }
-  }
-  if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
-  if(key==="aio"){
-    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-    if(bridge)return bridge;
-    return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-  }
-  if(platformBackendConfigured(env)){
-    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
-    if(response&&response.ok){
-      const data=await response.json().catch(()=>({}));
-      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
-      const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
-      if(heights.length||audioAvailable){
-        const makeDownloadUrl=(mode,height=0)=>{
-          const target=new URL("/api/download",request.url);
-          target.searchParams.set("url",parsed.href);target.searchParams.set("mode",mode);
-          if(height)target.searchParams.set("quality",String(height));
-          if(data.title)target.searchParams.set("title",String(data.title).slice(0,120));
-          return target.href;
-        };
-        const formats=[
-          ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p",videoOnly:false,verified:true,url:makeDownloadUrl("video",height),downloadUrl:makeDownloadUrl("video",height)})),
-          ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
-        ];
-        return json({
-          ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
-          duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
-          webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",
-          providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,
-          serverMp4Heights:heights,serverMp3Available:audioAvailable,formats,
-          message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
-        });
+      const scraped=await resolveScraprMediaFallback(parsed.href,env,"bandcamp",body?.fast===true?6500:12000);
+      if(scraped?.downloads?.length){
+        const candidates=freeProviderMediaInfo({normalized:{
+          title:scraped.title,thumbnail:scraped.thumbnail,
+          media:scraped.downloads.map(item=>({type:"audio",label:item.quality||"Audio asli",url:item.url}))
+        }},parsed.href,request.url);
+        for(const candidate of (candidates?.formats||[]).filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3)){
+          const probe=new URL(candidate.downloadUrl);probe.searchParams.set("probe","1");
+          const response=await socialMediaFile(new Request(probe.href));
+          const proof=await response.json().catch(()=>({}));
+          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
+            return json({...candidates,providerName:"Bandcamp verified Scrapr fallback",
+              provider:"@coflyn/scrapr · "+scraped.method,fallbackUsed:true,
+              formats:[{...candidate,ext:proof.extension||candidate.ext,mimeType:proof.mimeType,verified:true}],
+              directDownloadAvailable:true});
+          }
+        }
       }
-    }
-    // If yt-dlp cannot handle a specific site or is temporarily unavailable,
-    // continue into the public provider cascade instead of blocking downloads.
-    if(key==="aio"){
-      const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-      if(bridge)return bridge;
-      return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-    }
+    }catch{}
+    return original;
   }
-  if(key==="aio"){
-    return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-  }
+  const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
+  if(normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
+
+  // Only rescue failed PUBLIC posts. Never override a valid native result,
+  // login/private/DRM errors, or live-stream status.
+  const withScraprRescue=async original=>{
+    if(!["tiktok","instagram","threads","soundcloud"].includes(key))return original;
+    const originalData=await original.clone().json().catch(()=>({}));
+    if(original.status===401||original.status===403||originalData?.errorType==="login_required"
+      ||originalData?.isLive||originalData?.isUpcoming
+      ||(original.ok&&Array.isArray(originalData?.formats)
+        &&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio")))return original;
+    const scraped=await resolveScraprMediaFallback(parsed.href,env,key,body?.fast===true?6500:11000);
+    if(!scraped)return original;
+    const media=scraped.downloads.map(item=>{
+      const kind=/audio|mp3|m4a/i.test(item.type)?"audio":"video";
+      return {type:kind,label:(item.quality||"Sumber")+" · Scrapr",quality:item.quality,url:item.url};
+    });
+    const mapped=freeProviderMediaInfo({normalized:{
+      title:scraped.title,thumbnail:scraped.thumbnail,media
+    }},parsed.href,request.url);
+    if(!mapped?.formats?.length)return original;
+    if(key==="soundcloud"){
+      const candidates=mapped.formats.filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3);
+      let validated=null;
+      for(const item of candidates){
+        try{
+          const probe=new URL(item.downloadUrl);probe.searchParams.set("probe","1");
+          const response=await socialMediaFile(new Request(probe.href));
+          const proof=await response.json().catch(()=>({}));
+          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
+            validated={...item,ext:proof.extension||item.ext,mimeType:proof.mimeType,verified:true};break;
+          }
+        }catch{}
+      }
+      if(!validated)return original;
+      mapped.formats=[validated];
+    }
+    return json({...mapped,ok:true,providerName:"Scrapr automatic fallback",
+      provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
+      primaryProviderError:String(originalData.error||"Provider utama belum menghasilkan stream.").slice(0,220)});
+  };
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true&&key!=="threads")return primary;
+  if(body?.fast===true||key==="threads")return withScraprRescue(primary);
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
-  // Explicit access restrictions are terminal, not reasons to try more extractors.
-  if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
-  // The full public cascade has already tried page extraction for these
-  // sources. Do not repeat the identical HTML request before the bridge.
-  const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
-  if(!pageAlreadyChecked)try{
+  try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
     const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
@@ -665,9 +664,7 @@ async function platformMediaInfo(request,env){
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-  if(bridge)return bridge;
-  return primary;
+  return withScraprRescue(primary);
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   const response=await fetch(rawUrl,{
@@ -681,7 +678,7 @@ async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   if(!response.ok)throw new Error("Halaman SnackVideo menjawab HTTP "+response.status+".");
   const finalUrl=response.url||rawUrl;
   const finalHost=new URL(finalUrl).hostname.toLowerCase();
-  if(!/(^|\.)(snackvideo\.com|kwai\.com|kuaishou\.com|kwai\.net)$/.test(finalHost))throw new Error("Redirect keluar dari domain SnackVideo/Kwai ditolak.");
+  if(!/(^|\.)(snackvideo\.com|kwai\.com|kuaishou\.com)$/.test(finalHost))throw new Error("Redirect keluar dari domain SnackVideo/Kwai ditolak.");
   let html=await response.text();
   if(html.length>5000000)html=html.slice(0,5000000);
   const decoded=html.replaceAll("\\/","/").replaceAll("&amp;","&").replaceAll("\\u002F","/").replaceAll("\\u002f","/").replaceAll("\\u0026","&").replaceAll("\\u003D","=").replaceAll("\\u003d","=");
@@ -734,7 +731,7 @@ async function snackVideoFallbackMediaInfo(rawUrl,requestUrl){
       const thumbnail=String(root.thumbnail||root.cover||"");
       const duration=Number(root.duration||0)||null;
       const quality=String(root.quality||root.resolution||"MP4");
-      const media=[{type:"video",kind:"video",label:quality+" MP4",url:videoUrl,height:Number(String(quality).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||0)||undefined}];
+      const media=[{type:"video",kind:"video",label:quality+" MP4",url:videoUrl,height:Number(String(quality).match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||0)||undefined}];
       const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,duration,media}},rawUrl,requestUrl);
       if(!normalized)throw new Error("Stream Tioo tidak lolos validasi media.");
       normalized.providerName="Tioo SnackVideo fallback";
@@ -827,7 +824,7 @@ function tikTokUrlCandidates(rawUrl,canonicalUrl){
     seen.add(safe.href);candidates.push(safe.href);
   };
   const canonical=String(canonicalUrl||"");
-  const photoMatch=canonical.match(/^https:\/\/www\.tiktok\.com\/@([^/]+)\/photo\/(\\d{8,})/i)||canonical.match(/^https:\/\/www\.tiktok\.com\/photo\/([0-9]{8,})/i);
+  const photoMatch=canonical.match(/^https:\/\/www\.tiktok\.com\/@([^/]+)\/photo\/(\d{8,})/i)||canonical.match(/^https:\/\/www\.tiktok\.com\/photo\/(\d{8,})/i);
   if(photoMatch){
     const username=photoMatch.length===3?photoMatch[1]:"";
     const itemId=photoMatch.length===3?photoMatch[2]:photoMatch[1];
@@ -1132,11 +1129,9 @@ function socialFileName(value,ext){
   return base+"."+ext;
 }
 async function fetchSocialHeaders(url,init,timeoutMs=25000){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(new Error("Waktu respons provider habis.")),timeoutMs);
-  const parent=init?.signal,abortParent=()=>controller.abort(parent?.reason||new Error("Permintaan media dibatalkan."));
-  if(parent?.aborted)abortParent();else parent?.addEventListener("abort",abortParent,{once:true});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{return await fetch(url,{...init,signal:controller.signal});}
-  finally{clearTimeout(timer);parent?.removeEventListener("abort",abortParent);}
+  finally{clearTimeout(timer);}
 }
 async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
   const sourceOrigin=new URL(sourceUrl).origin,mediaOrigin=mediaUrl.origin;
@@ -1149,14 +1144,14 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
   ];
   // A preflight only checks the first bytes. Bound retries so a slow CDN cannot hold the preview UI open.
   const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
-  const requestTimeout=fastProbe?5500:11000;
+  const requestTimeout=fastProbe?3200:7500;
   const diagnostics=[];
-  const attempt=async(profile,requestedRange,signal)=>{
+  const attempt=async(profile,requestedRange)=>{
     let current=mediaUrl;
     for(let hop=0;hop<6;hop++){
       const headers={...baseHeaders,...profile.headers};
       if(requestedRange)headers.range=requestedRange;
-      const response=await fetchSocialHeaders(current.href,{method:"GET",headers,redirect:"manual",cache:"no-store",signal},requestTimeout);
+      const response=await fetchSocialHeaders(current.href,{method:"GET",headers,redirect:"manual",cache:"no-store"},requestTimeout);
       if([301,302,303,307,308].includes(response.status)){
         const location=response.headers.get("location");
         if(!location){await response.body?.cancel().catch(()=>{});throw new Error("CDN media mengirim pengalihan tanpa alamat tujuan.");}
@@ -1175,31 +1170,17 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
     }
     throw new Error("Terlalu banyak pengalihan dari CDN media.");
   };
-  const raceProfiles=async(requestedRange)=>{
-    const controllers=uniqueProfiles.map(()=>new AbortController());
-    let winner=null;
-    const tasks=uniqueProfiles.map((profile,index)=>attempt(profile,requestedRange,controllers[index].signal).then(async response=>{
-      if(!response)throw new Error(profile.name+" menolak permintaan.");
-      if(winner){await response.body?.cancel().catch(()=>{});throw new Error("Profil provider lain lebih cepat.");}
-      return {response,index};
-    }).catch(error=>{
-      if(error?.name!=="AbortError")diagnostics.push(profile.name+": "+String(error?.message||error).slice(0,100));
-      throw error;
-    }));
-    try{
-      winner=await Promise.any(tasks);
-      controllers.forEach((controller,index)=>{if(index!==winner.index)controller.abort();});
-      return winner.response;
-    }catch{
-      controllers.forEach(controller=>controller.abort());
-      return null;
+  for(const profile of uniqueProfiles){
+    try{const response=await attempt(profile,rangeHeader);if(response)return response;}
+    catch(error){diagnostics.push(profile.name+": "+String(error?.message||error).slice(0,100));}
+  }
+  if(rangeHeader&&options.allowFullFallback===true){
+    for(const profile of uniqueProfiles){
+      try{const response=await attempt(profile,null);if(response)return response;}
+      catch(error){diagnostics.push(profile.name+" tanpa Range: "+String(error?.message||error).slice(0,100));}
     }
-  };
-  let upstream=await raceProfiles(rangeHeader);
-  if(!upstream&&rangeHeader&&options.allowFullFallback===true)upstream=await raceProfiles(null);
-  if(upstream)return upstream;
+  }
   throw new Error("CDN menolak variasi permintaan media"+(diagnostics.length?": "+diagnostics.slice(0,6).join("; ").slice(0,420):"."));
-
 }
 async function readSocialChunk(reader,idleMs=60000){
   let timer;
@@ -1395,24 +1376,12 @@ async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
-  if(!platformBackendConfigured(env)){
-    if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
-      const serverInfo=await scraprYoutubeInfo(body.url,env);
-      if(serverInfo?.providerReady)return json(selfHostedInfoDescriptors(serverInfo,body.url,request.url,true));
-    }
-    if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
-    if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-    return freePublicMediaInfo(body.url,request.url);
-  }
-  const response=await platformBackendRequest(env,path,body);
-  if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
-  if(path==="/api/info"&&response.ok){
-    const data=await response.clone().json().catch(()=>null);
-    if(data&&typeof data==="object")return json(selfHostedInfoDescriptors(data,body.url,request.url));
-  }
-  const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
-  for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
-  return new Response(response.body,{status:response.status,headers});
+  if(!env.PLATFORM_API_ORIGIN||!env.PLATFORM_API_TOKEN){if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);return freePublicMediaInfo(body.url,request.url);}
+  let origin;try{const parsed=new URL(env.PLATFORM_API_ORIGIN);if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("origin tidak aman");origin=parsed.origin}catch{return json({error:"Konfigurasi backend harus berupa URL HTTPS yang valid."},500)}
+  try{
+    const response=await fetch(origin+path,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+env.PLATFORM_API_TOKEN},body:JSON.stringify(body),signal:AbortSignal.timeout(300000)});
+    return new Response(response.body,{status:response.status,headers:{"content-type":response.headers.get("content-type")||"application/json","content-disposition":response.headers.get("content-disposition")||"","cache-control":"no-store"}});
+  }catch{return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502)}
 }
 async function proxyPlatformDownload(request,env){
   const url=new URL(request.url),raw=String(url.searchParams.get("url")||"").trim();
@@ -1450,17 +1419,9 @@ async function platformStatus(env){
     };
   });
   const dedicated=platforms.filter(platform=>platform.extractorStatus==="dedicated").length;
-  const configured=platformBackendConfigured(env);
-  const scraprConfigured=scraprBridgeConfigured(env);
-  const scraprTokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
-  const railwayYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":railwayYoutubeBackendConfigured?"railway-scrapr-ytdlp":"public-community-api",
-    mode:configured?"hybrid":railwayYoutubeBackendConfigured?"railway-ytdlp-fallback":"zero-server",
-    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":railwayYoutubeBackendConfigured?"Railway yt-dlp + FFmpeg melalui Scrapr Bridge · fallback YouTube":"Cloudflare Worker + public free community extractor",
-    selfHostedDownloader:configured,platformBackendConfigured:configured,
-    youtubeServerBackendConfigured:railwayYoutubeBackendConfigured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:railwayYoutubeBackendConfigured,youtubeMp3:railwayYoutubeBackendConfigured},
+    ok:true,configured:false,backend:"public-community-api",mode:"zero-server",
+    engine:"Cloudflare Worker + public free community extractor",
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
@@ -1578,7 +1539,7 @@ async function searchTikTokPublicPage(query,desiredMode="video"){
     }
     if(!items.length){
       const routePattern=desiredMode==="image"?"photo":"video";
-      const pattern=new RegExp("https?:\\/\\/www\\.tiktok\\.com\\/@([A-Za-z0-9._-]+)\\/"+routePattern+"\\/([0-9]{8,})","g");
+      const pattern=new RegExp("https?:\\/\\/www\\.tiktok\\.com\\/@([A-Za-z0-9._-]+)\\/"+routePattern+"\\/(\\d{8,})","g");
       for(const match of html.matchAll(pattern)){
         const url="https://www.tiktok.com/@"+match[1]+"/"+routePattern+"/"+match[2];if(seen.has(url))continue;seen.add(url);
         const at=Math.max(0,match.index-700),snippet=decodeSearchHtml(html.slice(at,match.index+500).replace(/<[^>]+>/g," ")).slice(0,260);
@@ -1917,30 +1878,13 @@ async function youtubeDataApiSearch(query,env={},request=null,timeoutMs=8500){
   }catch{return []}
 }
 
-async function searchSocial(request,env={}){
+async function searchSocial(request){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
-  const requestedMode=String(body?.mediaType||"").toLowerCase();
+  const requestedMode=String(body?.mediaType||"video").toLowerCase();
+  const desiredMode=["audio","image"].includes(requestedMode)?requestedMode:"video";
   const canonicalPlatform=platform==="all"?"all":canonicalPlatformId(platform);
-  const supportedModes=platform==="all"?[]:platformSearchModes(canonicalPlatform);
-  // Audio-only providers such as SoundCloud should default to their sole
-  // supported search mode when older clients omit mediaType. Explicit modes
-  // still take precedence, and multi-mode platforms keep video as the default.
-  const desiredMode=["audio","image","video"].includes(requestedMode)
-    ?requestedMode
-    :supportedModes.includes("video")?"video"
-      :supportedModes.includes("audio")?"audio"
-        :supportedModes.includes("image")?"image":"video";
   const domains=socialSearchDomains(platform);
-  // Spotify catalog pages often title a track with the song name while the
-  // artist/album/genre appears in the public search snippet. For Spotify audio
-  // only, score the complete public result instead of requiring every query
-  // token to appear in the track title itself.
-  const spotifyAudioSearch=canonicalPlatform==="spotify"&&desiredMode==="audio";
-  const selectedResultScore=item=>spotifyAudioSearch
-    ?publicSearchRelevance(query,(String(item?.title||"")+" "+String(item?.snippet||"")).replace(/\blo[\s-]+fi\b/gi,"lofi"))
-    :strictTitleIntentScore(query,item?.title||"",item?.snippet||"");
-  const selectedResultThreshold=spotifyAudioSearch?(/(?:playlist|album)/i.test(query)?0.6:0.72):0.7;
   if(!domains.length)return json({ok:false,error:"Platform pencarian belum didukung."},400);
   if(platform!=="all"&&!platformSupportsSearchMode(canonicalPlatform,desiredMode)){
     const name=PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)?.name||platform;
@@ -1957,9 +1901,7 @@ async function searchSocial(request,env={}){
   // catalogue is not fanned out wholesale, and AIO-only entries are excluded.
   const searchSites=platform==="all"
     ?searchTargets.map(item=>"site:"+item.domains[0])
-    :canonicalPlatform==="spotify"
-      ?["site:open.spotify.com/track","site:open.spotify.com/playlist","site:open.spotify.com/album"]
-      :domains.map(domain=>"site:"+domain);
+    :domains.map(domain=>"site:"+domain);
   async function boundedLookup(inputs,task,parallel=6){
     const out=new Array(inputs.length);let cursor=0;
     await Promise.all(Array.from({length:Math.min(parallel,inputs.length)},async()=>{
@@ -2060,35 +2002,24 @@ async function searchSocial(request,env={}){
     // Independent Bing RSS index when visual search engines return no strong
     // results. Extend to other dedicated social platforms rather than silently
     // reporting no content. Every result is scoped to the requested domain.
-    let rssCandidateCount=0,rssRequested=false,rssPages=0,rssNonEmpty=0,rssQueryCount=0;
-    const rssEligible=desiredMode==="video"||desiredMode==="audio";
-    const selectedPlatformHasRelevantCandidate=platform==="all"
-      ?candidates.length>=8&&new Set(candidates.map(item=>canonicalPlatformId(platformIdForUrl(item.url)||""))).size>=2
-      :candidates.some(item=>
-        canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
-        selectedResultScore(item)>=(spotifyAudioSearch?0.42:0.6));
-    if(rssEligible&&!selectedPlatformHasRelevantCandidate){
+    let rssCandidateCount=0,rssRequested=false;
+    const rssEligible=platform!=="all"&&desiredMode==="video"&&
+      ["tiktok","tiktoklite","instagram","instagramlite","facebook","facebooklite","x","threads","snackvideo","capcut","pinterest"].includes(platform);
+    if(rssEligible&&!candidates.some(item=>
+      canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
+      strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
       rssRequested=true;
+      const rssSite="site:"+searchTargets[0].domains[0];
       const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\s+/i,"").trim();
-      const rssTerms=[...new Set([query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"])];
-      const rssTargets=platform==="all"
-        ?searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]&&
-          !candidates.some(candidate=>canonicalPlatformId(platformIdForUrl(candidate.url)||"")===item.id)).slice(0,1)
-        :searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]).slice(0,1);
-      const rssInputs=platform==="all"
-        ?rssTargets.map(item=>({site:"site:"+item.domains[0],term:query}))
-        :rssTerms.map(term=>({site:"site:"+rssTargets[0]?.domains[0],term})).filter(item=>item.site!=="site:undefined");
-      rssQueryCount=rssInputs.length;
-      const rssResults=await boundedLookup(rssInputs,async ({site,term})=>{
+      const rssTerms=[query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"];
+      const rssPages=await boundedLookup([...new Set(rssTerms)],async term=>{
         const url=new URL("https://www.bing.com/search");
-        url.searchParams.set("q",site+" "+term);
+        url.searchParams.set("q",rssSite+" "+term);
         url.searchParams.set("format","rss");
         const response=await fetch(url.href,{headers:{accept:"application/rss+xml,application/xml,text/xml","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/2.0; media title indexing)"},signal:AbortSignal.timeout(5500),cache:"no-store"});
         return response.ok?await response.text():"";
-      },4);
-      rssPages=rssResults.length;
-      rssNonEmpty=rssResults.filter(Boolean).length;
-      for(const xml of rssResults){
+      },2);
+      for(const xml of rssPages){
         const indexed=parseBingRssSocialResults(xml,platform,query,seen,desiredMode);
         rssCandidateCount+=indexed.length;candidates.push(...indexed);
       }
@@ -2121,7 +2052,7 @@ async function searchSocial(request,env={}){
       ?hasRelevantYoutubeCandidate
       :candidates.some(item=>{
         const itemPlatform=platformIdForUrl(item.url);
-        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&selectedResultScore(item)>=selectedResultThreshold;
+        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7;
       });
     const shouldRunYoutubeFallback=(platform==="all"||platform==="youtube")&&desiredMode!=="image"&&!hasRelevantSelectedCandidate;
     let youtubeFallbackAttempted=false,youtubeFallbackCandidateCount=0,youtubeFallbackCandidates=[];
@@ -2135,10 +2066,9 @@ async function searchSocial(request,env={}){
         :[query,query+" official video",query+" video",query+" lagu",query+" song",query+" DJ remix",...variants])
         .map(value=>String(value||"").replace(/\s+/g," ").trim())
         .filter((value,index,array)=>value.length>=2&&array.indexOf(value)===index).slice(0,platform==="all"?4:6);
-      const [hybridPages,directYoutube,youtubeDataApi]=await Promise.all([
+      const [hybridPages,directYoutube]=await Promise.all([
         Promise.all(youtubeTerms.slice(0,2).map(term=>hybridYouTubeSearch(term))),
-        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500),
-        youtubeDataApiSearch(query,env,request,8500)
+        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500)
       ]);
       const rawFallback=[];
       for(const page of hybridPages)for(const item of page?.results||[]){
@@ -2146,9 +2076,6 @@ async function searchSocial(request,env={}){
       }
       for(const item of directYoutube){
         if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",snippet:item.channel||"YouTube video",searchProvider:item.searchProvider||"YouTube public search"});}
-      }
-      for(const item of youtubeDataApi){
-        if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",searchProvider:"YouTube Data API"});}
       }
       youtubeFallbackCandidates=rawFallback.filter(item=>strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
@@ -2160,12 +2087,13 @@ async function searchSocial(request,env={}){
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
       });
     const relevantCandidates=platformScopedCandidates.filter(item=>{
-      const score=selectedResultScore(item);
-      return score>=selectedResultThreshold;
+      const score=strictTitleIntentScore(query,item.title,item.snippet||"");
+      return score>=0.7;
     });
     const orderedCandidates=platform==="all"?(()=>{const buckets=new Map();for(const item of relevantCandidates){const key=canonicalPlatformId(platformIdForUrl(item.url)||"other");if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item)}const out=[];for(let round=0;round<12;round++)for(const list of buckets.values())if(list[round])out.push(list[round]);return out})():relevantCandidates;
-    // Keep title discovery bounded: do not fan out one extraction request per candidate.
-    // Every result remains explicitly unverified here; the selected URL is checked by the existing download flow.
+    // Verify the first candidates for direct download availability, but do not discard valid public title results.
+    // Search discovery and download extraction are separate stages: an unverified result can still be opened and checked on selection.
+    // Public title discovery and playable-file verification are separate. Verify the stream when the result is selected.
     const verificationLimit=0;
     const verificationCandidates=orderedCandidates.slice(0,verificationLimit);
     const checked=await Promise.all(verificationCandidates.map(item=>verifySocialSearchResult(item,request.url,desiredMode)));
@@ -2173,7 +2101,7 @@ async function searchSocial(request,env={}){
     // Cross-provider results are appended only as explicit YouTube fallbacks
     // after the selected provider has no relevant title result.
     const verifiedUrls=new Set(verifiedResults.map(item=>item.url));
-    const resultLimit=desiredMode==="audio"?50:100;
+    const resultLimit=100;
     const searchOnlyCandidates=orderedCandidates
       .filter(item=>item?.url&&!verifiedUrls.has(item.url))
       .slice(0,resultLimit)
@@ -2193,7 +2121,7 @@ async function searchSocial(request,env={}){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,youtubeDataApiCandidateCount:youtubeFallbackCandidates.filter(item=>item.searchProvider==="YouTube Data API").length,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssQueryCount,rssPages,rssNonEmpty,rssCandidateCount,youtubeDataApiCandidateCount:youtubeFallbackCandidates.filter(item=>item.searchProvider==="YouTube Data API").length,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){
@@ -2252,7 +2180,7 @@ function officialStaticImageFile(input){
 async function imagePostMetadata(rawUrl,requestUrl){
   const input=safePublicMediaUrl(rawUrl);
   if(!input)return {ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."};
-  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
+  if(!isPlatformLink(input.href)){
     let title=input.pathname.split("/").pop()||"Gambar";try{title=decodeURIComponent(title)}catch{}
     return {ok:true,title,platform:"Direct image",images:[{...imageProxyLinks(input.href,"",requestUrl,title,0),title,platform:"Direct image",sourceUrl:""}]};
   }
@@ -2273,13 +2201,12 @@ async function imagePostMetadata(rawUrl,requestUrl){
   }catch(error){return {ok:false,error:"Platform tidak mengizinkan pembacaan otomatis atau sedang membatasi akses. "+String(error?.message||error).slice(0,100)}}
 }
 function socialImageProviderFailure(diagnostics,sourceUrl){
-  if(diagnostics?.creatorDownloadDisabled===true)return json({ok:false,code:"CREATOR_DOWNLOAD_DISABLED",retryable:false,error:"Kreator tidak mengizinkan penyimpanan foto ini di TikTok.",sourceUrl:sourceUrl||null},403);
   const details=diagnostics||null;
   const serialized=JSON.stringify(details||{});
   const retryable=/HTTP\s*429|Free Api Limit|quota|timed.?out|timeout|aborted|HTTP\s*5\d\d|upstream_timeout/i.test(serialized);
   const error=retryable
     ?"Layanan pembaca publik sedang membatasi permintaan atau tidak merespons. Tautan sumber belum bisa diproses sekarang; coba lagi nanti."
-    :"Foto asli belum dapat diverifikasi dari tautan ini. Tidak ada file foto yang ditawarkan untuk diunduh.";
+    :"Belum ditemukan file gambar asli pada postingan publik ini. Postingan mungkin berisi video, privat, memerlukan login, atau tidak menyediakan galeri gambar.";
   return json({ok:false,code:retryable?"PROVIDER_TEMPORARILY_UNAVAILABLE":"PUBLIC_IMAGES_NOT_FOUND",retryable,error,sourceUrl:sourceUrl||null,diagnostics:details},retryable?503:404);
 }
 async function imageExtractV81(request){
@@ -2287,7 +2214,7 @@ async function imageExtractV81(request){
   const parsedInput=(()=>{try{const u=new URL(raw);if(u.protocol==="http:"&&isPlatformLink(u.href))u.protocol="https:";return safePublicMediaUrl(u.href)}catch{return null}})();
   const input=parsedInput;
   if(!input)return json({ok:false,error:"Tautan harus HTTPS dan berasal dari alamat publik yang aman."},400);
-  if(officialStaticImageFile(input)||!isPlatformLink(input.href)){
+  if(!isPlatformLink(input.href)){
     const direct=await imagePostMetadata(input.href,request.url);
     return direct.ok?json(direct):json(direct,502);
   }
@@ -2373,7 +2300,7 @@ function collectImageUrls(value,output,depth=0,forceImage=false){
   }
   if(Array.isArray(value)){for(const item of value.slice(0,80))collectImageUrls(item,output,depth+1,forceImage);return}
   if(typeof value==="object"){
-    for(const key of ["url","urlList","url_list","contentUrl","image","images","photo","photos","picture","pictures","src","displayImage","display_image","displayImages","display_images","imageURL","image_urls","display_url","download_url","image_url","original","large","thumbnail_src","thumbnail_url","thumbnail_resources","media_url","media_url_https","originCover","origin_cover","cover","imagePost","image_post","imagePostInfo","image_post_info","photoPost","photo_post","photoList","photo_list","imageList","image_list","imageUrls","image_urls","carouselImages","carousel_images","galleryItems","gallery_items","imageData","image_data","imageInfo","image_info","image_versions2","image_versions","image_candidates","display_resources","displayResources","candidates","carousel","carousel_media","edge_sidecar_to_children","edges","node","gallery","resources","items","media","mediaList","media_list","mediaItems","media_items","attachments","attachment","itemInfo","item_info","itemStruct","item_struct","itemModule","item_module","itemList","item_list","data","props","pageProps","result","results","post","postInfo","post_info","shortcode_media","graphql","webapp.video-detail","aweme_detail","awemeDetail","videoDetail","video_detail","__DEFAULT_SCOPE__"]){
+    for(const key of ["url","urlList","url_list","contentUrl","image","images","photo","photos","picture","pictures","src","displayImage","display_image","displayImages","display_images","imageURL","image_urls","display_url","download_url","image_url","original","large","thumbnail_src","thumbnail_url","thumbnail_resources","media_url","media_url_https","originCover","origin_cover","cover","imagePost","image_post","imagePostInfo","image_post_info","photoPost","photo_post","image_versions2","image_versions","image_candidates","display_resources","displayResources","candidates","carousel","carousel_media","edge_sidecar_to_children","edges","node","gallery","resources","items","media","itemInfo","item_info","itemStruct","item_struct","itemModule","item_module","itemList","item_list","data","props","pageProps","result","results","post","postInfo","post_info","shortcode_media","graphql","webapp.video-detail","aweme_detail","awemeDetail","videoDetail","video_detail","__DEFAULT_SCOPE__"]){
       const normalizedKey=key.toLowerCase();
       if(value[key]!==undefined)collectImageUrls(value[key],output,depth+1,["image","images","photo","photos","picture","pictures","image_url","displayimage","display_image","displayimages","display_images","imageurl","image_urls","urllist","url_list","origincover","origin_cover","imagepost","image_post","imagepostinfo","image_post_info","photopost","photo_post","image_versions2","image_versions","image_candidates","display_resources","carousel","carousel_media","edge_sidecar_to_children","thumbnail_resources","candidates","gallery"].includes(normalizedKey)||forceImage);
     }
@@ -2383,23 +2310,11 @@ function extractSocialImageCandidates(html,pageUrl,platform){
   const found=[],seen=new Set(),jsonImages=[];
   const add=(raw,source="metadata")=>{
     const value=String(raw||"").replace(/&amp;/g,"&").replace(/\\u0026/g,"&").replace(/\\\//g,"/").trim();
-    const safe=safePublicMediaUrl(value);if(!safe)return;
+    const safe=safePublicMediaUrl(value);if(!safe||seen.has(safe.href))return;
     if(!imageExtensionFromUrl(safe.href)&&source==="html-image"&&!/image|photo|picture|media/i.test(safe.hostname+safe.pathname))return;
     if(/\.(?:svg|ico)(?:[?#]|$)/i.test(safe.href))return;
     if(/(?:avatar|profile|favicon|logo|emoji|sprite|icon)(?:[._/-]|$)/i.test(safe.href))return;
-    // CDNs often expose the same photograph as several width/quality URLs.
-    // Collapse transformation variants while preserving real media IDs/URLs.
-    const assetKey=(()=>{
-      const asset=new URL(safe.href);
-      asset.pathname=asset.pathname.replace(/:(?:small|medium|large|orig|thumb)$/i,"");
-      for(const key of [...asset.searchParams.keys()]){
-        if(/^(?:w|h|width|height|quality|q|format|auto|fit|crop|resize|stp|efg|x-expires|x-signature|x-tos-[a-z0-9-]+|x-amz-[a-z0-9-]+|x-oss-process|_nc_[a-z0-9_]+|ccb|oh|oe)$/i.test(key))asset.searchParams.delete(key);
-      }
-      asset.searchParams.sort();
-      return asset.origin+asset.pathname+(asset.search?"?"+asset.searchParams.toString():"");
-    })();
-    if(seen.has(assetKey))return;
-    seen.add(assetKey);found.push({url:safe.href,source});
+    seen.add(safe.href);found.push({url:safe.href,source});
   };
   const metaTags=html.match(/<meta\b[^>]*>/gi)||[];
   const meta={};
@@ -2433,8 +2348,7 @@ function extractSocialImageCandidates(html,pageUrl,platform){
     if(parsed)collectImageUrls(parsed,jsonImages);
   }
   for(const raw of jsonImages)add(raw,"jsonld");
-  const hasVideoMeta=!!(meta["og:video"]||meta["og:video:url"]||meta["twitter:player"]||meta["og:type"]==="video.other"||meta["og:type"]==="video")||
-    /<video(?:[ >])/i.test(String(html||""))||/"(?:playAddr|play_addr|downloadAddr|download_addr|videoUrl|video_url|video_versions|videoVersions|video_url_list)"[ \t\r\n]*:/i.test(String(html||""));
+  const hasVideoMeta=!!(meta["og:video"]||meta["og:video:url"]||meta["twitter:player"]||meta["og:type"]==="video.other"||meta["og:type"]==="video");
   const isTikTokPhotoRoute=platform==="tiktok"&&((()=>{try{return /\/photo\//i.test(new URL(pageUrl).pathname)}catch{return false}})()||/imagePostInfo|image_post_info|photomode-image/i.test(String(html||"")));
   if(isTikTokPhotoRoute)for(const image of extractTikTokPhotoProxyImages(html))add(image.url,"jsonld");
   const imageTags=html.match(/<img\b[^>]*>/gi)||[];
@@ -2444,8 +2358,8 @@ function extractSocialImageCandidates(html,pageUrl,platform){
     if(src&&(w>=180&&h>=180||imageExtensionFromUrl(src)))try{add(new URL(src,pageUrl).href,"html-image")}catch{}
     const srcset=attrs.srcset||"";for(const part of srcset.split(",")){const url=part.trim().split(/\s+/)[0];if(url)try{add(new URL(url,pageUrl).href,"html-image")}catch{}}
   }
-  if(hasVideoMeta&&!isTikTokPhotoRoute){
-    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|displayImages|display_images|imageList|image_list|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media|photoList|photo_list|imagePostInfo|image_post_info|photos[ \t\r\n]*[:=]|slides[ \t\r\n]*[:=]/i.test(html);
+  if(hasVideoMeta&&platform!=="pinterest"&&platform!=="reddit"&&!isTikTokPhotoRoute){
+    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media/i.test(html);
     if(!explicitPhoto)return [];
   }
   return found.slice(0,35);
@@ -2619,7 +2533,7 @@ function extractTikTokPublicPageInfo(html,pageUrl,rawUrl,requestUrl){
     const variants=video.bitrateInfo||video.bitrate_info||[];
     if(Array.isArray(variants))for(const variant of variants.slice().sort((a,b)=>Number(b?.Bitrate||b?.bitrate||0)-Number(a?.Bitrate||a?.bitrate||0))){
       const quality=String(variant?.GearName||variant?.gear_name||variant?.quality||variant?.QualityType||"");
-      const height=Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||variant?.height||0);
+      const height=Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||variant?.height||0);
       add(variant?.PlayAddr||variant?.playAddr||variant?.play_addr||variant?.UrlList||variant?.url_list,"stream "+(quality||"variant"),height);
     }
     add(video.downloadAddr||video.download_addr,"download");
@@ -2759,17 +2673,18 @@ async function fetchTikTokPhotoEmbedProxy(canonicalUrl,timeoutMs=22000){
   const corsDevReader="https://proxy.cors.dev/"+readerHttps;
   const corsToolsReader="https://cors.tools/read?url="+encodeURIComponent(target)+"&render=true&format=markdown";
   const jina=[
-    // The direct HTTPS Jina embed reader has returned valid Photo Mode image URLs
-    // in production diagnostics. Try it first so slower relays cannot consume
-    // the shared deadline before the known-good path is reached.
-    {name:"Jina Reader Markdown HTTPS",url:readerHttps,headers,timeoutMs:5000},
-    // Keep independent public relays as bounded fallbacks when direct Jina is
-    // rate-limited from a particular Worker egress region.
-    {name:"cors.dev → Jina Reader Markdown HTTPS",url:corsDevReader,headers,timeoutMs:5500},
-    {name:"cors.tools Rendered TikTok Embed Markdown",url:corsToolsReader,headers,timeoutMs:5500},
-    {name:"AllOrigins → Jina Reader Markdown HTTPS",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttps),headers,timeoutMs:4500},
-    {name:"Jina Reader Markdown HTTP",url:readerHttp,headers,timeoutMs:3000},
-    {name:"AllOrigins → Jina Reader Markdown HTTP",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttp),headers,timeoutMs:2000}
+    // cors.dev is a keyless GET relay; cors.tools can render the public TikTok
+    // embed itself. Both responses are treated as untrusted Markdown and only
+    // validated TikTok CDN image URLs are allowed into the gallery.
+    {name:"cors.dev → Jina Reader Markdown HTTPS",url:corsDevReader,headers,timeoutMs:8500},
+    {name:"cors.tools Rendered TikTok Embed Markdown",url:corsToolsReader,headers,timeoutMs:8500},
+    // Cloudflare Worker egress can receive HTTP 429 from Jina even when the
+    // same reader URL works from a normal browser/CI runner. Keep independent
+    // AllOrigins and direct-reader fallbacks after the no-key relays.
+    {name:"AllOrigins → Jina Reader Markdown HTTPS",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttps),headers,timeoutMs:5000},
+    {name:"Jina Reader Markdown HTTPS",url:readerHttps,headers,timeoutMs:3500},
+    {name:"Jina Reader Markdown HTTP",url:readerHttp,headers,timeoutMs:2500},
+    {name:"AllOrigins → Jina Reader Markdown HTTP",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttp),headers,timeoutMs:1500}
   ];
   const fallbacks=[
     {name:"AllOrigins",url:"https://api.allorigins.win/raw?url="+encoded,headers:{accept:"text/html,*/*"}},
@@ -2795,7 +2710,7 @@ async function fetchTikTokPhotoEmbedProxy(canonicalUrl,timeoutMs=22000){
     return {title:"TikTok Photo Mode",images,source:endpoint.name};
   };
   const errors=[];
-  // The direct Jina HTTPS reader is attempted first, followed by independent relays.
+  // Jina is the only public route observed returning the full imagePostInfo gallery.
   for(const endpoint of jina){
     try{return await readEndpoint(endpoint)}
     catch(error){
@@ -3105,14 +3020,8 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
     ||(key==="pinterest"&&host==="pin.it");
   if(!shortLink)return canonical;
   if(key==="tiktok"){
-    // The ordinary HEAD redirect often identifies the post immediately. It
-    // avoids an unnecessary HTML/reader request and does not access media.
-    const started=Date.now();
-    try{return await resolveTikTokShortLinkHead(canonical,Math.min(1800,Math.max(100,timeoutMs/3)));}
-    catch{}
-    const remaining=Math.max(100,timeoutMs-(Date.now()-started));
     const direct=async()=>{
-      const page=await fetchSocialPostHtml(canonical,remaining);
+      const page=await fetchSocialPostHtml(canonical,timeoutMs);
       const target=extractTikTokCanonicalUrl(page.html,page.url)||canonicalSocialPostUrl(page.url,key);
       const parsed=safePublicMediaUrl(target);
       if(!parsed||platformIdForUrl(parsed.href)!=="tiktok"||/^(?:vt|vm)\.tiktok\.com$/i.test(parsed.hostname))throw new Error("Redirect TikTok belum mencapai halaman postingan.");
@@ -3121,7 +3030,7 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
       return parsed.href;
     };
     try{
-      return await Promise.any([direct(),resolveTikTokShortLinkViaReader(canonical,Math.min(remaining,5200))]);
+      return await Promise.any([direct(),resolveTikTokShortLinkViaReader(canonical,Math.min(timeoutMs,5200))]);
     }catch{return canonical;}
   }
   try{
@@ -3166,7 +3075,7 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
       const video=groupType==="video"||variantType==="video"||mime.startsWith("video/")||videoExts.has(ext)||(!audio&&!/image|photo|picture/.test(groupType+" "+variantType));
       if(!audio&&!video)continue;
       const quality=String(variant?.quality||variant?.label||variant?.container||"MP4");
-      add(variant?.url||variant?.download_url||variant?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),Number(variant?.height)||Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0),variant);
+      add(variant?.url||variant?.download_url||variant?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),Number(variant?.height)||Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0),variant);
     }
   }
   for(const item of downloads){
@@ -3176,7 +3085,7 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
     if(/image|photo|picture/.test(type)||mime.startsWith("image/")||imageExts.has(ext))continue;
     const audio=ext==="mp3"||audioExts.has(ext)||mime.startsWith("audio/")||/mp3|audio/.test(type);
     const quality=String(item?.quality||item?.label||type||ext||"MP4");
-    const height=Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0);
+    const height=Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0);
     add(item?.url||item?.download_url||item?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),height,item);
   }
   add(data?.hdplay,"MP4 HD tanpa watermark","video","mp4","video/mp4");
@@ -3226,31 +3135,11 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
     }},
     {name:"TikWM",run:()=>fetchTikwmData(targetUrl,providerTimeout)}
   ];
-  const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl)
-    .filter(provider=>!options.verifiedAlternates||provider.name!=="DrummerDuck").map(provider=>({targetUrl,...provider})));
+  const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl).map(provider=>({targetUrl,...provider})));
   if(fast){
-    const attempts=tasks.map(task=>task.run().then(async value=>{
+    const attempts=tasks.map(task=>task.run().then(value=>{
       const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
       if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
-      if(options.verifiedAlternates){
-        const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
-        const audio=normalized.formats.find(i=>i.mode==="audio"&&i.downloadUrl);
-        if(audio)candidates.push(audio);
-        const checked=await Promise.all(candidates.map(async item=>{
-          try{
-            const probe=new URL(item.downloadUrl);
-            if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
-            probe.searchParams.set("probe","1");
-            const response=await socialMediaFile(new Request(probe.href));
-            const proof=await response.json();
-            return response.ok&&proof.valid===true&&proof.signature==="valid"&&
-              (item.mode==="video"?proof.mimeType==="video/mp4":proof.mimeType?.startsWith("audio/"))
-              ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
-          }catch{return null;}
-        }));
-        normalized.formats=checked.filter(Boolean);
-        if(!normalized.formats.some(item=>item.mode==="video"))throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
-      }
       return normalized;
     }).catch(error=>{
       errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(error?.message||error).slice(0,100));
@@ -3487,16 +3376,8 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const key=platformIdForUrl(rawUrl)||providerKey;
   if(!key)return null;
   const canonicalUrl=await resolveSocialShortLink(rawUrl,key);
-  let providerTitle="",providerImages=[],publicApiImages=[],tikwmImages=[],tikwmDiagnostic=null;
+  let providerTitle="",providerImages=[],tikwmImages=[],tikwmDiagnostic=null;
   const isTikTokPhotoRoute=key==="tiktok"&&(()=>{try{return /\/photo\//i.test(new URL(canonicalUrl).pathname)}catch{return false}})();
-  if(isTikTokPhotoRoute){
-    const official=await readTikTokOfficialPhotoGallery(canonicalUrl,requestUrl).catch(()=>null);
-    if(official?.downloadDisallowed){
-      if(options.diagnostics)options.diagnostics.value={source:"TikTok public post",creatorDownloadDisabled:true};
-      return null;
-    }
-    if(official)return official;
-  }
   const providerUrl=FREE_MEDIA_API+"/api/download/"+(providerKey||key)+"?url="+encodeURIComponent(canonicalUrl);
   // Experimental catalogue entries still get safe public-page metadata extraction;
   // only established provider keys are sent to the community extractor API.
@@ -3612,18 +3493,12 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
         const images=(Array.isArray(data.media)?data.media:[]).filter(item=>String(item?.type||item?.kind||"").toLowerCase()==="image"||["jpg","jpeg","png","webp","avif","gif"].includes(String(item?.ext||item?.extension||"").toLowerCase()));
         weirdDlImages=providerImageCandidates({normalized:{title:data.title,media:images}}).filter(item=>item.type==="image").map(item=>({...item,source:"WeirdDL"}));
       }catch{}
-    })():Promise.resolve(),
-    (async()=>{
-      try{
-        const data=await publicPlatformImageApiCandidates(canonicalUrl,key,Number(options.apiTimeoutMs)||7500);
-        if(data){providerTitle=providerTitle||data.title||"";publicApiImages=Array.isArray(data.images)?data.images:[];}
-      }catch{}
-    })()
+    })():Promise.resolve()
   ];
   const page=await tasks[1];
-  await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5],tasks[6]]);
+  await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5]]);
   if(options.diagnostics&&isTikTokPhotoRoute)options.diagnostics.value={...(options.diagnostics.value||{}),tikwm:tikwmDiagnostic||{ok:false,error:"TikWM image fallback returned no gallery."}};
-  const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...publicApiImages,...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
+  const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
   const seen=new Set(),images=[];
   for(const item of rawCandidates){
     const safe=safePublicMediaUrl(item.url);if(!safe||seen.has(safe.href))continue;
@@ -3751,13 +3626,8 @@ function parseSocialImageSearchLinks(html,platform,seen,limit=18){
 }
 async function verifySocialImageSearchResult(item,requestUrl){
   const sourceUrl=String(item?.sourceUrl||"");
-  const safeSource=safePublicMediaUrl(sourceUrl);
-  if(!safeSource)return null;
-  const platformId=platformIdForUrl(safeSource.href);
-  // "web" is reserved for a public HTTPS page discovered by the global image
-  // search. Provider-backed platforms still require their own image capability.
-  const isPublicWeb=String(item?.platform||"")==="web"&&!platformId;
-  if(!isPublicWeb&&!platformSupportsSearchMode(platformId,"image"))return null;
+  const platformId=platformIdForUrl(sourceUrl);
+  if(!platformSupportsSearchMode(platformId,"image"))return null;
   let preview;
   try{preview=new URL(item.previewUrl,requestUrl)}catch{return null}
   if(preview.origin!==new URL(requestUrl).origin||preview.pathname!=="/api/social-image-file")return null;
@@ -3767,7 +3637,7 @@ async function verifySocialImageSearchResult(item,requestUrl){
     const data=await response.json().catch(()=>({}));
     const mime=String(data.mimeType||"").split(";")[0].toLowerCase();
     if(!response.ok||data.valid!==true||!/^image\/(?:jpeg|png|webp|gif|avif|bmp)$/.test(mime))return null;
-    return {...item,platform:isPublicWeb?"web":canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
+    return {...item,platform:canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
   }catch{return null}
 }
 async function socialImageSearch(request){
@@ -3798,17 +3668,14 @@ async function socialImageSearch(request){
         return response.ok?parseBingSocialImageResults(await response.text(),scope,request.url,query,allowWeb):[];
       }catch{return []}
     };
-    // Keep public-web discoveries in their own bucket: they are verified by
-    // HTTPS safety + real image signatures, not by a social-platform catalogue ID.
-    const buckets=[...imageSearchPlatforms.map(key=>({platform:key,results:[]})),{platform:"web",results:[]}];
+    const buckets=imageSearchPlatforms.map(key=>({platform:key,results:[]}));
     if(platform==="all"){
       const general=await fetchBing(query,"all",true);
       for(const item of general){
         const key=canonicalPlatformId(item.platform||"");
-        const isPublicWeb=key==="web"&&!platformIdForUrl(item.sourceUrl);
-        if(!isPublicWeb&&!platformSupportsSearchMode(key,"image"))continue;
-        const bucket=buckets.find(entry=>entry.platform===(isPublicWeb?"web":key));
-        if(bucket&&!bucket.results.some(existing=>existing.url===item.url))bucket.results.push({...item,platform:isPublicWeb?"web":key});
+        if(!platformSupportsSearchMode(key,"image"))continue;
+        const bucket=buckets.find(entry=>entry.platform===key);
+        if(bucket&&!bucket.results.some(existing=>existing.url===item.url))bucket.results.push({...item,platform:key});
       }
       // The global Bing Images query already covers every catalogued domain.
       // Probe only a small supplementary batch so a 124-provider catalogue cannot
@@ -3883,12 +3750,7 @@ async function socialImageSearch(request){
         if(results.length>=100)break;
       }
     }
-    const verificationLimit=platform==="all"?12:24;
-    const verificationCandidates=results.slice(0,verificationLimit).filter(item=>{
-      const sourcePlatform=platformIdForUrl(item.sourceUrl);
-      const isPublicWeb=item.platform==="web"&&!sourcePlatform;
-      return isPublicWeb||platformSupportsSearchMode(sourcePlatform,"image");
-    });
+    const verificationCandidates=results.slice(0,platform==="all"?12:12).filter(item=>platformSupportsSearchMode(platformIdForUrl(item.sourceUrl),"image"));
     // Probe the true MIME/signature concurrently; do not mark unchecked images as verified.
     const verifiedImages=(await Promise.all(verificationCandidates.map(item=>verifySocialImageSearchResult(item,request.url)))).filter(Boolean);
     const grouped=verifiedImages.map(item=>({title:item.title||query,sourceUrl:item.sourceUrl,platform:item.platform||platform,verified:true,images:[item]}));
@@ -4121,7 +3983,7 @@ function hybridVideoFormat(item,instance,progressiveSource=false,adaptiveSource=
   const webm=mime.includes("video/webm")||container==="webm"||declaredExt==="webm"||(/\.webm(?:$|[?#])/i.test(url?.pathname||""))||(progressiveSource&&[337,571].includes(itag));
   const ext=mp4?"mp4":webm?"webm":"";
   const videoOnly=adaptiveSource||item?.videoOnly===true||item?.isVideoOnly===true||item?.video_only===true||item?.hasAudio===false||item?.has_audio===false;
-  if(!url||![144,180,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
+  if(!url||![144,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
   return {mode:"video",height,quality:height+"p",ext,mimeType:ext==="webm"?"video/webm":"video/mp4",url:url.toString(),bitrate:Number(item.bitrate)||0,sizeBytes:hybridFormatSizeBytes(item),videoOnly};
 }
 function hybridAudioFormat(item,instance){
@@ -4132,10 +3994,7 @@ function hybridAudioFormat(item,instance){
   return {mode:"audio",height:0,quality:String(item.quality||item.audioQuality||item.bitrate||"Audio"),ext,mimeType:mime.split(";")[0],url:url.toString(),bitrate:Number(item.bitrate)||0,sizeBytes:hybridFormatSizeBytes(item)};
 }
 function dedupeHybridFormats(formats){
-  // Googlevideo signed URLs can share the same /videoplayback path while carrying
-  // different client signatures, expiry values and CDN tokens. Deduplicate only
-  // identical URLs; stripping the query string silently discarded failover URLs.
-  const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+String(f.url||"");if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1);
+  const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+f.url.split("?")[0];if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1);
 }
 async function hybridFetchJson(url,parentSignal,homeFetch=null){
   let lastError=null;
@@ -4540,67 +4399,59 @@ async function hybridFetchMediaStream(stream,trustedInstance,range,probe){
 }
 async function hybridYoutubeFile(request){
   const u=new URL(request.url),rawStream=u.searchParams.get("url")||"",instance=u.searchParams.get("instance")||"";
-  const trustedInstance=await hybridTrustedInstanceOrigin(instance);
+  let instanceOrigin=null;
+  try{
+    const candidate=new URL(instance);
+    if(candidate.protocol==="https:"&&!candidate.username&&!candidate.password&&!candidate.port&&candidate.pathname==="/"&&!candidate.search&&!candidate.hash)instanceOrigin=candidate.origin;
+  }catch{}
+  let trustedInstance;
+  if(instanceOrigin){
+    const staticInstances=[...PIPED_PUBLIC_INSTANCES,...INVIDIOUS_PUBLIC_INSTANCES];
+    let known=staticInstances.some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
+    if(!known){
+      const [pipedInstances,invidiousInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousInstances()]);
+      known=[...pipedInstances,...invidiousInstances].some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
+    }
+    if(known)trustedInstance=instanceOrigin;
+  }
   const stream=hybridMediaUrl(rawStream,trustedInstance),ext=String(u.searchParams.get("ext")||"mp4").toLowerCase();
   if(!stream)return json({error:"URL stream tidak berasal dari host media yang diizinkan atau instance komunitas tidak dikenal."},400);
   if(!["mp4","m4a","mp3","webm","opus","ogg","wav","flac"].includes(ext))return json({error:"Format file tidak didukung."},400);
   const probe=u.searchParams.get("probe")==="1";
   const title=hybridFilename(u.searchParams.get("title"),ext),range=probe?"bytes=0-15":request.headers.get("range");
-  let activeStream=stream,activeInstance=trustedInstance,activeProvider="primary";
-  let state=await hybridFetchMediaStream(activeStream,activeInstance,range,probe);
-  let response=state.response,current=state.current,lastStatus=state.lastStatus;
-  const responseReady=()=>!!response&&[200,206].includes(response.status)&&!!response.body;
-  // Googlevideo links are short-lived and can be tied to the egress IP that
-  // created them. If a stream returns 403/404, resolve the same video again and
-  // try only an exact matching format from another genuine provider/client.
-  // This keeps the requested resolution/container and never fabricates media.
-  if(!responseReady()&&[0,403,404,410,429,500,502,503,504].includes(lastStatus)){
-    const videoId=String(u.searchParams.get("videoId")||"").trim();
-    const requestedMode=String(u.searchParams.get("mode")||(ext==="mp4"||ext==="webm"?"video":"audio")).toLowerCase();
-    const requestedHeight=Number(u.searchParams.get("height"))||0;
-    const validId=/^[A-Za-z0-9_-]{11}$/.test(videoId);
-    const validMode=requestedMode==="video"||requestedMode==="audio";
-    const validHeight=requestedMode!=="video"||[144,180,240,360,480,720,1080,1440,2160,4320].includes(requestedHeight);
-    if(validId&&validMode&&validHeight){
-      try{
-        const infoUrl=new URL("https://aryanzz.internal/api/youtube/hybrid/info");
-        infoUrl.searchParams.set("url","https://www.youtube.com/watch?v="+videoId);
-        const infoResponse=await hybridYoutubeInfo(new Request(infoUrl.href));
-        const fresh=await infoResponse.json().catch(()=>({}));
-        const seen=new Set([stream.href]);
-        const candidates=(Array.isArray(fresh.formats)?fresh.formats:[])
-          .filter(item=>item?.mode===requestedMode&&String(item.ext||"").toLowerCase()===ext&&
-            (requestedMode!=="video"||Number(item.height)===requestedHeight)&&typeof item.url==="string")
-          .sort((a,b)=>{
-            const rank=item=>item.provider==="Piped"?0:item.provider==="Invidious"?1:item.provider==="YouTube InnerTube"?2:3;
-            return rank(a)-rank(b);
-          })
-          .filter(item=>{if(seen.has(item.url))return false;seen.add(item.url);return true;})
-          .slice(0,6);
-        for(const candidate of candidates){
-          const candidateInstance=String(candidate.instance||"");
-          const candidateTrusted=await hybridTrustedInstanceOrigin(candidateInstance);
-          const candidateStream=hybridMediaUrl(candidate.url,candidateTrusted);
-          if(!candidateStream)continue;
-          const attempt=await hybridFetchMediaStream(candidateStream,candidateTrusted,range,probe);
-          if(attempt.response&&[200,206].includes(attempt.response.status)&&attempt.response.body){
-            activeStream=candidateStream;activeInstance=candidateTrusted;activeProvider=String(candidate.provider||"provider");
-            response=attempt.response;current=attempt.current;lastStatus=attempt.lastStatus;
-            break;
-          }
-          if(attempt.response?.body)await attempt.response.body.cancel().catch(()=>{});
-          lastStatus=attempt.lastStatus||lastStatus;
-        }
-      }catch(error){
-        state.lastError=String(error?.message||"provider refresh gagal").slice(0,160);
+  const host=stream.hostname.toLowerCase();
+  const androidUA="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+  const desktopUA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+  const trustedReferer=trustedInstance?trustedInstance+"/":null;
+  const profiles=host==="googlevideo.com"||host.endsWith(".googlevideo.com")
+    ?[{ua:androidUA,referer:"https://www.youtube.com/",origin:"https://www.youtube.com"},...(trustedReferer?[{ua:androidUA,referer:trustedReferer,origin:trustedInstance}]:[]),{ua:desktopUA}]
+    :host.includes("pipedproxy")
+      ?[...(trustedReferer?[{ua:androidUA,referer:trustedReferer,origin:trustedInstance}]:[]),{ua:androidUA,referer:"https://piped.video/",origin:"https://piped.video"},{ua:desktopUA}]
+      :[...(trustedReferer?[{ua:androidUA,referer:trustedReferer,origin:trustedInstance}]:[]),{ua:androidUA,referer:"https://www.youtube.com/",origin:"https://www.youtube.com"},{ua:desktopUA}];
+  let response,current=stream,lastStatus=0;
+  try{
+    for(let profileIndex=0;profileIndex<profiles.length;profileIndex++){
+      current=stream;
+      for(let redirect=0;redirect<4;redirect++){
+        const profile=profiles[profileIndex],headers={accept:"*/*","user-agent":profile.ua};
+        if(profile.referer)headers.referer=profile.referer;
+        if(profile.origin)headers.origin=profile.origin;
+        if(range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),probe?10000:30000);
+        try{response=await fetch(current.toString(),{headers,redirect:"manual",signal:controller.signal});}
+        finally{clearTimeout(timer);}
+        if(![301,302,303,307,308].includes(response.status))break;
+        const loc=response.headers.get("location");if(!loc)break;
+        const next=hybridMediaUrl(new URL(loc,current).toString(),trustedInstance);
+        if(!next)return json({error:"Redirect stream menuju host yang tidak diizinkan."},502);
+        current=next;
       }
+      lastStatus=response?.status||0;
+      if(![403,429,500,502,503,504].includes(lastStatus)||profileIndex===profiles.length-1)break;
+      if(response?.body)await response.body.cancel().catch(()=>{});
     }
-  }
-  if(!responseReady()){
-    const status=lastStatus||502,host=current?.hostname||stream.hostname;
-    const detail=state.lastError?(" · "+state.lastError):"";
-    return json({error:"Stream tidak tersedia atau ditolak (HTTP "+status+") dari "+host+". ARYANZZ sudah mencoba pembaruan sumber yang cocok dengan kualitas yang dipilih."+detail},502);
-  }
+  }catch(e){return json({error:"Gagal mengambil stream dari instance komunitas: "+String(e.message||"network error").slice(0,160)},502)}
+  if(!response||![200,206].includes(response.status)||!response.body)return json({error:"Stream tidak tersedia atau ditolak (HTTP "+(response?.status||502)+") dari "+current.hostname+" setelah "+profiles.length+" pola permintaan. Coba provider/instance lain."},502);
   const size=Number(response.headers.get("content-length")||0);
   if(size>MAX_YOUTUBE_BYTES){await response.body.cancel();return json({error:"File melebihi batas 500 MB."},413)}
   if(probe){
@@ -4625,10 +4476,10 @@ async function hybridYoutubeFile(request){
     const contentRange=response.headers.get("content-range")||"";
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const totalBytes=totalMatch?Number(totalMatch[1]):(response.status===200?size:null);
-    return json({ok:true,status:response.status,contentType,contentLength:size||null,contentRange:contentRange||null,totalBytes:totalBytes||null,acceptRanges:response.headers.get("accept-ranges")||null,signatureValid:true,firstChunkBytes:collected,resolvedUrl:current?.toString()||activeStream.toString(),resolvedInstance:activeInstance||"",resolvedProvider:activeProvider});
+    return json({ok:true,status:response.status,contentType,contentLength:size||null,contentRange:contentRange||null,totalBytes:totalBytes||null,acceptRanges:response.headers.get("accept-ranges")||null,signatureValid:true,firstChunkBytes:collected});
   }
   const mime=ext==="mp4"?"video/mp4":ext==="m4a"?"audio/mp4":ext==="mp3"?"audio/mpeg":ext==="webm"?"video/webm":ext==="opus"?"audio/ogg":ext==="ogg"?"audio/ogg":ext==="wav"?"audio/wav":"audio/flac";
-  const headers=new Headers({"content-type":mime,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(title),"cache-control":"no-store","x-content-type-options":"nosniff","accept-ranges":response.headers.get("accept-ranges")||"bytes","x-aryanzz-source-provider":activeProvider});
+  const headers=new Headers({"content-type":mime,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(title),"cache-control":"no-store","x-content-type-options":"nosniff","accept-ranges":response.headers.get("accept-ranges")||"bytes"});
   for(const h of ["content-length","content-range"])if(response.headers.get(h))headers.set(h,response.headers.get(h));
   let received=0;
   const limited=response.body.pipeThrough(new TransformStream({transform(chunk,controller){
@@ -6138,28 +5989,12 @@ async function freeYouTubeSearch(query,queryVariants=null){
   if(!results.length)return json({error:"Sumber pencarian publik YouTube sedang tidak mengembalikan hasil. Coba lagi sebentar."},502);
   return json({ok:true,query,results:results.slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:item.searchProvider||"YouTube public search"})),provider:"Public API · pencarian kata kunci terkait",searchOnlyCount:results.length});
 }
-export async function searchYouTube(request,env={}){
+export async function searchYouTube(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const query=String(body?.query||"").replace(/\s+/g," ").trim();
-  const continuation=String(body?.continuation||"").trim();
   if(query.length<2)return json({error:"Masukkan minimal 2 karakter untuk mencari judul video."},400);
   if(query.length>160)return json({error:"Judul pencarian maksimal 160 karakter."},400);
-  if(continuation.length>12000)return json({error:"Token halaman pencarian tidak valid."},400);
-  if(continuation){
-    const page=await hybridInnerTubeSearch(query,null,continuation);
-    if(!page?.results?.length)return json({ok:false,error:"Halaman pencarian berikutnya belum tersedia. Coba muat ulang pencarian.",retryable:true},502);
-    const next=String(page.continuation||"").trim();
-    return json({ok:true,query,results:page.results,continuation:next||null,hasMore:Boolean(next),
-      provider:page.provider||"YouTube official search",fallbackUsed:false});
-  }
   const publicFallback=async()=>{
-    const primary=await hybridInnerTubeSearch(query);
-    if(primary?.results?.length){
-      const next=String(primary.continuation||"").trim();
-      return json({ok:true,query,results:primary.results.map(item=>({...item,platform:"youtube",mediaMode:"video",
-        verified:false,downloadable:false,searchOnly:true,searchProvider:item.searchProvider||primary.provider})),
-        continuation:next||null,hasMore:Boolean(next),provider:primary.provider||"YouTube official search"});
-    }
     const variants=socialSearchQueryVariants(query).slice(0,5);
     const hybridLists=await Promise.all(variants.map(term=>hybridYouTubeSearch(term)));
     const seen=new Set(),hybridResults=[];
@@ -6187,13 +6022,8 @@ export async function searchYouTube(request,env={}){
     });
     const data=await response.json().catch(()=>({}));
     if(response.ok){
-      const results=Array.isArray(data.results)?data.results.filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url)).slice(0,20).map(item=>({...item,duration:youtubeResultDuration(item),platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||"ARYANZZ extraction backend"})):[];
-      if(results.length){
-        const page=await hybridInnerTubeSearch(query);
-        const next=String(page?.continuation||"").trim();
-        return json({ok:true,query,results,continuation:next||null,hasMore:Boolean(next),
-          provider:"ARYANZZ extraction backend",searchOnlyCount:results.filter(item=>item.searchOnly).length});
-      }
+      const results=Array.isArray(data.results)?data.results.filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url)).slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||"ARYANZZ extraction backend"})):[];
+      if(results.length)return json({ok:true,query,results,provider:"ARYANZZ extraction backend",searchOnlyCount:results.filter(item=>item.searchOnly).length});
     }
   }catch{}
   // A configured backend can still be offline, rate-limited, or return an empty result.
@@ -6881,106 +6711,6 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
-  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
-    const primary=await playlistApi(request,env);
-    const primaryData=await primary.clone().json().catch(()=>({}));
-    if(primary.status<500&&(primary.status!==200||Array.isArray(primaryData.items)&&primaryData.items.length>0))return primary;
-    // The newer playlist workspace and the established AI playlist search use
-    // independent YouTube discovery paths. Keep the richer route first, then
-    // reuse the already-tested public/Data API fallback instead of returning
-    // an empty playlist panel when only one provider is having trouble.
-    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,150);
-    try{
-      const fallbackRequest=new Request("https://aryanzz.internal/api/media/playlist-search",{
-        method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
-        body:JSON.stringify({query})
-      });
-      const fallback=await searchYouTubePlaylists(fallbackRequest,env);
-      const data=await fallback.json().catch(()=>({}));
-      if(fallback.ok&&data.ok===true&&Array.isArray(data.results)&&data.results.length){
-        return json({ok:true,query,platform:"youtube",items:data.results.slice(0,25),
-          source:data.provider||"YouTube public playlist search",fallbackUsed:true,
-          note:"Hasil ditemukan melalui jalur pencarian playlist cadangan yang terverifikasi."});
-      }
-    }catch(error){
-      console.warn("[PLAYLIST_PUBLIC_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
-    }
-    return primary;
-  }
-  if(url.pathname==="/api/music/search"&&request.method==="GET"){
-    const primary=await playlistApi(request,env);
-    const primaryData=await primary.clone().json().catch(()=>({}));
-    const primaryItems=Array.isArray(primaryData.results)?primaryData.results:[];
-    if(primary.status<500&&primaryItems.length)return primary;
-    if(primary.status<500&&primary.status!==200)return primary;
-    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,140);
-    try{
-      const fallbackRequest=new Request("https://aryanzz.internal/api/social/search",{
-        method:"POST",headers:{"content-type":"application/json","accept":"application/json",
-          ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
-        body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
-      });
-      const fallback=await searchSocial(fallbackRequest,env);
-      const data=await fallback.json().catch(()=>({}));
-      const tracks=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
-        let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
-        if(parsed.protocol!=="https:"||parsed.hostname!=="open.spotify.com")return [];
-        const match=parsed.pathname.match(/^\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})(?:\/|$)/i);
-        if(!match)return [];
-        const id=match[1],trackUrl="https://open.spotify.com/track/"+id;
-        return [{id,title:String(item.title||"Track Spotify").slice(0,180),
-          artist:"",channel:"Spotify",url:trackUrl,
-          embedUrl:"https://open.spotify.com/embed/track/"+id,
-          thumbnail:/^https:\/\//i.test(String(item.thumbnail||""))?String(item.thumbnail).slice(0,550):null,
-          duration:null,platform:"spotify",mediaMode:"audio",type:"audio",
-          verified:false,downloadable:false,searchOnly:true,canDownload:false}];
-      });
-      const unique=tracks.filter((item,index,array)=>array.findIndex(other=>other.id===item.id)===index).slice(0,20);
-      if(fallback.ok&&unique.length){
-        return json({ok:true,query,platform:"spotify",results:unique,items:unique,
-          source:"Spotify public track search",fallbackUsed:true,canDownload:false,mp3ExportFromSpotify:false,
-          note:"Hasil publik diputar melalui embed resmi Spotify. Login atau akses wilayah mungkin diperlukan; MP3 penuh tidak disediakan oleh embed."});
-      }
-    }catch(error){
-      console.warn("[SPOTIFY_PUBLIC_TRACK_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
-    }
-    return primary;
-  }
-  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"){
-    const primary=await playlistApi(request,env);
-    const primaryData=await primary.clone().json().catch(()=>({}));
-    const primaryItems=Array.isArray(primaryData.items)?primaryData.items:[];
-    if(primary.status<500&&primaryItems.length)return primary;
-    if(primary.status<500&&primary.status!==200)return primary;
-    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,140);
-    try{
-      const fallbackRequest=new Request("https://aryanzz.internal/api/social/search",{
-        method:"POST",headers:{"content-type":"application/json","accept":"application/json",
-          ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
-        body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
-      });
-      const fallback=await searchSocial(fallbackRequest,env);
-      const data=await fallback.json().catch(()=>({}));
-      const playlists=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
-        let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
-        if(parsed.protocol!=="https:"||parsed.hostname!=="open.spotify.com")return [];
-        const match=parsed.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})(?:\/|$)/i);
-        if(!match)return [];
-        const type=match[1].toLowerCase(),id=match[2];
-        return [{platform:"spotify",id,type,title:String(item.title||"Playlist Spotify").slice(0,180),
-          description:String(item.snippet||"").slice(0,220),
-          url:"https://open.spotify.com/"+type+"/"+id,source:"Spotify public search"}];
-      });
-      const unique=playlists.filter((item,index,array)=>array.findIndex(other=>other.id===item.id)===index).slice(0,20);
-      if(fallback.ok&&unique.length){
-        return json({ok:true,query,platform:"spotify",items:unique,source:"Spotify public search",
-          fallbackUsed:true,canDownload:false,note:"Playlist dibuka melalui pemutar resmi Spotify. Daftar lagu lengkap mengikuti izin metadata dan akses Spotify."});
-      }
-    }catch(error){
-      console.warn("[SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
-    }
-    return primary;
-  }
   if(url.pathname.startsWith("/api/playlist/")||url.pathname==="/api/music/search")return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
   if(url.pathname==="/api/link-bypass"&&request.method==="GET")return bypassSflLink(request);
@@ -6996,9 +6726,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/image/extract"&&request.method==="GET")return imageExtractV81(request);
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
-  if(url.pathname==="/api/scrapr/status"&&request.method==="GET")return scraprBridgeStatusResponse(env);
-  if(url.pathname==="/api/scrapr/catalog"&&request.method==="GET")return scraprBridgeCatalogResponse(env);
-  if(url.pathname==="/api/scrapr/resolve"&&request.method==="POST")return scraprBridgeResolveResponse(request,env);
+  if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
   if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);
   if(url.pathname==="/api/youtube/channels/search"&&request.method==="POST")return searchYouTubeChannels(request,env);
