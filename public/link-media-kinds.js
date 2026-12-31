@@ -68,7 +68,9 @@
   const hasVideo=Boolean(verifiedVideo);
   // A video URL can be identified before its actual MP4/audio file is
   // available; never count merely recognizing the URL as verified media.
-  const recognizedVideo=evidence.recognizedVideo===true;
+  const recognizedVideo=evidence.recognizedVideo===true||
+   (evidence.route==="video"&&verifiedAudio);
+  const recognizedPhoto=evidence.route==="photo-mode"&&verifiedAudio;
   const hasPhoto=photos>0;
   let id="unknown",label="Belum teridentifikasi";
   if(live&&hasVideo&&hasPhoto){id="video-live-photo";label="Video LIVE + Foto";}
@@ -83,13 +85,16 @@
   else if(hasPhoto&&carousel){id="photo-slide";label="Photo Slide";}
   else if(hasPhoto){id="photo";label="Foto";}
   else if(hasVideo){id="video";label="Video";}
-  else if(recognizedVideo){id="video-source";label="Video YouTube dikenali";}
+  else if(recognizedVideo){id="video-source";label=evidence.recognizedVideo===true?"Video YouTube dikenali":"Tautan video dikenali";}
+  else if(recognizedPhoto){id="photo-source";label="Tautan Photo Mode dikenali";}
   else if(verifiedAudio){id="audio";label="Audio / MP3";}
   const hint=id==="unknown"?evidence.route:"";
   const hintLabel={video:"Tautan video","photo-mode":"Tautan Photo Mode","live-route":"Tautan LIVE","post":"Tautan postingan"}[hint]||"";
   const known=id!=="unknown";
   const available=[hasVideo?"video":"",hasPhoto?photos+" foto":"",verifiedAudio?"audio":""].filter(Boolean).join(" · ");
-  const detail=recognizedVideo&&!hasVideo
+  const detail=id==="photo-source"
+   ?"Tautan Photo Mode dikenali; baru audio yang ditemukan. Foto asli belum terverifikasi."
+   :recognizedVideo&&!hasVideo
    ?"Tautan video dikenali, tetapi file MP4 dan audio masih diperiksa di server. Pilihan resolusi baru muncul setelah format asli terverifikasi."
    :known
    ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+
